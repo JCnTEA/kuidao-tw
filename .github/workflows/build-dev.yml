@@ -41,7 +41,11 @@ jobs:
           $exe = 'dist\鬼島 Kuidao 開發版.exe'
           $info = (Get-Item $exe).VersionInfo
           if ($info.FileDescription -notlike '*開發版*') { throw "版本資源不是開發版：$($info.FileDescription)" }
-          Write-Host $info.FileDescription
+          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($info.ProductVersion -ne $ver -or $info.FileVersion -ne $ver) {
+            throw "版本資源與 Cargo.toml 不一致：Product=$($info.ProductVersion) File=$($info.FileVersion) 預期=$ver"
+          }
+          Write-Host "$($info.FileDescription) · $($info.ProductVersion)"
 
       - name: Package dev zip
         shell: pwsh
