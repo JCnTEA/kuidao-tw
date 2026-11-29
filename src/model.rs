@@ -480,7 +480,7 @@ impl Settings {
                 "show_weather" => s.show_weather = v != "0",
                 "show_performance" => s.show_performance = v != "0",
                 "performance_bar" => s.performance_bar = crate::performance::BarStyle::parse(&v),
-                "performance_metrics" => s.performance_metrics = v.parse::<u16>().unwrap_or(s.performance_metrics) & 0x1ff,
+                "performance_metrics" => s.performance_metrics = v.parse::<u16>().unwrap_or(s.performance_metrics) & 0x3ff,
                 "performance_view" => s.performance_view = crate::performance::View::parse(&v),
                 "visible_pages" if (6..=13).contains(&v.len()) && v.bytes().all(|b| b==b'0' || b==b'1') => {
                     for (enabled,value) in s.visible_pages.iter_mut().zip(v.bytes()) { *enabled=value==b'1'; }

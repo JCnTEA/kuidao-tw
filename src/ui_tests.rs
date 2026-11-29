@@ -11473,7 +11473,7 @@ fn performance_gallery() {
     h.app.set_page_visible(crate::app::PERFORMANCE_PAGE,true);
     let start=std::time::Instant::now();
     while start.elapsed().as_secs()<61 {
-        h.app.performance.tick(true,true,true,&h.ctx);
+        h.app.performance.tick(true,true,true,false,&h.ctx);
         std::thread::sleep(std::time::Duration::from_millis(40));
     }
     let today=chrono::Local::now().date_naive().to_string();
@@ -11548,7 +11548,7 @@ fn performance_custom_selection_controls_both_docks_and_persists() {
         (vec![Metric::Write], 66., 23.),
         (vec![Metric::Ram, Metric::Upload, Metric::Write], 184., 69.),
         (vec![Metric::GpuTemp, Metric::Download, Metric::Upload, Metric::Read, Metric::Write], 200., 69.),
-        (Metric::ALL.to_vec(), 320., 161.),
+        (Metric::ALL.to_vec(), 320., 184.),
     ] {
         let mask=metrics.iter().fold(0,|bits,m|bits|m.bit());
         h.app.settings.performance_metrics=mask;
@@ -11621,7 +11621,7 @@ fn performance_side_gallery() {
         h.app.settings.performance_bar=style;
         h.app.settings.performance_metrics=0b1_1000_0101;
         let start=std::time::Instant::now();
-        while start.elapsed().as_secs()<4 {h.app.performance.tick(true,true,false,&h.ctx);std::thread::sleep(std::time::Duration::from_millis(50));}
+        while start.elapsed().as_secs()<4 {h.app.performance.tick(true,true,false,false,&h.ctx);std::thread::sleep(std::time::Duration::from_millis(50));}
         let mut raster=feature_raster_sized(w,hgt);
         for frame in 0..60 {
             h.t+=1.0/60.0;

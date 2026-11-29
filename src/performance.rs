@@ -8,12 +8,12 @@ mod windows;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Metric {
-    Cpu, Gpu, Ram, Vram, GpuTemp, Download, Upload, Read, Write,
+    Cpu, Gpu, Ram, Vram, GpuTemp, CpuTemp, Download, Upload, Read, Write,
 }
 
 impl Metric {
-    pub(crate) const ALL: [Self; 9] = [
-        Self::Cpu, Self::Gpu, Self::Ram, Self::Vram, Self::GpuTemp,
+    pub(crate) const ALL: [Self; 10] = [
+        Self::Cpu, Self::Gpu, Self::Ram, Self::Vram, Self::GpuTemp, Self::CpuTemp,
         Self::Download, Self::Upload, Self::Read, Self::Write,
     ];
     pub(crate) const RATE_PAIRS: [[Self; 2]; 2] = [
@@ -23,7 +23,7 @@ impl Metric {
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Cpu => "CPU", Self::Gpu => "GPU", Self::Ram => "記憶體", Self::Vram => "顯存",
-            Self::GpuTemp => "顯卡溫度", Self::Download => "下載", Self::Upload => "上傳",
+            Self::GpuTemp => "顯卡溫度", Self::CpuTemp => "CPU 溫度", Self::Download => "下載", Self::Upload => "上傳",
             Self::Read => "磁盤讀", Self::Write => "磁盤寫",
         }
     }
@@ -40,7 +40,7 @@ impl Metric {
     fn width(self) -> f32 {
         match self {
             Self::Cpu | Self::Gpu | Self::Ram => 52.,
-            Self::Vram | Self::GpuTemp => 68.,
+            Self::Vram | Self::GpuTemp | Self::CpuTemp => 68.,
             _ => BarStyle::RATE_WIDTH,
         }
     }
@@ -282,11 +282,12 @@ struct Worker {
     stop: std::sync::mpsc::Sender<()>,
     visible: std::sync::Arc<std::sync::atomic::AtomicBool>,
     detail: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    temperature: std::sync::Arc<std::sync::atomic::AtomicBool>,
     samples: std::sync::Arc<std::sync::Mutex<VecDeque<(Instant, Reading)>>>,
 }
 #[cfg(windows)]
 impl Worker {
-    fn start(ctx: egui::Context, visible: bool) -> Self {
+    fn start(ctx: egui::Context, visible: bool, temperature: bool) -> Self {
         use std::sync::{
             atomic::{AtomicBool, Ordering},
             mpsc, Arc, Mutex,
@@ -298,11 +299,13 @@ impl Worker {
         let repaint = Arc::clone(&visible);
         let detail = Arc::new(AtomicBool::new(false));
         let wants_detail = Arc::clone(&detail);
+        let temperature = Arc::new(AtomicBool::new(temperature));
+        let wants_temperature = Arc::clone(&temperature);
         std::thread::spawn(move || {
             let mut sampler = windows::Sampler::default();
             loop {
                 let at = Instant::now();
-                let reading = sampler.read(at, wants_detail.load(Ordering::Relaxed), false);
+                let reading = sampler.read(at, wants_detail.load(Ordering::Relaxed), wants_temperature.load(Ordering::Relaxed));
                 {
                     let mut queue = output.lock().unwrap();
                     if queue.len() == 60 {
@@ -319,7 +322,7 @@ impl Worker {
                 }
             }
         });
-        Self { stop, visible, detail, samples }
+        Self { stop, visible, detail, temperature, samples }
     }
 }
 #[cfg(windows)]
@@ -331,7 +334,7 @@ impl Drop for Worker {
 
 impl Monitor {
     /// `detail`：展開頁正在顯示，需要逐核、程序排行等較重的統計。
-    pub fn tick(&mut self, enabled: bool, visible: bool, detail: bool, ctx: &egui::Context) {
+    pub fn tick(&mut self, enabled: bool, visible: bool, detail: bool, temperature: bool, ctx: &egui::Context) {
         #[cfg(windows)]
         {
             if !enabled {
@@ -341,9 +344,10 @@ impl Monitor {
                 }
                 return;
             }
-            let worker = self.worker.get_or_insert_with(|| Worker::start(ctx.clone(), visible));
+            let worker = self.worker.get_or_insert_with(|| Worker::start(ctx.clone(), visible, temperature));
             worker.visible.store(visible, std::sync::atomic::Ordering::Relaxed);
             worker.detail.store(detail, std::sync::atomic::Ordering::Relaxed);
+            worker.temperature.store(temperature, std::sync::atomic::Ordering::Relaxed);
             let mut queue = worker.samples.lock().unwrap();
             let Some((_, last)) = queue.back() else {
                 return;
@@ -361,7 +365,7 @@ impl Monitor {
             }
         }
         #[cfg(not(windows))]
-        let _ = (enabled, visible, detail, ctx);
+        let _ = (enabled, visible, detail, temperature, ctx);
     }
 }
 
@@ -400,13 +404,13 @@ mod tests {
     fn continuous_sampling_cost() {
         let ctx = egui::Context::default();
         let mut monitor = Monitor::default();
-        monitor.tick(true, false, false, &ctx);
+        monitor.tick(true, false, false, false, &ctx);
         std::thread::sleep(Duration::from_secs(3));
-        monitor.tick(true, false, false, &ctx);
+        monitor.tick(true, false, false, false, &ctx);
         let wall = Instant::now();
         let cpu = cpu_seconds();
         std::thread::sleep(Duration::from_secs(45));
-        monitor.tick(true, true, true, &ctx);
+        monitor.tick(true, true, true, false, &ctx);
         let elapsed = wall.elapsed().as_secs_f64();
         let used = cpu_seconds() - cpu;
         let count = monitor.history.iter().filter(|(t, _)| *t >= wall).count();

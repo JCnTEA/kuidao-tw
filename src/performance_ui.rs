@@ -200,6 +200,7 @@ fn resident_value(m: Metric, r: &Reading) -> String {
         Metric::Ram => percent(r.ram()),
         Metric::Vram => r.video_memory.map_or_else(|| "—".into(), |(used, _)| format!("{:.1} GB", used as f64 / GB)),
         Metric::GpuTemp => r.gpu_temp.map_or_else(|| "—".into(), |t| format!("{t:.0}°C")),
+        Metric::CpuTemp => r.cpu_temp.map_or_else(|| "—".into(), |t| format!("{t:.0}°C")),
         Metric::Download => speed(r.network[0]),
         Metric::Upload => speed(r.network[1]),
         Metric::Read => speed(r.disk[0]),
@@ -210,6 +211,7 @@ fn metric_color(m: Metric) -> Color32 {
     match m {
         Metric::Cpu => CPU_COLOR,
         Metric::Gpu | Metric::Vram | Metric::GpuTemp => GPU,
+        Metric::CpuTemp => CPU_COLOR,
         Metric::Ram => RAM,
         Metric::Download => NET,
         Metric::Upload => secondary(NET),
@@ -1193,7 +1195,7 @@ impl App {
             ("頻率", r.cpu_mhz.map_or_else(|| "—".into(), |m| format!("{:.2} GHz", m / 1000.)), INK),
             ("使用者態", percent(user), INK),
             ("內核態", percent(r.cpu_kernel), INK),
-            ("一分鐘峰值", percent(self.peak(|s| s.cpu, 60.)), INK),
+            ("CPU 溫度", r.cpu_temp.map_or_else(|| "—".into(), |v| format!("{v:.0} °C")), temperature_color(r.cpu_temp)),
         ]);
         let user_peak = self.peak(|s| s.cpu, 60.).map(|p| format!("峰值 {p:.0}%")).unwrap_or_default();
         self.section(c, VIZ_Y - 7., "最近一分鐘", &user_peak, FAINT);
@@ -1485,7 +1487,7 @@ impl App {
                 }
                 let hint = match self.settings.performance_bar {
                     BarStyle::Custom => {
-                        if self.settings.performance_metrics == 0 { "未選擇指標，常駐區已收起。" } else { "僅在島上顯示勾選的指標。" }
+                        if self.settings.performance_metrics == 0 { "未選擇指標，常駐區已收起。CPU 溫度需安裝 Core Temp 並開啟共享記憶體，讀不到時顯示 —。" } else { "僅在島上顯示勾選的指標。CPU 溫度需安裝 Core Temp 並開啟共享記憶體，讀不到時顯示 —。" }
                     }
                     BarStyle::Gauges => "依次顯示 CPU、顯卡和記憶體佔用率。",
                     BarStyle::Cores => "顯示處理器佔用率，每個邏輯處理器一根柱，按負載升高；核心較多時相鄰的合成一根。",
@@ -1543,6 +1545,14 @@ fn metric_chip(ui: &mut egui::Ui, label: &str, color: Color32, on: bool) -> egui
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cpu_temperature_metric_formats_and_colors() {
+        let reading = Reading { cpu_temp: Some(56.4), ..Default::default() };
+        assert_eq!(resident_value(Metric::CpuTemp, &reading), "56°C");
+        assert_eq!(resident_value(Metric::CpuTemp, &Reading::default()), "—");
+        assert_eq!(metric_color(Metric::CpuTemp), CPU_COLOR);
+    }
 
     /// 可用 = 緩存 + 空閒，懸停、圖例和左欄三處用的是同一組數，任何讀數下都對得上。
     #[test]
