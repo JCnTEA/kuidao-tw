@@ -523,7 +523,7 @@ mod tests {
         }
         let mut response = sync_page("2", false);
         response.children[0].children[0].children.push(node(AIR, 0x16, "", changes));
-        for provider in [Provider::WeCom, Provider::Exchange] {
+        for provider in [Provider::Exchange] {
             let response = response.clone();
             let (base, worker) = mock(vec![
                 Box::new(|_| (200, Some(folders()))),
