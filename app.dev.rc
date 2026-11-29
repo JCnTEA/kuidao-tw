@@ -19,8 +19,8 @@ BEGIN
             VALUE "InternalName", "KuidaoDev"
             VALUE "OriginalFilename", "kuidao-dev.exe"
             VALUE "ProductName", "鬼島 Kuidao 桌面靈動島（開發版）"
-            VALUE "ProductVersion", "0.8.1"
-            VALUE "FileVersion", "0.8.1"
+            VALUE "ProductVersion", "0.8.2"
+            VALUE "FileVersion", "0.8.2"
         END
     END
     BLOCK "VarFileInfo"
