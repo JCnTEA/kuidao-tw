@@ -635,17 +635,28 @@ fn write_run_value(name: &str, value: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn current_command() -> Result<String, String> {
+    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    Ok(format!("\"{}\"", exe.display()))
+}
+
 pub fn autostart_enabled() -> bool {
     let name = run_value();
-    read_run_value(name)
-        .is_some_and(|value| points_to_current(&value) && !startup_approved_disabled(name))
+    let Some(value) = read_run_value(name) else { return false; };
+    if startup_approved_disabled(name) { return false; }
+    if !points_to_current(&value) {
+        // 使用者已勾過開機啟動，只是登錄值還停在舊安裝路徑：開機前先改指目前這支，
+        // 不再讓選單顯示未勾選、開機卻仍拉起另一份舊程式。
+        if let Ok(command) = current_command() {
+            let _ = write_run_value(name, &command);
+        }
+    }
+    true
 }
 
 pub fn set_autostart(on: bool) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let value = format!("\"{}\"", exe.display());
     if on {
-        write_run_value(run_value(), &value)?;
+        write_run_value(run_value(), &current_command()?)?;
         clear_startup_approved(run_value());
     } else {
         delete_run_value(run_value());
