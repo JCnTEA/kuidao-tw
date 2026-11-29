@@ -645,11 +645,10 @@ pub fn autostart_enabled() -> bool {
     let Some(value) = read_run_value(name) else { return false; };
     if startup_approved_disabled(name) { return false; }
     if !points_to_current(&value) {
-        // 使用者已勾過開機啟動，只是登錄值還停在舊安裝路徑：開機前先改指目前這支，
-        // 不再讓選單顯示未勾選、開機卻仍拉起另一份舊程式。
-        if let Ok(command) = current_command() {
-            let _ = write_run_value(name, &command);
-        }
+        // 舊安裝留下的登錄值指向另一份程式：直接清掉，不自動幫目前這支重新啟用。
+        // 否則使用者以為沒開機自啟，Windows 仍會照舊值拉起舊版或造成重複啟動。
+        delete_run_value(name);
+        return false;
     }
     true
 }
