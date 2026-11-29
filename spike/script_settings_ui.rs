@@ -196,10 +196,10 @@ fn editor(ui: &mut egui::Ui, plugin: &str, field: &Field, value: &mut String) {
 
 fn text_editor(ui: &mut egui::Ui, plugin: &str, field: &Field, value: &mut String) {
     let (hint, limit, empty_default) = match (plugin, field.key.as_str()) {
-        ("daozai.world-clock", "name") => ("留空使用時區默認名", 80, true),
+        ("daozai.world-clock", "name") => ("留空使用時區預設名稱", 80, true),
         ("daozai.days", "name") => ("最多 12 字", 12, false),
         ("daozai.days", "pinned_day") => ("最近的那一天，或填寫名稱", 80, true),
-        ("daozai.days", "pinned_text") => ("留空使用默認文字", 24, true),
+        ("daozai.days", "pinned_text") => ("留空使用預設文字", 24, true),
         _ => {
             ui.text_edit_singleline(value);
             return;
@@ -277,7 +277,7 @@ fn timezone_picker(ui: &mut egui::Ui, key: &str, value: &mut String) {
         .show_ui(ui, |ui| {
             let mut query = ui.data(|data| data.get_temp::<String>(search_id)).unwrap_or_default();
             if ui.add(egui::TextEdit::singleline(&mut query)
-                .hint_text("搜索城市、國家或時區")
+                .hint_text("搜尋城市、國家或時區")
                 .desired_width(220.0)).changed() {
                 ui.data_mut(|data| data.insert_temp(search_id, query.clone()));
             }
@@ -330,6 +330,19 @@ fn list_add_label(plugin: &str, key: &str) -> Option<&'static str> {
     }
 }
 
+fn timezone_default_name(zone: &str) -> Option<&'static str> {
+    timezone_cities(zone)
+        .find(|city| city.zone == zone)
+        .map(|city| city.city)
+}
+
+fn world_clock_name<'a>(name: &'a str, zone: &str) -> &'a str {
+    match name {
+        "" | "时区默认名" | "時區默認名" => timezone_default_name(zone).unwrap_or("時區預設名稱"),
+        _ => name,
+    }
+}
+
 fn list_item_title(plugin: &str, row: &Values) -> String {
     let get = |key| row.get(key).map(String::as_str).unwrap_or("");
     match plugin {
@@ -339,9 +352,7 @@ fn list_item_title(plugin: &str, row: &Values) -> String {
         }
         "daozai.world-clock" => {
             let zone = get("zone");
-            let name = get("name");
-            let name = if name.is_empty() { "時區默認名" } else { name };
-            format!("{name} · {zone}")
+            format!("{} · {zone}", world_clock_name(get("name"), zone))
         }
         _ => {
             let kind = match get("kind") {
@@ -448,6 +459,12 @@ mod tests {
         assert_eq!(title("daozai.world-clock", serde_json::json!({
             "name":"北京", "zone":"Asia/Shanghai"
         })), "北京 · Asia/Shanghai");
+        assert_eq!(title("daozai.world-clock", serde_json::json!({
+            "name":"时区默认名", "zone":"Asia/Taipei"
+        })), "臺北 · Asia/Taipei");
+        assert_eq!(title("daozai.world-clock", serde_json::json!({
+            "name":"", "zone":"Asia/Taipei"
+        })), "臺北 · Asia/Taipei");
         assert_eq!(title("daozai.days", serde_json::json!({
             "name":"旅行", "kind":"countdown", "date":"2026-12-24"
         })), "旅行 · 倒數 · 2026-12-24");

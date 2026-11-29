@@ -62,6 +62,7 @@ fn canvas_settings_search_chinese_timezones_and_validate_list_choices() -> Resul
     assert!(timezone_cities("紐約").any(|city| city.zone == "America/New_York"));
     assert!(timezone_cities("美國").any(|city| city.zone == "America/Chicago"));
     assert!(timezone_cities("europe/london").any(|city| city.city == "倫敦"));
+    assert!(timezone_cities("臺北").any(|city| city.region == "臺灣"));
     assert!(timezone_cities("不存在的地方").next().is_none());
 
     let spec = json!({
