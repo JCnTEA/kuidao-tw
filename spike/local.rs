@@ -1615,6 +1615,12 @@ impl LocalPlugins {
         {
             return Err(fail("請檢查設置格式和取值範圍"));
         }
+        // 重新儲存置頂輪播時，解除便籤內臨時選擇的單張常駐。
+        if id == "daozai.notes" && v.get("pin_mode").is_some_and(|mode| mode == "rotate") {
+            if let Some(storage) = r.storage.as_object_mut() {
+                storage.remove("pin_override");
+            }
+        }
         r.values = v;
         self.put(id, r)?;
         self.forget_view(id);
