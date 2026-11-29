@@ -22,7 +22,7 @@ use windows::Win32::Foundation::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
-    HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ,
+    HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_BINARY, REG_SZ,
 };
 use windows::Win32::System::Threading::{CreateMutexW, ExitProcess};
 use windows::Win32::UI::Shell::{
@@ -48,7 +48,11 @@ const CMD_SETTINGS:u32=6;
 const TIMER_MENU: usize = 12;
 
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-const RUN_VALUE: PCWSTR = w!("Kuidao");
+const STARTUP_APPROVED_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run");
+
+/// 固定一個啟動鍵，正式版與開發版以最後一次勾選為準，避免開機同時拉起兩份。
+/// 勾選狀態不再只看「有這個值」，還會核對它是否真的指向目前這支程式。
+fn run_value() -> &'static str { "Kuidao" }
 const MUTEX_NAME: PCWSTR = w!("Local\\Kuidao.SingleInstance");
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -549,39 +553,102 @@ fn run_key() -> Option<HKEY> {
     }
 }
 
-pub fn autostart_enabled() -> bool {
+fn read_value_bytes(key_path: PCWSTR, name: &str) -> Option<Vec<u8>> {
     unsafe {
         let mut key = HKEY::default();
-        if RegOpenKeyExW(HKEY_CURRENT_USER, RUN_KEY, 0, KEY_QUERY_VALUE, &mut key).0 != 0 {
-            return false;
+        if RegOpenKeyExW(HKEY_CURRENT_USER, key_path, 0, KEY_QUERY_VALUE, &mut key).0 != 0 {
+            return None;
         }
         let mut size = 0u32;
-        let rc = RegQueryValueExW(key, RUN_VALUE, None, None, None, Some(&mut size));
+        let rc = RegQueryValueExW(key, PCWSTR::from_raw(wide(name).as_ptr()), None, None, None, Some(&mut size));
+        if rc.0 != 0 || size == 0 {
+            let _ = RegCloseKey(key);
+            return None;
+        }
+        let mut bytes = vec![0u8; size as usize];
+        let rc = RegQueryValueExW(key, PCWSTR::from_raw(wide(name).as_ptr()), None, None,
+            Some(bytes.as_mut_ptr()), Some(&mut size));
         let _ = RegCloseKey(key);
-        rc.0 == 0 && size > 0
+        (rc.0 == 0).then(|| bytes)
     }
 }
 
-pub fn set_autostart(on: bool) -> Result<(), String> {
+fn read_run_value(name: &str) -> Option<String> {
+    let bytes = read_value_bytes(RUN_KEY, name)?;
+    let utf16: Vec<u16> = bytes.chunks_exact(2)
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .take_while(|unit| *unit != 0)
+        .collect();
+    Some(String::from_utf16_lossy(&utf16).trim().to_string()).filter(|text| !text.is_empty())
+}
+
+fn command_path(command: &str) -> std::path::PathBuf {
+    let text = command.trim();
+    let path = text.strip_prefix('"')
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or_else(|| text.split_whitespace().next().unwrap_or_default());
+    std::path::PathBuf::from(path)
+}
+
+fn points_to_current(command: &str) -> bool {
+    let Some(current) = std::env::current_exe().ok() else { return false; };
+    let path = command_path(command);
+    path.is_file() && std::fs::canonicalize(&path).ok() == std::fs::canonicalize(&current).ok()
+}
+
+fn startup_approved_disabled(name: &str) -> bool {
+    read_value_bytes(STARTUP_APPROVED_KEY, name)
+        .and_then(|bytes| bytes.first().copied())
+        .is_some_and(|state| state == 3 || state == 7)
+}
+
+fn clear_startup_approved(name: &str) {
     unsafe {
-        if on {
-            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-            let value = format!("\"{}\"", exe.display());
-            let utf16 = wide(&value);
-            let bytes = std::slice::from_raw_parts(utf16.as_ptr() as *const u8, utf16.len() * 2);
-            let key = run_key().ok_or_else(|| "打不開 HKCU\\Run".to_string())?;
-            let rc = RegSetValueExW(key, RUN_VALUE, 0, REG_SZ, Some(bytes));
+        let mut key = HKEY::default();
+        if RegCreateKeyExW(HKEY_CURRENT_USER, STARTUP_APPROVED_KEY, 0, PCWSTR::null(),
+            REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, None, &mut key, None).0 != 0 { return; }
+        let enabled = [2u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let _ = RegSetValueExW(key, PCWSTR::from_raw(wide(name).as_ptr()), 0, REG_BINARY, Some(&enabled));
+        let _ = RegCloseKey(key);
+    }
+}
+
+fn delete_run_value(name: &str) {
+    unsafe {
+        let mut key = HKEY::default();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, RUN_KEY, 0, KEY_SET_VALUE, &mut key).0 == 0 {
+            let _ = RegDeleteValueW(key, PCWSTR::from_raw(wide(name).as_ptr()));
             let _ = RegCloseKey(key);
-            if rc.0 != 0 {
-                return Err(format!("寫 HKCU\\Run 失敗：{}", rc.0));
-            }
-        } else {
-            let mut key = HKEY::default();
-            if RegOpenKeyExW(HKEY_CURRENT_USER, RUN_KEY, 0, KEY_SET_VALUE, &mut key).0 == 0 {
-                let _ = RegDeleteValueW(key, RUN_VALUE);
-                let _ = RegCloseKey(key);
-            }
         }
+    }
+}
+
+fn write_run_value(name: &str, value: &str) -> Result<(), String> {
+    unsafe {
+        let utf16 = wide(value);
+        let bytes = std::slice::from_raw_parts(utf16.as_ptr() as *const u8, utf16.len() * 2);
+        let key = run_key().ok_or_else(|| "打不開 HKCU\\Run".to_string())?;
+        let rc = RegSetValueExW(key, PCWSTR::from_raw(wide(name).as_ptr()), 0, REG_SZ, Some(bytes));
+        let _ = RegCloseKey(key);
+        if rc.0 != 0 { return Err(format!("寫 HKCU\\Run 失敗：{}", rc.0)); }
+    }
+    Ok(())
+}
+
+pub fn autostart_enabled() -> bool {
+    let name = run_value();
+    read_run_value(name)
+        .is_some_and(|value| points_to_current(&value) && !startup_approved_disabled(name))
+}
+
+pub fn set_autostart(on: bool) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let value = format!("\"{}\"", exe.display());
+    if on {
+        write_run_value(run_value(), &value)?;
+        clear_startup_approved(run_value());
+    } else {
+        delete_run_value(run_value());
     }
     Ok(())
 }
@@ -618,6 +685,15 @@ mod tests {
                 let _ = DestroyMenu(menu);
             }
         }
+    }
+
+    #[test]
+    fn autostart_command_parsing_and_legacy_dev_detection() {
+        assert_eq!(command_path("\"C:\\Program Files\\Kuidao\\kuidao.exe\" --settings"),
+            std::path::PathBuf::from(r"C:\Program Files\Kuidao\kuidao.exe"));
+        assert_eq!(command_path("C:\\Kuidao\\kuidao.exe --settings"),
+            std::path::PathBuf::from(r"C:\Kuidao\kuidao.exe"));
+        assert_eq!(run_value(), "Kuidao");
     }
 
     #[test]
