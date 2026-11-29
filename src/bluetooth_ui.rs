@@ -1,6 +1,6 @@
 //! 無線裝置電量環：展開頁、詳情、常駐條和側邊島。
 //! 動效只在展開時出現（充電流光、低電量呼吸、一次性事件）；常駐條保持靜止，不搶注意力。
-use crate::{anim,app::{App,Env,BLUETOOTH_PAGE},bt::{BatterySource,Device,DeviceKind},paint::{self,Card,H},theme::{self,W},bar_layout};
+use crate::{anim,app::{App,Env,BLUETOOTH_PAGE},bt::{BatteryReading,BatterySource,Device,DeviceKind},paint::{self,Card,H},theme::{self,W},bar_layout};
 use eframe::egui::Color32;
 use std::f32::consts::{PI,TAU};
 use std::time::Instant;
@@ -153,9 +153,9 @@ fn ring(c:&Card,cx:f32,cy:f32,spec:&RingSpec,device:&Device,fx:Option<&WirelessF
     }
     let tint=if (stale(device)&&!spec.linked)||!device.connected {theme::DIM} else {theme::WHITE};
     // 2.4G 接收器在環底壓一枚“2.4G”角標，圖標略上移給角標讓位；常駐小環裡不畫。
-    let chip=device.kind==DeviceKind::Receiver24G&&spec.r>=15.0;
+    let chip=device.kind==DeviceKind::Receiver24G&&device.battery.is_none()&&spec.r>=15.0;
     let dy=if chip {-spec.r*0.08} else {0.0};
-    crate::extras::device_icon_tinted(c,device.kind,cx-spec.icon/2.0+dx,cy-spec.icon/2.0+dy,spec.icon,tint);
+    crate::extras::device_icon_tinted(c,device.icon_kind(),cx-spec.icon/2.0+dx,cy-spec.icon/2.0+dy,spec.icon,tint);
     if chip {
         let k=if spec.r>35.0 {1.4} else {1.0};
         let (w,h)=(28.0*k,14.0*k);let y=cy+spec.r-h/2.0+spec.r*0.08;
@@ -163,6 +163,11 @@ fn ring(c:&Card,cx:f32,cy:f32,spec:&RingSpec,device:&Device,fx:Option<&WirelessF
         c.fill(cx-w/2.0,y-h/2.0,w,h,h/2.0,theme::LINK);
         c.centered_text(cx,y,"2.4G",9.0*k,W::Bold,theme::WHITE,H::Center);
     }
+}
+
+fn battery_percent(percent:u8,reading:Option<&BatteryReading>)->String {
+    let marker=if reading.is_some_and(|reading|reading.approximate) {"≈"} else {""};
+    format!("{marker}{percent}%")
 }
 
 /// 百分比（充電時前面帶閃電）。centered 時整組以 x 居中，否則從 x 左對齊。返回總寬。
@@ -201,18 +206,31 @@ pub(crate) fn duration_text(secs:u64)->String {
     else if days==0 {if minutes%60==0 {format!("{hours} 小時")} else {format!("{hours} 小時 {} 分鐘",minutes%60)}}
     else {format!("{days} 天")}
 }
-fn reading_age(device:&Device)->Option<String> {
-    let reading=device.reading.as_ref()?;
+fn reading_age(reading:&BatteryReading)->String {
     let secs=match reading.source {
         BatterySource::Windows=>reading.observed.saturating_duration_since(reading.value_since).as_secs(),
-        BatterySource::Gatt=>reading.observed.elapsed().as_secs(),
+        _=>reading.observed.elapsed().as_secs(),
     };
     let age=duration_text(secs);
-    Some(match reading.source {
+    match reading.source {
         BatterySource::Windows if secs==0=>"剛讀到".into(),
         BatterySource::Windows=>format!("讀數已保持 {age}"),
-        BatterySource::Gatt=>format!("{age}前讀取"),
-    })
+        _=>format!("{age}前讀取"),
+    }
+}
+
+fn unavailable_note(device:&Device)->&'static str {
+    if device.airpods_supported {"電量未知"} else {NO_BATTERY_NOTE}
+}
+
+fn battery_label(device:&Device)->String {
+    device.battery.map_or_else(||"未上報電量".into(),|percent|battery_percent(percent,device.reading.as_ref()))
+}
+
+/// 只識別到接收器不代表讀到外設電量；其他藍牙裝置沿用原本規則。
+fn wireless_resident_eligible(device:&Device)->bool {
+    device.kind!=DeviceKind::Receiver24G
+        ||(device.connected&&device.battery.is_some()&&!stale(device))
 }
 
 impl App {
@@ -283,7 +301,7 @@ impl App {
         let Some(level)=device.battery else {return};
         self.enqueue_alert(crate::extras::Alert{
             source:crate::extras::AlertSource::Internal,title:"藍牙裝置".into(),
-            body:format!("{} · {event} · {level}%",device.name),page:BLUETOOTH_PAGE,at:self.t,duration:2.6,
+            body:format!("{} · {event} · {}",device.name,battery_percent(level,device.reading.as_ref())),page:BLUETOOTH_PAGE,at:self.t,duration:2.6,
             bluetooth:Some((device.kind,true)),meeting:None,unread:None,
         },false);
     }
@@ -292,7 +310,7 @@ impl App {
     pub(crate) fn wireless_resident(&self)->Vec<Device> {
         if !self.settings.show_bluetooth||!self.module_on(BLUETOOTH_PAGE){return vec![];}
         let custom=self.settings.bluetooth_resident_custom;
-        let mut devices:Vec<_>=self.wireless_devices.iter().filter(|d|d.connected&&d.kind!=DeviceKind::Receiver24G)
+        let mut devices:Vec<_>=self.wireless_devices.iter().filter(|d|d.connected&&wireless_resident_eligible(d))
             .filter(|d|if custom {self.settings.bluetooth_pinned.contains(&d.id)} else {d.battery.is_some()}).cloned().collect();
         devices.sort_by_key(|d|(stale(d),d.battery.unwrap_or(101)));
         devices.truncate(2);devices
@@ -304,7 +322,8 @@ impl App {
     fn resident_slot(&self,device:&Device)->f32 {
         if !self.resident_value(device) {return 18.0;}
         let digits=device.battery.map_or(1,|b|b.to_string().len()) as f32;
-        18.0+3.0+if charging(device,self.wireless_fx.get(&device.id)){8.0}else{0.0}+digits*5.8+8.0
+        let marker=if device.reading.as_ref().is_some_and(|reading|reading.approximate){8.0}else{0.0};
+        18.0+3.0+if charging(device,self.wireless_fx.get(&device.id)){8.0}else{0.0}+digits*5.8+8.0+marker
     }
     /// 常駐條上無線裝置一組的寬度（含裝置之間 8 的間距）。
     pub(crate) fn wireless_bar_width(&self)->f32 {
@@ -322,7 +341,7 @@ impl App {
             let fx=self.wireless_fx.get(&device.id);
             ring(c,left+9.0,15.0,&spec,device,fx,self.t);
             if self.resident_value(device) {reading(c,left+21.0+(w-21.0)/2.0,15.5,9.5,device,fx,self.t,false,1.0,true,false);}
-            let tip=format!("{} · {}",device.name,device.battery.map_or("未上報電量".into(),|b|format!("{b}%")));
+            let tip=format!("{} · {}",device.name,battery_label(device));
             let hit=c.hit(left-2.0,2.0,w+4.0,26.0,("wireless-resident",&device.id));
             if crate::quota_ui::bar_tooltip(hit,tip).clicked(){self.wireless_focus=Some(device.id.clone());self.show_page(BLUETOOTH_PAGE);}
             left+=w+8.0;
@@ -369,9 +388,9 @@ impl App {
         for (index,device) in shown.iter().enumerate() {
             let x=start+index as f32*(col_w+gap);let cx=x+col_w/2.0;
             let linked=self.wireless_linked(device);
-            let details=if device.kind==DeviceKind::Receiver24G {format!("{}\n{RECEIVER_NOTE}",device.name)}
-                else if linked {format!("{}\n{LINKED} · {NO_BATTERY_NOTE}",device.name)} else {
-                device.reading.as_ref().map(|r|format!("{}\n{} · {}",device.name,r.source.label(),reading_age(device).unwrap_or_default())).unwrap_or_else(||format!("{}\n正在讀取電量",device.name))
+            let details=if device.kind==DeviceKind::Receiver24G&&device.battery.is_none() {format!("{}\n{RECEIVER_NOTE}",device.name)}
+                else if linked {format!("{}\n{} · {}",device.name,LINKED,unavailable_note(device))} else {
+                device.reading.as_ref().map(|r|format!("{}\n{} · {}",device.name,r.source.label(),reading_age(r))).unwrap_or_else(||format!("{}\n正在讀取電量",device.name))
             };
             let tile_top=ring_y-r-6.0;
             let tile_bottom=name_y+8.0;
@@ -406,27 +425,48 @@ impl App {
             if title_back.clicked()||detail_back.clicked(){self.wireless_focus=None;}
         }
         let fx=self.wireless_fx.get(&device.id).cloned();let enter=self.wireless_enter(0);
-        let linked=self.wireless_linked(device);
+        let parts=device.airpods.as_ref().filter(|parts|device.connected&&parts.headset.is_none());
+        let linked=self.wireless_linked(device)||(parts.is_some()&&device.battery.is_none());
         ring(c,112.0,100.0,&RingSpec{r:50.0,w:6.0,icon:38.0,live:true,enter,hover:false,linked},device,fx.as_ref(),self.t);
         let x=190.0;
         c.centered_text(x,66.0,&c.fit(&device.name,15.0,W::Bold,190.0),15.0,W::Bold,theme::WHITE,H::Left);
-        if device.kind==DeviceKind::Receiver24G {
+        if device.kind==DeviceKind::Receiver24G&&device.reading.is_none() {
             reading(c,x,101.0,26.0,device,None,self.t,true,1.0,false,true);
             c.text(x,140.0,RECEIVER_NOTE,10.5,W::Regular,theme::DIM,H::Left);
             return;
         }
-        reading(c,x,101.0,if linked {26.0} else {34.0},device,fx.as_ref(),self.t,true,enter,false,linked);
         let mut mx=x;
-        match charge_state(device,fx.as_ref()) {
-            Some(true)=>{mx+=c.text(mx,140.0,"充電中",10.5,W::Semibold,color(device,fx.as_ref()),H::Left)+10.0;}
-            None if device.reading.is_some()&&!stale(device)=>{
-                c.text(x,126.0,"充電狀態未知",10.5,W::Regular,theme::DIM,H::Left);
+        let detail_reading=if let Some(parts)=parts {
+            let now=Instant::now();
+            let mut latest:Option<&BatteryReading>=None;
+            for (i,(label,reading)) in [("左耳",&parts.left),("右耳",&parts.right),("充電盒",&parts.case)].into_iter().enumerate() {
+                let left=x+i as f32*67.0;
+                c.centered_text(left,88.0,label,10.5,W::Regular,theme::DIM,H::Left);
+                let Some(reading)=reading.as_ref().filter(|r|now.saturating_duration_since(r.observed)<=crate::bt::FRESH_FOR) else {
+                    c.centered_text(left,111.0,"未讀到",12.0,W::Semibold,theme::DIM,H::Left);
+                    continue;
+                };
+                if latest.is_none_or(|previous|reading.observed>previous.observed) {latest=Some(reading);}
+                let col=level_color(reading.percent);
+                let pct=battery_percent(reading.percent,Some(reading));
+                let text_x=if reading.charging==Some(true) {bolt(c,left+3.0,111.0,10.0,col);left+8.0} else {left};
+                c.centered_text(text_x,111.0,&pct,14.0,W::Bold,col,H::Left);
             }
-            _=>{}
-        }
-        let source=device.reading.as_ref().map_or(if linked {NO_BATTERY_NOTE} else {"正在讀取電量"},|r|r.source.label());
+            latest
+        } else {
+            reading(c,x,101.0,if linked {26.0} else {34.0},device,fx.as_ref(),self.t,true,enter,false,linked);
+            match charge_state(device,fx.as_ref()) {
+                Some(true)=>{mx+=c.text(mx,140.0,"充電中",10.5,W::Semibold,color(device,fx.as_ref()),H::Left)+10.0;}
+                None if device.reading.is_some()&&!stale(device)=>{
+                    c.text(x,126.0,"充電狀態未知",10.5,W::Regular,theme::DIM,H::Left);
+                }
+                _=>{}
+            }
+            device.reading.as_ref()
+        };
+        let source=detail_reading.map_or(if linked {unavailable_note(device)} else {"正在讀取電量"},|r|r.source.label());
         mx+=c.text(mx,140.0,source,10.5,W::Regular,theme::DIM,H::Left)+10.0;
-        if let Some(ago)=reading_age(device) {c.text(mx,140.0,&ago,10.5,W::Regular,theme::DIM,H::Left);}
+        if let Some(reading)=detail_reading {c.text(mx,140.0,&reading_age(reading),10.5,W::Regular,theme::DIM,H::Left);}
         let automatic=(!self.settings.bluetooth_resident_custom).then(||self.wireless_resident());
         let selected=automatic.as_ref().map_or_else(
             ||self.settings.bluetooth_pinned.contains(&device.id),
@@ -477,11 +517,11 @@ impl App {
         self.settings.bluetooth_resident_custom=custom;
         settings_hint(ui,if custom {"優先顯示所選裝置中電量較低的裝置"} else {"自動挑電量最低的裝置常駐"});
         if custom {
-            let mut devices=self.wireless_devices.iter().filter(|d|d.kind!=DeviceKind::Receiver24G).peekable();
+            let mut devices=self.wireless_devices.iter().filter(|d|wireless_resident_eligible(d)).peekable();
             if devices.peek().is_none() {settings_hint(ui,"連線藍牙裝置後可以在這裡勾選");}
             for device in devices {
                 let mut on=self.settings.bluetooth_pinned.contains(&device.id);
-                let label=match device.battery {Some(level)=>format!("{} · {level}%",device.name),None=>format!("{} · 未上報電量",device.name)};
+                let label=format!("{} · {}",device.name,battery_label(device));
                 if ui.checkbox(&mut on,label).changed() {
                     if on {self.settings.bluetooth_pinned.push(device.id.clone());} else {self.settings.bluetooth_pinned.retain(|id|id!=&device.id);}
                 }

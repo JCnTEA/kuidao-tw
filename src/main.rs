@@ -789,7 +789,7 @@ impl eframe::App for Shell {
             mark!("系統狀態與取樣");
             let wireless_on=self.app.module_on(app::BLUETOOTH_PAGE);
             if self.app.settings.bluetooth_notifications || wireless_on {
-                if self.bt_rx.is_none() {self.bt_rx=Some(daozai::bt::spawn());}
+                if self.bt_rx.is_none() {self.bt_rx=Some(daozai::bt::spawn(self.app.wireless_compat_store()));}
             } else {
                 self.bt_rx=None;
                 self.bt.clear();
@@ -797,6 +797,7 @@ impl eframe::App for Shell {
                 self.bt_present=None;
             }
             if let Some(service)=&self.bt_rx {
+                service.set_airpods_active(wireless_on);
                 while let Ok(report)=service.rx.try_recv(){
                     self.bt=report;
                     self.bt_present=None;

@@ -544,7 +544,7 @@ fn pick_gpu(candidates: &[GpuCandidate]) -> Option<usize> {
 /// 把候選介面卡和選擇結果寫進診斷，便於排查讀數異常。
 fn log_choice(adapters: &[(::windows::Win32::Graphics::Dxgi::DXGI_ADAPTER_DESC1, bool)], candidates: &[GpuCandidate], chosen: usize) {
     use std::fmt::Write;
-    let mut line = format!("{} 效能頁顯示卡：選中 #{chosen}", chrono::Local::now().format("%m-%d %H:%M:%S"));
+    let mut line = format!("{} 效能頁顯示卡：選取 #{chosen}", chrono::Local::now().format("%m-%d %H:%M:%S"));
     for (i, ((d, _), c)) in adapters.iter().zip(candidates).enumerate() {
         let name = String::from_utf16_lossy(&d.Description[..d.Description.iter().position(|&n| n == 0).unwrap_or(d.Description.len())]);
         let mark = |v: bool| if v { "有" } else { "無" };

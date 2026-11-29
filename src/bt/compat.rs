@@ -127,6 +127,10 @@ impl Store {
             .unwrap_or_else(|error| error.into_inner())
             .clone()
     }
+
+    /// AirPods 廣播讀取目前不依賴增強包；由無線頁開關控制。
+    #[cfg(windows)]
+    pub(super) fn airpods_enabled(&self) -> bool { true }
 }
 
 #[cfg(all(windows, test))]

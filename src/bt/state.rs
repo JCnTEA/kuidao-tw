@@ -16,9 +16,9 @@ impl DeviceKind {
 }
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum BatterySource {Windows,Gatt}
+pub enum BatterySource {Windows,Gatt,UsbReceiver,AirPods}
 impl BatterySource {
-    pub fn label(self)->&'static str {match self {Self::Windows=>"Windows 裝置電量",Self::Gatt=>"藍牙電池服務"}}
+    pub fn label(self)->&'static str {match self {Self::Windows=>"Windows 裝置電量",Self::Gatt=>"藍牙電池服務",Self::UsbReceiver=>"2.4G 接收器",Self::AirPods=>"AirPods 藍牙廣播"}}
 }
 
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -31,11 +31,21 @@ pub struct BatteryReading {
     pub value_since:Instant,
     /// None 表示來源沒有上報充電狀態。
     pub charging:Option<bool>,
+    /// 近似電量（例如 AirPods 廣播每 10% 一級）。
+    pub approximate:bool,
 }
 impl BatteryReading {
     pub(crate) fn new(percent:u8,source:BatterySource,observed:Instant,charging:Option<bool>)->Self {
-        Self{percent,source,observed,value_since:observed,charging}
+        Self{percent,source,observed,value_since:observed,charging,approximate:false}
     }
+}
+
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct AirPodsBattery {
+    pub left:Option<BatteryReading>,
+    pub right:Option<BatteryReading>,
+    pub case:Option<BatteryReading>,
+    pub headset:Option<BatteryReading>,
 }
 
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -44,20 +54,35 @@ pub struct Device {
     pub name:String,
     pub battery:Option<u8>,
     pub kind:DeviceKind,
+    /// 增強包識別的外設圖示；接收器身份仍由 kind 保留。
+    pub(crate) receiver_icon_kind:Option<DeviceKind>,
     pub reading:Option<BatteryReading>,
+    pub charging_only:Option<(bool,Instant)>,
     pub connected:bool,
+    pub airpods_supported:bool,
+    pub airpods:Option<AirPodsBattery>,
 }
 impl Default for Device {
-    fn default()->Self {Self{id:String::new(),name:String::new(),battery:None,kind:DeviceKind::Other,reading:None,connected:true}}
+    fn default()->Self {Self{id:String::new(),name:String::new(),battery:None,kind:DeviceKind::Other,receiver_icon_kind:None,reading:None,charging_only:None,connected:true,airpods_supported:false,airpods:None}}
 }
 impl Device {
+    pub(crate) fn icon_kind(&self)->DeviceKind {
+        if self.kind==DeviceKind::Receiver24G {self.receiver_icon_kind.unwrap_or(self.kind)} else {self.kind}
+    }
     pub fn stale_at(&self,now:Instant)->bool {!self.connected||self.reading.as_ref().is_some_and(|r|now.saturating_duration_since(r.observed)>FRESH_FOR)}
-    pub fn summary(&self)->String {match self.battery.filter(|_|!self.stale_at(Instant::now())) {Some(b)=>format!("{} · 電量 {b}%",self.name),None=>self.name.clone()}}
+    pub fn summary(&self)->String {match self.battery.filter(|_|!self.stale_at(Instant::now())) {
+        Some(b)=>format!("{} · 電量 {}{b}%",self.name,if self.reading.as_ref().is_some_and(|reading|reading.approximate) {"≈"} else {""}),
+        None=>self.name.clone()
+    }}
 }
 
 #[derive(Clone,Debug)]
 pub(super) struct Endpoint {
     pub id:String,pub address:Option<String>,pub container:Option<String>,pub name:String,pub kind:DeviceKind,pub ble:bool,
+    #[cfg(windows)]
+    pub airpods_model:Option<u16>,
+    #[cfg(windows)]
+    pub paired_address_type:Option<windows::Devices::Bluetooth::BluetoothAddressType>,
 }
 impl Endpoint {
     fn aliases(&self)->BTreeSet<String> {
@@ -130,7 +155,7 @@ impl State {
                 let fresh=now.saturating_duration_since(r.observed)<=FRESH_FOR;
                 (fresh,fresh&&r.source==BatterySource::Gatt,r.observed)
             }).cloned();
-            Device{id:e.key.clone(),name:e.name.clone(),kind:e.kind,battery:reading.as_ref().map(|r|r.percent),reading,connected:e.connected}
+            Device{id:e.key.clone(),name:e.name.clone(),kind:e.kind,battery:reading.as_ref().map(|r|r.percent),reading,connected:e.connected,..Device::default()}
         }).collect();
         devices.sort_by(|a,b|b.connected.cmp(&a.connected).then_with(||a.id.cmp(&b.id)));devices
     }

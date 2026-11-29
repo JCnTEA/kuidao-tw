@@ -284,6 +284,24 @@ fn battery_events_notify_once_and_respect_setting(){
 }
 
 #[test]
+fn wireless_detail_shows_airpods_earbuds_and_case(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    let now=std::time::Instant::now();
+    let part=|percent|{let mut reading=BatteryReading::new(percent,BatterySource::AirPods,now,None);reading.approximate=true;reading};
+    h.bt=vec![Device{id:"airpods".into(),name:"AirPods Pro".into(),kind:DeviceKind::EarbudsStemTips,
+        battery:Some(80),reading:Some(part(80)),airpods_supported:true,
+        airpods:Some(crate::bt::AirPodsBattery{left:Some(part(80)),right:Some(part(90)),case:Some(part(60)),headset:None}),
+        ..Default::default()}];
+    h.app.settings.bluetooth_notifications=false;open_page(&mut h);
+    h.app.wireless_focus=Some("airpods".into());h.frame(vec![]);
+    let t=texts(&h);
+    for label in ["左耳","右耳","充電盒"] {assert!(t.iter().any(|s|s==label),"{label} 應顯示");}
+    for value in ["≈80%","≈90%","≈60%"] {assert!(t.iter().any(|s|s==value),"{value} 應顯示近似電量");}
+    assert!(t.iter().any(|s|s=="AirPods 藍牙廣播"),"應標示 AirPods 廣播來源");
+}
+
+#[test]
 fn wireless_native_preview(){
     let Some(dest)=std::env::var_os("DAOZAI_BLUETOOTH_PREVIEW_DIR") else{return;};
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let dest=std::path::PathBuf::from(dest);std::fs::create_dir_all(&dest).unwrap();
