@@ -4004,7 +4004,7 @@ impl App {
     pub fn settings_ui(&mut self,ctx:&egui::Context,autostart:bool){
         // 設定彈窗獨立於頁面的灰顯區域。模塊關掉後撤下彈窗，避免繼續操作。
         if !self.module_on(crate::app::MAIL_PAGE) {self.mail.form.open=false;}
-        if !self.module_on(crate::app::CALENDAR_PAGE) {self.calendar.form.open=false;}
+        if !self.module_on(crate::app::CALENDAR_PAGE) {self.calendar.form.dismiss_add_dialog();}
         if !self.module_on(crate::app::QUOTA_PAGE)&&self.quota.connect_open {self.quota_close_connection();}
         if !self.settings_open{
             self.window_layout().close();
@@ -4040,7 +4040,7 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             }
-            if ctx.input(|i|i.viewport().close_requested()){self.settings_open=false;self.quota_close_connection();}
+            if ctx.input(|i|i.viewport().close_requested()){self.settings_open=false;self.quota_close_connection();self.calendar.form.dismiss_add_dialog();}
             let before=format!("{:?}",self.settings);
             #[cfg(feature="sdk-js")]
             let plugin_pages: Vec<_> = self.plugins.standalone_settings_pages()
@@ -5023,10 +5023,9 @@ impl App {
                         });
                         // 新增行事曆：選平台、填帳號、取得方法、匯入 .ics 都在彈窗裡。
                         let add_id=egui::Id::new("settings-calendar-add");
-                        if open_add {self.calendar.form.open=true;self.calendar.form.guide_open=true;}
+                        if open_add {self.calendar.form.show_add_dialog();}
                         if self.calendar.form.open {
                             let mut close=false;
-                            let connected_before=self.calendar.config.clone();
                             let modal=egui::Modal::new(add_id.with("modal")).frame(settings_modal_frame(ctx)).backdrop_color(Color32::from_black_alpha(110)).show(ctx,|ui|{
                             ui.set_width(460.0);
                             ui.spacing_mut().item_spacing.y=6.0;
@@ -5124,6 +5123,7 @@ impl App {
                                     if let Some(server)=server {
                                         let cfg=crate::calendar::Config{provider:crate::calendar::Provider::Ical,username:String::new(),href:None,server:Some(server)};
                                         self.calendar.testing=true;
+                                        self.calendar.form.close_after_save=true;
                                         self.calendar.test_password.clear();
                                         self.calendar.note="正在讀取 iCal…".into();
                                         self.calendar.note_error=false;
@@ -5145,6 +5145,7 @@ impl App {
                                     }else{
                                     let cfg=crate::calendar::Config{provider:self.calendar.form.provider,username:user,href:None,server:if custom{server}else{None}};
                                     self.calendar.testing=true;
+                                    self.calendar.form.close_after_save=true;
                                     self.calendar.test_password=password.clone();
                                     self.calendar.note="正在連線行事曆…".into();
                                     self.calendar.note_error=false;
@@ -5160,9 +5161,7 @@ impl App {
                                 ui.add(egui::Label::new(egui::RichText::new(&self.calendar.note).size(12.0).color(color)).wrap());
                             }
                             });
-                            // 連線成功（行事曆配置變化）後自動關閉彈窗。
-                            if self.calendar.config.is_some() && self.calendar.config!=connected_before && !self.calendar.testing {close=true;}
-                            if close || modal.should_close() {self.calendar.form.open=false;}
+                            if close || modal.should_close() {self.calendar.form.dismiss_add_dialog();}
                         }
                     }
                     SETTINGS_TAB_SUPPORT=>{

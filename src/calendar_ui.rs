@@ -554,7 +554,7 @@ impl App {
         if add_local{self.open_calendar_editor(None);}
         if let Some(event)=ignored{self.toggle_mail_event(&event);}
         // 從行程窗口「連線行事曆」進來：直接打開設定頁的新增行事曆彈窗。
-        if connect {self.settings_tab=8;self.calendar.form.open=true;self.calendar.form.guide_open=true;self.open_settings();}
+        if connect {self.settings_tab=8;self.calendar.form.show_add_dialog();self.open_settings();}
     }
 
     fn draw_calendar_agenda(&mut self,c:&Card,today:NaiveDate,now:i64,accent:Color32,muted:Color32) {
