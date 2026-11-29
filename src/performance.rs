@@ -202,6 +202,8 @@ pub(crate) struct Reading {
     pub memory: Option<(u64, u64)>,
     pub gpu_name: String,
     pub gpu_temp: Option<f32>,
+    /// CPU 溫度（攝氏）；沒有可讀的感測器時為空。
+    pub cpu_temp: Option<f32>,
     pub video_memory: Option<(u64, u64)>,
     /// 共享顯存（顯卡借用的系統內存）的已用和上限；核顯主要用它。
     pub shared_memory: Option<(u64, u64)>,
@@ -300,7 +302,7 @@ impl Worker {
             let mut sampler = windows::Sampler::default();
             loop {
                 let at = Instant::now();
-                let reading = sampler.read(at, wants_detail.load(Ordering::Relaxed));
+                let reading = sampler.read(at, wants_detail.load(Ordering::Relaxed), false);
                 {
                     let mut queue = output.lock().unwrap();
                     if queue.len() == 60 {
