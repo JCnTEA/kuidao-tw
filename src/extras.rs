@@ -4371,6 +4371,26 @@ impl App {
                                     .color(settings_color(ctx, Color32::from_rgb(238,181,91), Color32::from_rgb(139,88,12)))).wrap());
                             }
                         });
+                        settings_label(ui,"效能與省電");
+                        settings_card(ui,|ui|{
+                            use crate::power::PowerMode;
+                            let modes=[
+                                (PowerMode::Auto,"自動"),
+                                (PowerMode::Full,"完整效能"),
+                                (PowerMode::Eco,"省電優先"),
+                            ];
+                            settings_control_row_right(ui,"效能模式",|ui|{
+                                if settings_segmented(ui,&mut self.settings.power_mode,&modes,68.0) {
+                                    ctx.request_repaint_of(egui::ViewportId::ROOT);
+                                }
+                            });
+                            let hint = if crate::power::low_power_cpu() {
+                                "偵測到 Intel Core i3：自動模式會用 30 幀互動、15 幀環境動畫，背景量測也放慢；直播、剪輯或想看滿幀可改「完整效能」。"
+                            } else {
+                                "「自動」會在 i3 與筆電上套用省電節奏，其餘電腦維持完整效能；想固定省電可選「省電優先」。"
+                            };
+                            settings_hint(ui,hint);
+                        });
                         self.avoidance.settings(ui,&mut self.settings);
                         ui.add_space(8.0);
                         settings_card(ui,|ui|{

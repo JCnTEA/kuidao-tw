@@ -273,6 +273,8 @@ pub(crate) struct Monitor {
     /// CPU、內存詳情的程序列表滾過了幾名；`list_view` 記著是哪一頁的，換頁時回到頂部。
     pub list_first: usize,
     pub list_view: View,
+    /// 省電節奏：未展開詳情時把效能量測放慢，避免 i3／筆電每秒輪詢。
+    eco: bool,
     #[cfg(windows)]
     worker: Option<Worker>,
 }
@@ -283,11 +285,12 @@ struct Worker {
     visible: std::sync::Arc<std::sync::atomic::AtomicBool>,
     detail: std::sync::Arc<std::sync::atomic::AtomicBool>,
     temperature: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    eco: std::sync::Arc<std::sync::atomic::AtomicBool>,
     samples: std::sync::Arc<std::sync::Mutex<VecDeque<(Instant, Reading)>>>,
 }
 #[cfg(windows)]
 impl Worker {
-    fn start(ctx: egui::Context, visible: bool, temperature: bool) -> Self {
+    fn start(ctx: egui::Context, visible: bool, temperature: bool, eco: bool) -> Self {
         use std::sync::{
             atomic::{AtomicBool, Ordering},
             mpsc, Arc, Mutex,
@@ -301,6 +304,8 @@ impl Worker {
         let wants_detail = Arc::clone(&detail);
         let temperature = Arc::new(AtomicBool::new(temperature));
         let wants_temperature = Arc::clone(&temperature);
+        let eco = Arc::new(AtomicBool::new(eco));
+        let wants_eco = Arc::clone(&eco);
         std::thread::spawn(move || {
             let mut sampler = windows::Sampler::default();
             loop {
@@ -316,13 +321,18 @@ impl Worker {
                 if repaint.load(Ordering::Relaxed) {
                     ctx.request_repaint();
                 }
-                let wait = Duration::from_secs(1).saturating_sub(at.elapsed());
+                let interval = if wants_eco.load(Ordering::Relaxed) && !wants_detail.load(Ordering::Relaxed) {
+                    Duration::from_secs(3)
+                } else {
+                    Duration::from_secs(1)
+                };
+                let wait = interval.saturating_sub(at.elapsed());
                 if !matches!(stopped.recv_timeout(wait), Err(mpsc::RecvTimeoutError::Timeout)) {
                     break;
                 }
             }
         });
-        Self { stop, visible, detail, temperature, samples }
+        Self { stop, visible, detail, temperature, eco, samples }
     }
 }
 #[cfg(windows)]
@@ -333,6 +343,15 @@ impl Drop for Worker {
 }
 
 impl Monitor {
+    /// 由界面每幀同步；只影響背景取樣間隔，不改變已顯示的數據。
+    pub fn set_eco(&mut self, eco: bool) {
+        self.eco = eco;
+        #[cfg(windows)]
+        if let Some(worker) = &self.worker {
+            worker.eco.store(eco, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
     /// `detail`：展開頁正在顯示，需要逐核、程序排行等較重的統計。
     pub fn tick(&mut self, enabled: bool, visible: bool, detail: bool, temperature: bool, ctx: &egui::Context) {
         #[cfg(windows)]
@@ -344,10 +363,12 @@ impl Monitor {
                 }
                 return;
             }
-            let worker = self.worker.get_or_insert_with(|| Worker::start(ctx.clone(), visible, temperature));
+            let eco = self.eco;
+            let worker = self.worker.get_or_insert_with(|| Worker::start(ctx.clone(), visible, temperature, eco));
             worker.visible.store(visible, std::sync::atomic::Ordering::Relaxed);
             worker.detail.store(detail, std::sync::atomic::Ordering::Relaxed);
             worker.temperature.store(temperature, std::sync::atomic::Ordering::Relaxed);
+            worker.eco.store(eco, std::sync::atomic::Ordering::Relaxed);
             let mut queue = worker.samples.lock().unwrap();
             let Some((_, last)) = queue.back() else {
                 return;

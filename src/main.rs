@@ -650,6 +650,9 @@ impl eframe::App for Shell {
         let frame_start=Instant::now();
         let mut marks:Vec<(&str,Duration)>=Vec::with_capacity(10);
         macro_rules! mark {($name:expr)=>{marks.push(($name,frame_start.elapsed()));}}
+        // i3 或筆電自動套用較低的影格上限；手動「完整效能」不受影響。
+        let eco = self.app.settings.eco_active(self.sys.0.is_some());
+        let frame_period = Duration::from_secs_f64(if eco {1.0/30.0} else {1.0/60.0});
         if self.resource_at.ready(Duration::from_secs(30)){
             let (count,bytes)={let textures=ctx.tex_manager();let textures=textures.read();(textures.num_allocated(),textures.allocated().map(|(_,info)|info.bytes_used()).sum())};
             daozai::resources::TEXTURES.store(count,std::sync::atomic::Ordering::Relaxed);
@@ -686,7 +689,7 @@ impl eframe::App for Shell {
             self.frame_at=Instant::now();
         } else {
             // 用幀間隔限制重新整理，繞過部分 Intel 驅動在垂直同步中的忙等待。
-            let delay=Duration::from_secs_f64(1.0/60.0).saturating_sub(self.frame_at.elapsed());
+            let delay=frame_period.saturating_sub(self.frame_at.elapsed());
             if !delay.is_zero(){std::thread::sleep(delay);}
             self.frame_at=Instant::now();
         }
@@ -1030,7 +1033,7 @@ impl eframe::App for Shell {
                 ));
                 let changed=shot.as_ref().is_some_and(|image|native.present_frame(image.size,image.as_raw()));
                 let startup_capture=(!self.hidden && native.waiting_for_first_layered_frame())
-                    .then(||self.frame_at+Duration::from_secs_f64(1.0/60.0));
+                    .then(||self.frame_at+frame_period);
                 // 若首張截圖沒產生回調，也繼續嘗試，直到正常交接或走輪廓回退。
                 if let Some(deadline)=startup_capture {schedule_repaint(ctx,deadline.saturating_duration_since(Instant::now()));}
                 // 動畫剛停穩時也交付最後一幀，避免最終位置延遲到下一次閒置重新整理。
@@ -1045,7 +1048,7 @@ impl eframe::App for Shell {
                             let data=if let Some(deadline)=startup_capture {
                                 egui::UserData::new(eframe::InteractiveCapture(deadline))
                             } else if capture_transition && self.app.render_compat_running {
-                                egui::UserData::new(eframe::InteractiveCapture(self.frame_at+Duration::from_secs_f64(1.0/60.0)))
+                                egui::UserData::new(eframe::InteractiveCapture(self.frame_at+frame_period))
                             } else {Default::default()};
                             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(data));
                         }
@@ -1270,7 +1273,7 @@ impl eframe::App for Shell {
         }
         self.app.mail_reader_ui(ctx);
         // 交互切換以幀起點為準，扣掉本幀已經花費的時間。
-        #[cfg(windows)] let repaint_after=if self.hidden {Duration::from_secs(1)}
+        #[cfg(windows)] let repaint_after=if self.hidden {Duration::from_secs(if eco {2} else {1})}
             else if interactive_transition {out.repaint_after.saturating_sub(self.frame_at.elapsed())}
             else {out.repaint_after};
         #[cfg(not(windows))] let repaint_after=out.repaint_after;

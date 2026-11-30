@@ -21,6 +21,7 @@ mod plugin_notice_settings;
 #[cfg(windows)]
 mod plugin_notice_ui;
 pub mod poll_clock;
+pub mod power;
 pub mod resources;
 pub mod anim;
 pub mod oled_shift;

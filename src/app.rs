@@ -2549,6 +2549,7 @@ impl App {
         let performance_visible=!env.fullscreen_hidden && !env.screen_locked &&
             (if self.open {self.page==PERFORMANCE_PAGE} else {performance_bar && self.notice.is_none() && !self.island_lyrics_active()});
         let performance_detail=performance_visible && self.open && self.page==PERFORMANCE_PAGE;
+        self.performance.set_eco(self.settings.eco_active(env.battery.is_some()));
         self.performance.tick(self.module_on(PERFORMANCE_PAGE),performance_visible,performance_detail,self.settings.performance_metrics&crate::performance::Metric::CpuTemp.bit()!=0,&ctx);
         // 鼠標移開收起再移回來，接著看剛才的詳情；切到別的頁面才回到設定裡的起始頁。
         if self.page!=PERFORMANCE_PAGE {self.performance.view=None;}
@@ -3104,9 +3105,11 @@ impl App {
         #[cfg(not(feature="sdk-js"))]
         let (canvas_animating, canvas_scroll, canvas_repaint) = (false,None,None);
         let animating=transitioning || ambient || canvas_animating || pet_visible && self.pet.state!=PetState::Sleeping;
-        // 交互形變保持 60 幀，媒體 30 幀；小表情 20 幀，睡眠 10 幀，靜態界面每秒核對提醒。
-        let repaint_after=std::time::Duration::from_secs_f64(if transitioning{1.0/60.0}else if ambient{1.0/30.0}else if pet_visible{if self.pet.state==PetState::Sleeping{0.1}else{0.05}}else{1.0})
-            .min(canvas_repaint.unwrap_or(std::time::Duration::MAX));
+        let eco=self.settings.eco_active(env.battery.is_some());
+        // 一般：交互 60 幀、環境 30 幀、小表情 20 幀、睡眠 10 幀，靜態每秒核對提醒。
+        // 省電（i3／筆電自動）：交互 30 幀、環境 15 幀，靜態兩秒，降低 CPU 與耗電。
+        let repaint_after: std::time::Duration=crate::power::frame_interval(eco,transitioning,ambient,pet_visible,self.pet.state==PetState::Sleeping)
+            .min(canvas_repaint.map(|delay: std::time::Duration| if eco {delay.max(std::time::Duration::from_secs_f64(1.0/30.0))} else {delay}).unwrap_or(std::time::Duration::MAX));
         cmds.append(&mut self.pending);
         let next_hit=if side {self.side_hit_rect(win,self.progress(),self.page_height.pos).translate(offset)} else {orient(self.hit_rect(cx,top,self.progress()))};
         #[cfg(feature="sdk-js")]
