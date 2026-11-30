@@ -8747,6 +8747,13 @@ fn compact_canvas_preserves_panel_and_notice_pixels(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     fn draw(width:f32,page:Option<usize>,notice:bool)->Vec<u8>{
         let mut h=H::new();h.app.settings.island_lyrics=true;
+        // 這個測試只比較透明餘量的像素；固定完整效能並關掉背景即時資訊，
+        // 避免省電判定、效能量測或天氣回填在不同寬度之間插入新數值。
+        h.app.settings.power_mode=crate::power::PowerMode::Full;
+        h.app.settings.show_performance=false;
+        h.app.settings.show_weather=false;
+        h.app.settings.show_battery=false;
+        h.app.settings.clipboard_history=false;
         let media=crate::smtc::NowPlaying{title:"Track".into(),artist:"Artist".into(),playing:true,duration:120.0,..Default::default()};
         h.app.set_lyrics("Track","Artist",120.0,crate::lyrics::parse_lrc("[00:00]晚風吹過了山崗\n[01:00]下一句"));
         if let Some(page)=page{h.app.show_page(page);}
