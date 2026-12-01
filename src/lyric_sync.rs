@@ -238,7 +238,9 @@ pub fn track_position(title: &str, artist: &str, source: &str, player_seconds: f
         return 0.0;
     }
     stored(title, artist, source)
-        .map_or_else(|| player_seconds.max(0.0), |mapping| mapping.at(player_seconds))
+        // 不把負值夾成 0：使用者把歌詞延後時，開頭會暫時落在 0 秒前，
+        // 夾成 0 會讓第一句提前顯示。負值交給歌詞模組判定「尚未進場」。
+        .map_or(player_seconds, |mapping| mapping.at(player_seconds))
 }
 
 /// 記住這首歌的對齊；回傳實際存進去的位移毫秒數。
@@ -585,6 +587,12 @@ mod tests {
         let mapping = pick_rate(&points, None).expect("真實翻唱取樣應能估出速度");
         assert!((mapping.scale - 1.635).abs() < 0.02, "速度應約 1.63，實際 {}", mapping.scale);
         assert!((mapping.at(26.3) - 39.1).abs() < 0.2);
+    }
+
+    #[test]
+    fn delayed_lyrics_before_the_first_line_stay_negative() {
+        assert_eq!(track_position("Track", "Artist", "", -0.3), -0.3, "開頭延時要保留負值，不能夾成 0");
+        assert_eq!(track_position("Track", "Artist", "", 0.6), 0.6);
     }
 
     #[test]
