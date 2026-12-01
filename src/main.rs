@@ -1645,11 +1645,14 @@ fn run() -> eframe::Result<()> {
     #[cfg(windows)]
     if !profiling_island(){std::thread::spawn(daozai::record_install_size);}
     diagnostics::startup("初始化圖形窗口");
+    // 相容渲染（Direct3D 12）在部分顯示卡與遠端桌面會讓透明交換鏈整窗隱形；
+    // 這時改用不透明畫布，再由原生窗口按島體輪廓裁掉留白，島體才不會整個消失。
+    let compat_render = daozai::renderer::compat_requested();
     let viewport = egui::ViewportBuilder::default()
         .with_title("鬼島").with_icon(daozai::theme::app_icon())
         .with_inner_size([app::CANVAS_W, app::WIN_H])
         .with_decorations(false)
-        .with_transparent(true)
+        .with_transparent(!compat_render)
         .with_active(false)
         .with_resizable(false)
         .with_taskbar(false)
