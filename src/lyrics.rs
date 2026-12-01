@@ -398,8 +398,8 @@ fn clean_youtube_title(title:&str)->String {
     static SUFFIX:std::sync::OnceLock<regex::Regex>=std::sync::OnceLock::new();
     static NOISE:std::sync::OnceLock<regex::Regex>=std::sync::OnceLock::new();
     static PREFIX:std::sync::OnceLock<regex::Regex>=std::sync::OnceLock::new();
-    let suffix=SUFFIX.get_or_init(||regex::Regex::new(r"(?i)\s*[-–—|｜]\s*(?:youtube\s*music|youtube)\s*$").unwrap());
-    let noise=NOISE.get_or_init(||regex::Regex::new(r"(?i)[\(\[（【][^\)\]）】]*(?:official|video|music\s+video|\bmv\b|m/v|\bpv\b|audio|lyric(?:s|\s+video)?|teaser|trailer|making|behind|hd|hq|4k|1080p?|60fps|1\s*hour|loop|full\s+album|performance|live(?:\s+ver(?:sion)?)?|cover|short\s+ver(?:sion)?|color\s*coded|nightcore|sped\s*up|remix|dance\s+practice|中字|字幕|歌詞|官方|高音質|完整版|搶先版|預告|現場|翻唱)[^\)\]）】]*[\)\]）】]").unwrap());
+    let suffix=SUFFIX.get_or_init(||regex::Regex::new(r"(?i)\s*[-–—|｜]\s*(?:youtube\s*music|youtube|mixerbox(?:\s*(?:oneplayer|one\s*player|player|music))?|mbplayer(?:\.com)?)\s*$").unwrap());
+    let noise=NOISE.get_or_init(||regex::Regex::new(r"(?i)[\(\[（【][^\)\]）】]*(?:official|video|music\s+video|\bmv\b|m/v|\bpv\b|audio|lyric(?:s|\s+video)?|teaser|trailer|making|behind|hd|hq|4k|1080p?|60fps|1\s*hour|loop|full\s+album|performance|live(?:\s+ver(?:sion)?)?|cover|short\s+ver(?:sion)?|color\s*coded|nightcore|sped\s*up|remix|dance\s+practice|mixerbox(?:\s*(?:oneplayer|one\s*player|player|music))?|mbplayer(?:\.com)?|中字|字幕|歌詞|官方|高音質|完整版|搶先版|預告|現場|翻唱)[^\)\]）】]*[\)\]）】]").unwrap());
     let prefix=PREFIX.get_or_init(||regex::Regex::new(r"(?i)^\s*(?:\[(?:mv|m/v|官方|中字|歌詞)\]|\((?:mv|m/v|official\s+video|lyric\s+video)\))\s*").unwrap());
     let mut text=suffix.replace(title.trim(),"").into_owned();
     loop {
@@ -412,7 +412,7 @@ fn clean_youtube_title(title:&str)->String {
 
 fn clean_youtube_artist(artist:&str)->String {
     static TAIL:std::sync::OnceLock<regex::Regex>=std::sync::OnceLock::new();
-    let tail=TAIL.get_or_init(||regex::Regex::new(r"(?i)\s*(?:[-–—|｜]\s*)?(?:topic|主題|vevo|official(?:\s+(?:channel|music))?|官方頻道)\s*$").unwrap());
+    let tail=TAIL.get_or_init(||regex::Regex::new(r"(?i)\s*(?:[-–—|｜]\s*)?(?:topic|主題|vevo|mixerbox(?:\s*(?:oneplayer|one\s*player|player|music))?|mbplayer(?:\.com)?|official(?:\s+(?:channel|music))?|官方頻道)\s*$").unwrap());
     let mut text=artist.trim().to_owned();
     loop {
         let next=tail.replace(&text,"").trim().to_owned();
@@ -420,12 +420,14 @@ fn clean_youtube_artist(artist:&str)->String {
         text=next;
     }
     if ["youtube","youtube music"].iter().any(|name|normalized(&text)==normalized(name)) {text.clear();}
+    if normalized(&text).starts_with("mixerbox") || normalized(&text).starts_with("mbplayer") {text.clear();}
     text
 }
 
 fn youtube_channel_noise(artist:&str)->bool {
     let name=normalized(artist);
     ["youtube","youtubemusic","vevo","topic"].contains(&name.as_str())
+        || name.starts_with("mixerbox") || name.starts_with("mbplayer")
 }
 
 fn youtube_part(text:&str)->String {
@@ -514,6 +516,19 @@ fn fetch_browser(track:&str,artist:&str,duration:f64)->Result<Lyrics,FetchError>
     result
 }
 
+/// 網頁播放器的搜尋身分：服務名（MixerBox／YouTube）只能當播放器，不能當歌手。
+/// 清洗後歌手為空時，若原值本身就是服務名，保留空白讓來源用歌名搜尋；
+/// 只有真正的歌手欄空白才回退原始字串。
+fn browser_search_identity(track:&str,artist:&str)->(String,String) {
+    let cleaned_track=clean_youtube_title(track);
+    let search_track=if cleaned_track.trim().is_empty(){track.to_owned()}else{cleaned_track};
+    let cleaned_artist=clean_youtube_artist(artist);
+    let search_artist=if !cleaned_artist.trim().is_empty(){cleaned_artist}
+        else if youtube_channel_noise(artist){String::new()}
+        else{artist.to_owned()};
+    (search_track,search_artist)
+}
+
 fn fetch_browser_sources(track:&str,artist:&str,duration:f64)->Result<Lyrics,FetchError> {
     let mut hints=youtube_lyric_hints(track,artist);
     // 頻道空白或只寫「YouTube」時，候選可能整組為空；這時不能直接判定資訊不足，
@@ -530,10 +545,7 @@ fn fetch_browser_sources(track:&str,artist:&str,duration:f64)->Result<Lyrics,Fet
     }
     let path=browser_cache_path(track,artist,duration);
     if let Some(lyrics)=read_cache(&path).filter(|lyrics|!wrong(track,artist,lyrics)){crate::lyrics_library::save(track,artist,"browser-cache",&lyrics);trace(||"瀏覽器本機快取:命中".into());return Ok(lyrics);}
-    let search_track=clean_youtube_title(track);
-    let search_track=if search_track.trim().is_empty(){track.to_owned()}else{search_track};
-    let search_artist=clean_youtube_artist(artist);
-    let search_artist=if search_artist.trim().is_empty(){artist.to_owned()}else{search_artist};
+    let (search_track,search_artist)=browser_search_identity(track,artist);
     let (strict,failed)=fetch_with_sources_detail_hints(
         Some("https://music.163.com"),Some("https://c.y.qq.com"),Some("https://lrclib.net"),
         &search_track,&search_artist,duration,&hints);
@@ -543,7 +555,7 @@ fn fetch_browser_sources(track:&str,artist:&str,duration:f64)->Result<Lyrics,Fet
     if let Ok(lyrics)=&strict {
         if lyrics.synced && !wrong(track,artist,lyrics) {write_cache(&path,lyrics);return Ok(lyrics.clone());}
     }
-    match fetch_kkbox_only(track,artist,duration,&hints) {
+    match fetch_kkbox_only(&search_track,&search_artist,duration,&hints) {
         Ok(lyrics)=>{
             trace(||format!("瀏覽器改用KKBOX:{}行",lyrics.lines.len()));
             if lyrics.synced && !wrong(track,artist,&lyrics){write_cache(&path,&lyrics);return Ok(lyrics);}
@@ -1599,6 +1611,23 @@ mod tests {
         // 只有歌名、沒有分隔符時，頻道名就是歌手。
         let hints=youtube_lyric_hints("晴天 (Official Video)","周杰倫");
         assert_eq!(hints.first().map(|(track,artist)|(track.as_str(),artist.as_str())),Some(("晴天","周杰倫")));
+    }
+
+    #[test]
+    fn mixerbox_service_names_never_become_the_search_artist() {
+        for (title,artist,track) in [
+            ("晴天","MixerBox OnePlayer","晴天"),
+            ("晴天 - MixerBox","MixerBox","晴天"),
+            ("晴天 [MixerBox OnePlayer]","MixerBox","晴天"),
+            ("晴天 (Official Video)","mbplayer.com","晴天"),
+        ] {
+            let (search_track,search_artist)=browser_search_identity(title,artist);
+            assert_eq!(search_track,track,"{title} 的歌名清洗不正確");
+            assert!(search_artist.is_empty(),"{title} / {artist} 的服務名不能當歌手：{search_artist}");
+            let hints=youtube_lyric_hints(title,artist);
+            assert!(hints.iter().all(|(_,singer)|!singer.to_lowercase().contains("mixerbox")
+                && !singer.to_lowercase().contains("mbplayer")),"{title} 的歌詞候選仍帶服務名：{hints:?}");
+        }
     }
 
     #[test]

@@ -100,6 +100,9 @@ pub fn is_browser_source(source:&str)->bool{
     if source.contains("youtube.com") || source.contains("youtube music") {return true;}
     ["chrome","msedge","firefox","brave","opera","vivaldi","iexplore","internet explorer"]
         .iter().any(|name|source.contains(name))
+        // MixerBox OnePlayer（mbplayer.com）用網頁播放 YouTube；若它以桌面殼層註冊，
+        // 來源會是 MixerBox 而不是瀏覽器，仍要走路頁播放器的歌詞正規化。
+        || source.contains("mixerbox") || source.contains("mbplayer")
 }
 
 /// 瀏覽器族系：Chrome 的播放卡來源常是「Chrome.UserData.Profile2」而不是 chrome.exe。
@@ -118,12 +121,24 @@ fn is_youtube(media:&NowPlaying)->bool{
     album.contains("youtube") || title.ends_with(" - youtube") || title.ends_with(" - youtube music")
 }
 
+/// MixerBox OnePlayer 的播放卡常把服務名放進來源或專輯，且不一定標成 YouTube；
+/// 它同樣是網頁播放音樂，不能因為缺少 YouTube 字樣就被當成未知或影片。
+fn is_mixerbox(media:&NowPlaying)->bool{
+    let source=media.source.to_ascii_lowercase();
+    let album=media.album.trim().to_ascii_lowercase();
+    let title=media.title.trim().to_ascii_lowercase();
+    source.contains("mixerbox") || source.contains("mbplayer")
+        || album.contains("mixerbox") || album.contains("mbplayer")
+        || title.ends_with(" - mixerbox") || title.ends_with(" - mixerbox oneplayer")
+}
+
 impl NowPlaying {
     pub fn kind(&self)->MediaKind {
         if self.title.trim().is_empty(){return MediaKind::Unknown;}
         // 使用者在瀏覽器播放 YouTube／YouTube Music 時，Windows 播放卡仍會保留工作階段，
         // 瀏覽器縮小或切到別的分頁都能讀到歌名；不能因缺少專輯或型別被標成影片就被濾掉。
         if is_browser_source(&self.source) && is_youtube(self) {return MediaKind::Music;}
+        if is_browser_source(&self.source) && is_mixerbox(self) {return MediaKind::Music;}
         // 部分瀏覽器把所有媒體都上報為音樂，補充識別明確的影片頁面標題。
         let title=self.title.trim().to_lowercase();
         if [" - 抖音"," - youtube","_嗶哩嗶哩_bilibili"," - 嗶哩嗶哩"].iter().any(|suffix|title.ends_with(suffix)) {
@@ -1650,6 +1665,20 @@ mod tests {
             assert_eq!(np.kind(),MediaKind::Music,"YouTube Music 缺少專輯時仍要顯示");
             np.title="A video".into();np.album="bilibili".into();
             assert_eq!(np.kind(),MediaKind::Video,"非 YouTube 的瀏覽器影片維持影片分類");
+        }
+    }
+
+    #[test]
+    fn mixerbox_is_music_even_when_it_reports_a_video_or_fills_the_service_name(){
+        for source in ["chrome.exe","MixerBox","MixerBox_1.0.0.0_x64__abc!App","mbplayer.com"] {
+            for (title,artist,album) in [
+                ("晴天","MixerBox OnePlayer","MixerBox OnePlayer"),
+                ("晴天 - MixerBox","MixerBox",""),
+                ("晴天","","MixerBox OnePlayer"),
+            ] {
+                let np=NowPlaying{title:title.into(),artist:artist.into(),album:album.into(),source:source.into(),playback_type:MediaKind::Video,..Default::default()};
+                assert_eq!(np.kind(),MediaKind::Music,"{source} / {title} / {artist} 應被當成音樂");
+            }
         }
     }
 
