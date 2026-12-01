@@ -2931,6 +2931,21 @@ fn browser_minimal_preserves_preferences_and_restores_the_previous_mode(){
 }
 
 #[test]
+fn browser_minimal_keeps_the_island_open_when_browser_music_lyrics_are_active(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    h.app.settings.browser_minimal=true;h.app.settings.island_lyrics=true;
+    h.media=crate::smtc::NowPlaying{
+        title:"龙卷风 - 周杰伦".into(),artist:"周杰伦".into(),album:"MixerBox".into(),
+        source:"chrome.exe".into(),playing:true,position:12.0,duration:240.0,
+        playback_type:crate::smtc::MediaKind::Music,..Default::default()};
+    h.app.set_lyrics("龙卷风","周杰伦",240.0,crate::lyrics::parse_lrc("[00:10]不知不覺 你已經離開我"));
+    h.browser_at_top=Some(true);
+    for _ in 0..90 {h.frame(vec![]);}
+    assert!(h.app.island_lyrics_active(),"瀏覽器正在播音樂時，歌詞必須保持啟用");
+    assert!(h.hit.height()>20.0,"有歌詞可看時不能把島收成細劉海，否則使用者會以為島不見了");
+}
+
+#[test]
 fn browser_minimal_closes_the_open_island_but_still_allows_deliberate_hover(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.settings.browser_minimal=true;

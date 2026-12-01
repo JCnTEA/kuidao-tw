@@ -2501,7 +2501,12 @@ impl App {
             let target=if self.effective_skin()==model::Skin::GlassLight {glass::light_tint(env.backdrop,env.glass_blur)}else{glass::glass_tint(env.backdrop,env.glass_blur)};
             self.glass_tint=if self.glass_tint<=0.0 {target}else{anim::approach(self.glass_tint,target,3.0,dt)};
         }
-        let browser_minimal=self.settings.browser_minimal && self.browser_at_top;
+        // 瀏覽器正在播音樂、島上又要顯示歌詞時不能把島收成細劉海：
+        // 使用者要看的正是歌詞，而且歌詞只在展開的島上才畫得出來。
+        let browser_lyrics=self.settings.island_lyrics && self.settings.visible_pages[0]
+            && !self.side() && self.media.is_music() && self.media.playing
+            && crate::smtc::is_browser_source(&self.media.source);
+        let browser_minimal=self.settings.browser_minimal && self.browser_at_top && !browser_lyrics;
         if browser_minimal && !self.browser_minimal_active && !self.hold_open {
             self.open=false;
             self.hover_lock=true;

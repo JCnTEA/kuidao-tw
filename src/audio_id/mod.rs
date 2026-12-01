@@ -90,6 +90,11 @@ pub fn request() {
     start();
 }
 
+/// 換歌時清掉上一首的辨識結果，避免它繼續蓋住播放卡的新歌名。
+pub fn clear_current() {
+    if let Ok(mut guard)=slot().lock(){*guard=None;}
+}
+
 /// 取得仍然新鮮的辨識結果。
 pub fn cached() -> Option<Recognized> {
     let guard = slot().lock().ok()?;

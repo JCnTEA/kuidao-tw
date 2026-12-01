@@ -1101,6 +1101,7 @@ pub fn spawn_poller(state: Shared,ctx:eframe::egui::Context)->Poller {
                 if let Ok(mut current)=state.lock(){if !current.title.is_empty(){*current=NowPlaying::default();ctx.request_repaint();}}
                 std::thread::park_timeout(Duration::from_millis(250));continue;
             }
+            let previous_title=if let Ok(current)=state.lock(){current.title.clone()}else{String::new()};
             let system=query(&mut artwork).filter(|media|source_enabled(&media.source));
             #[cfg(windows)]
             let native=netease.poll().into_iter().chain(bodian.poll()).chain(kuwo.poll()).min_by_key(media_rank)
@@ -1112,11 +1113,24 @@ pub fn spawn_poller(state: Shared,ctx:eframe::egui::Context)->Poller {
             #[cfg(not(windows))]
             let native_pending=false;
             let mut np=choose_media_for_source(system,native,&selected_source,native_pending).unwrap_or_default();
+            // MixerBox 等網頁播放器有時只給整串播放清單頁名；先拆出目前歌曲，
+            // 後面的歌詞搜尋與換歌判斷才不會被清單名稱拖著走。
+            let mut playlist_track=false;
+            if is_browser_source(&np.source) {
+                if let Some((song,artist))=crate::lyrics::playlist_track_identity(&np.title) {
+                    np.title=song;np.artist=artist;np.playback_type=MediaKind::Music;playlist_track=true;
+                }
+            }
+            // 播放卡換歌時，上一首的聽歌辨識最多還會存活 75 秒；先清掉，
+            // 免得島上繼續顯示上一首的「甲乙丙丁」。
+            if is_browser_source(&np.source) && !previous_title.is_empty() && np.title!=previous_title {
+                crate::audio_id::clear_current();
+            }
             // 瀏覽器只給影片標題（甚至是分頁名、或整個空字串）時，直接聽系統正在播的聲音認歌，
             // 順便把「唱到第幾秒」補進位置，歌詞才能從正確的段落進場。
             // 標題是不是空的都要聽：Chrome 常常整個標題都給不出來。
             #[cfg(windows)]
-            if crate::audio_id::enabled() {
+            if crate::audio_id::enabled() && !playlist_track {
                 if np.source.is_empty() {
                     // 播放卡和視窗標題都問不到東西（Edge 常見）：改看「音量混音器裡有瀏覽器在出聲」，
                     // 只要有人在播就開始聽，認出來之後直接補成島上的播放資訊。

@@ -280,6 +280,7 @@ footer{text-align:center;color:var(--dim);font-size:11.5px;letter-spacing:.1em;m
       <button data-f="chg">異動</button>
     </div>
     <div class="tl">
+      <div class="item" data-cat="fix"><time>最新</time><span class="cat fix">修正</span><h3>換歌後島上不再停留在上一首，MixerBox 播放清單標題也能拆出目前歌曲</h3><p>實際在本機抓日誌後確認兩個來源：① 聽歌辨識的結果會保留 75 秒，播放卡換歌後舊結果仍一直覆蓋新歌名，所以畫面已經播《龍卷風》，島上還寫著《甲乙丙丁》；現在瀏覽器換歌時會先清掉上一首的辨識結果，新的辨識回來前直接顯示播放卡給的正確歌名。② MixerBox 有時只回報整串播放清單頁名，例如「合輯 - 《最近》李聖杰｜…播放清單｜MixerBox OnePlayer」，先前整串拿去搜歌詞當然找不到；現在會先拆成歌名《最近》與歌手李圣杰再查，拆不出可靠組合才放棄。另外，瀏覽器正在播音樂且島上要顯示歌詞時，不再把島收成細劉海，避免「島不見了」其實是歌詞一出現就被自動極簡藏掉。</p></div>
       <div class="item" data-cat="fix"><time>最新</time><span class="cat fix">修正</span><h3>從開發版切回正式版不再中斷安裝、留下沒有島的狀態</h3><p>正式版與開發版共用同一個單實例鎖，但正式版安裝器原本只結束 kuidao.exe，關不到「鬼島 Kuidao 開發版.exe」。開發版仍在執行時，安裝器重試三次後會中止，正式版主程式卻已被關掉，桌面就看不到島。現在正式版安裝前會先結束開發版主程式，檔案與設定保留，再繼續安裝並在完成頁開啟正式版。</p></div>
       <div class="item" data-cat="fix"><time>最新</time><span class="cat fix">修正</span><h3>MixerBox 播放 YouTube 也能抓到歌詞</h3><p>MixerBox OnePlayer（mbplayer.com）會把服務名放進播放卡的歌手或專輯欄，先前被當成真的歌手拿去查網易雲、QQ 音樂與 LRCLIB，三家都對不上。現在會把 MixerBox、mbplayer 認成播放器而非歌手，來源、專輯與標題中的服務名一併清掉；歌名後面的「- MixerBox」「- mbplayer.com」與括號標註也會去掉，歌手清空後直接改用歌名搜尋，不再把服務名帶回查詢。MixerBox 被播放卡標成影片時仍會上島顯示，不會整首消失。這項修正已列為正式版並開放下載，可從官網安裝檔或程式內檢查更新取得。</p></div>
       <div class="item" data-cat="fix"><time>最新</time><span class="cat fix">修正</span><h3>存取碼與監控台的中文不再變成方框</h3><p>這幾支程式原本用預設字型，遇到中文會顯示成空白方框；現在統一指定微軟正黑體並帶後備字型，標題、說明與按鈕都正常顯示。</p></div>

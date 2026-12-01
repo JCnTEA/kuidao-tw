@@ -391,6 +391,39 @@ fn parse_krc(raw:&str)->Lyrics {
     Lyrics{synced:lines.iter().any(|line|!line.text.is_empty()),lines}
 }
 
+/// MixerBox 有時把整個播放清單頁名放進播放卡，而不是目前歌曲。
+/// 這類標題不該直接拿去搜歌詞，必須先拆出「歌名 + 歌手」。
+pub(crate) fn playlist_page_title(title:&str)->bool {
+    let name=normalized(title);
+    name.contains("播放清單") || name.contains("playlist")
+        || name.contains("mixerboxoneplayer") || name.contains("oneapptoplaythemall")
+        || name.contains("合輯")
+}
+
+/// 從 MixerBox／網頁播放清單標題取出目前歌曲。
+/// 例：`合輯 - 《最近》李圣杰｜有些距離… 播放清單｜MixerBox OnePlayer`
+/// 回傳 `(最近, 李圣杰)`；拆不出可靠的一組就回 None，寧可不用也不猜。
+pub(crate) fn playlist_track_identity(title:&str)->Option<(String,String)> {
+    if !playlist_page_title(title) {return None;}
+    let text=title.trim();
+    static QUOTED:std::sync::OnceLock<regex::Regex>=std::sync::OnceLock::new();
+    let quoted=QUOTED.get_or_init(||regex::Regex::new(r"《([^》]{1,80})》\s*([^|｜·•\r\n]{1,40})").unwrap());
+    if let Some(caps)=quoted.captures(text) {
+        let song=caps[1].trim().to_owned();
+        let artist=clean_youtube_artist(&caps[2]);
+        if !song.is_empty() && !artist.is_empty() {return Some((song,artist));}
+    }
+    // 另一種常見格式：`動態歌詞 | Lyrics - 合輯 - 李佳薇 - 甲乙丙丁『…』`。
+    static TRIPLE:std::sync::OnceLock<regex::Regex>=std::sync::OnceLock::new();
+    let triple=TRIPLE.get_or_init(||regex::Regex::new(r"合輯\s*[-–—]\s*([^\-–—|｜『「《\r\n]{2,40})\s*[-–—]\s*([^『「|｜《\r\n]{2,80})").unwrap());
+    if let Some(caps)=triple.captures(text) {
+        let artist=clean_youtube_artist(&caps[1]);
+        let song=youtube_part(&caps[2]);
+        if !song.is_empty() && !artist.is_empty() {return Some((song,artist));}
+    }
+    None
+}
+
 /// 瀏覽器不會提供 YouTube 影片網址，Windows 播放卡只有歌名與頻道。
 /// 這裡先把 YouTube／YouTube Music 常見的標題格式拆成「歌名 + 歌手」候選：
 /// `歌手 - 歌名`、`歌名 - 歌手`、`歌手 '歌名' MV`、`歌手｜歌名｜專輯`，並去掉頻道綴字與影片標註。
@@ -464,6 +497,8 @@ pub(crate) fn youtube_lyric_hints(track:&str,artist:&str)->Vec<(String,String)> 
     let title=clean_youtube_title(track);
     let channel=clean_youtube_artist(artist);
     let mut hints=Vec::new();let mut seen=Vec::new();
+    // 播放清單頁標題先拆成目前歌曲，不要拿整串清單名去比對。
+    if let Some((song,artist))=playlist_track_identity(track) {push_hint(&mut hints,&mut seen,&song,&artist);}
     static BY:std::sync::OnceLock<regex::Regex>=std::sync::OnceLock::new();
     let by=BY.get_or_init(||regex::Regex::new(r"(?i)^(.{2,90}?)\s+by\s+(.{2,60})$").unwrap());
     if let Some(caps)=by.captures(&title) {push_hint(&mut hints,&mut seen,&caps[1],&caps[2]);}
@@ -1495,6 +1530,19 @@ fn urlencode(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mixerbox_playlist_titles_yield_the_current_track(){
+        assert_eq!(
+            playlist_track_identity("合輯 - 《最近》李圣杰｜有些距离，连拥抱也无法弥补·Cinematic Dark R&B 女声翻唱 (Cover by RE:TUNE MUSIC) 播放清單｜MixerBox OnePlayer - 個人 - Microsoft Edge -"),
+            Some(("最近".into(),"李圣杰".into()))
+        );
+        assert_eq!(
+            playlist_track_identity("動態歌詞 | Lyrics - 合輯 - 李佳薇 - 甲乙丙丁『你我 怎麼兩清 怎麼忍心，怎麼做回甲乙丙丁。』"),
+            Some(("甲乙丙丁".into(),"李佳薇".into()))
+        );
+        assert_eq!(playlist_track_identity("龙卷风 - 周杰伦"),None,"一般歌名不能被拆成清單");
+        assert_eq!(playlist_track_identity("晴天"),None);
+    }
     #[test]
     fn radio_style_titles_are_split_and_stripped_conservatively(){
         assert_eq!(split_title_artist("晴天 - 周杰倫"),Some(("晴天".into(),"周杰倫".into())));
