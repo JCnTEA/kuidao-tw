@@ -1135,7 +1135,7 @@ pub fn spawn_poller(state: Shared,ctx:eframe::egui::Context)->Poller {
             // 順便把「唱到第幾秒」補進位置，歌詞才能從正確的段落進場。
             // 標題是不是空的都要聽：Chrome 常常整個標題都給不出來。
             #[cfg(windows)]
-            if crate::audio_id::enabled() && !playlist_track {
+            if crate::audio_id::enabled() && (!playlist_track || np.cover) {
                 if np.source.is_empty() {
                     // 播放卡和視窗標題都問不到東西（Edge 常見）：改看「音量混音器裡有瀏覽器在出聲」，
                     // 只要有人在播就開始聽，認出來之後直接補成島上的播放資訊。
@@ -1150,7 +1150,14 @@ pub fn spawn_poller(state: Shared,ctx:eframe::egui::Context)->Poller {
                     }
                 } else if crate::smtc::is_browser_source(&np.source) && np.playing {
                     crate::audio_id::request();
-                    if let Some(found)=crate::audio_id::cached(){crate::audio_id::apply(&mut np,&found);}
+                    if let Some(found)=crate::audio_id::cached(){
+                        if playlist_track {
+                            // 播放清單已把歌名拆乾淨：只拿辨識結果校正速度與位移，不覆蓋顯示用的歌名。
+                            crate::lyric_sync::anchor(&np.title,&np.artist,&np.source,found.started.max(0.0),found.captured,found.player_start);
+                        } else {
+                            crate::audio_id::apply(&mut np,&found);
+                        }
+                    }
                 }
             }
             memory.update(&mut np,std::time::Instant::now());
