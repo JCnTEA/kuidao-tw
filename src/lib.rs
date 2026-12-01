@@ -49,6 +49,7 @@ pub mod lyrics_lang;
 pub mod lyrics_library;
 pub mod lyrics_zh;
 pub mod lyric_gradient;
+pub mod lyric_cover;
 pub mod lyric_sync;
 pub mod lyric_karaoke;
 pub mod zh;

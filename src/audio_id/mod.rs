@@ -305,6 +305,8 @@ pub fn apply(target: &mut crate::smtc::NowPlaying, found: &Recognized) {
     if !found.artist.trim().is_empty() {
         target.artist = found.artist.clone();
     }
+    // 辨識結果本身也可能標成翻唱／改編（例如「Song (Cover)」）。
+    target.cover |= crate::lyric_cover::is_cover(&found.title,&found.artist,&target.album);
     if target.album.trim().is_empty() {
         target.album = "網頁播放".into();
     }

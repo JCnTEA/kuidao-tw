@@ -2269,10 +2269,10 @@ impl App {
 
     /// 換句、分段和展開高亮共用時間調整；正數延後，負數提前。
     pub(crate) fn lyric_position(&self)->f32 {
-        // 先用不受焦點影響的歌詞時鐘，再加上這首歌學到的位移（聽歌辨識校準）；
-        // 最後才套全域的時間調整。直接讀播放器原始位置會在切視窗或採樣落後時前後跳。
-        let offset=crate::lyric_sync::offset_seconds(&self.media.title,&self.media.artist,&self.media.source);
-        self.lyric_clock.seconds()+offset-self.settings.lyric_delay_ms as f32/1000.0
+        // 先用不受焦點影響的歌詞時鐘，再套這首歌學到的速度與位移（聽歌辨識校準）；
+        // 最後才套全域的時間調整。一般原曲速度是 1.00，翻唱／變速才會有比例。
+        let player=self.lyric_clock.seconds()-self.settings.lyric_delay_ms as f32/1000.0;
+        crate::lyric_sync::track_position(&self.media.title,&self.media.artist,&self.media.source,player)
     }
 
     /// 導唱進度：目前這一句唱到幾成；尚未同步或對不上歌時回 None。

@@ -4596,14 +4596,20 @@ impl App {
                                         None => settings_hint(ui,"聽歌辨識狀態：待瀏覽器開始播放"),
                                     }
                                 }
-                                // 本曲自動對齊：聽歌辨識學會的位移，歌詞用它換算成曲內時間（進度條不動）。
+                                // 本曲自動對齊：聽歌辨識學會的位移與速度，歌詞用它換算成曲內時間（進度條不動）。
                                 let song_offset=crate::lyric_sync::offset_seconds(&self.media.title,&self.media.artist,&self.media.source);
+                                let song_scale=crate::lyric_sync::scale_ratio(&self.media.title,&self.media.artist,&self.media.source);
+                                if self.media.cover {
+                                    settings_hint(ui,"這首標成翻唱／改編版本：歌詞仍用原曲歌詞，速度不同時會自動按比例換算，不需要手動改時間偏移。");
+                                }
                                 if self.media.title.trim().is_empty() {
                                     settings_hint(ui,"本曲自動對齊：播放並認出歌之後，會自動算出這首歌的位移。");
+                                } else if (song_scale-1.0).abs()>=0.004 {
+                                    settings_hint(ui,&format!("本曲自動對齊：已學到翻唱／變速，歌詞速度 ×{song_scale:.3}、起點位移 {song_offset:+.1} 秒；後面會按比例自動跟上。"));
                                 } else if song_offset.abs()>=0.05 {
                                     settings_hint(ui,&format!("本曲自動對齊：已校準，歌詞比播放器進度{} {:.1} 秒（例：影片前奏不算進歌詞）。",if song_offset>0.0{"慢"}else{"早"},song_offset.abs()));
                                 } else {
-                                    settings_hint(ui,"本曲自動對齊：這首歌還沒校準，播放幾秒後會自動學習。");
+                                    settings_hint(ui,"本曲自動對齊：這首歌還沒校準，播放幾秒後會自動學習速度與位移。");
                                 }
                                 if !self.media.title.trim().is_empty() && settings_action_button(ui,"歸零本曲對齊",SettingsActionGlyph::Refresh,true,true,"lyric-sync-reset").clicked() {
                                     crate::lyric_sync::forget(&self.media.title,&self.media.artist,&self.media.source);

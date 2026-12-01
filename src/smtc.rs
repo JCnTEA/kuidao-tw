@@ -74,6 +74,9 @@ pub struct NowPlaying {
     /// 歌名與歌手是「聽聲音辨識」補上的，不是播放器給的。
     /// 這種情況 duration 仍是影片長度（含前奏、片尾），查歌詞時不能拿來比對。
     pub identified: bool,
+    /// 播放卡標題／頻道明確標成翻唱、改編或變速版本。
+    /// 不影響歌名與歌手的歌詞鍵，只用來提示並讓自動對齊學速度比例。
+    pub cover: bool,
 }
 
 /// 台灣版開關：大陸音樂來源（網易雲、酷狗、汽水、酷我、波點、QQ 音樂）預設不上島。
@@ -617,7 +620,7 @@ fn read_session(session:&windows::Media::Control::GlobalSystemMediaTransportCont
     }
     if !has_position{sampled_at=None;}
     let playback_type=match playback_type.map(|kind|kind.0){Some(1)=>MediaKind::Music,Some(2)=>MediaKind::Video,_=>MediaKind::Unknown};
-    Some(NowPlaying { title, artist, album, source, song_id:None, playing, position, sampled_at, event_time_ms, duration, artwork:None, playback_type, volume:None, identified:false })
+    Some(NowPlaying { title, artist, album, source, song_id:None, playing, position, sampled_at, event_time_ms, duration, artwork:None, playback_type, volume:None, identified:false, cover:false })
 }
 
 #[cfg(not(windows))]
@@ -1113,6 +1116,8 @@ pub fn spawn_poller(state: Shared,ctx:eframe::egui::Context)->Poller {
             #[cfg(not(windows))]
             let native_pending=false;
             let mut np=choose_media_for_source(system,native,&selected_source,native_pending).unwrap_or_default();
+            // 翻唱／改編／變速的標註常在原始標題裡；先記下來，播放清單拆歌名後才不會丟掉。
+            np.cover=crate::lyric_cover::is_cover(&np.title,&np.artist,&np.album);
             // MixerBox 等網頁播放器有時只給整串播放清單頁名；先拆出目前歌曲，
             // 後面的歌詞搜尋與換歌判斷才不會被清單名稱拖著走。
             let mut playlist_track=false;
@@ -1164,7 +1169,7 @@ pub fn spawn_poller(state: Shared,ctx:eframe::egui::Context)->Poller {
                 artwork.clear(true);
             }
             if let Ok(mut cur) = state.lock() {
-                let changed=cur.title!=np.title || cur.artist!=np.artist || cur.playing!=np.playing
+                let changed=cur.title!=np.title || cur.artist!=np.artist || cur.cover!=np.cover || cur.playing!=np.playing
                     || cur.source!=np.source || cur.song_id!=np.song_id || cur.duration!=np.duration || cur.volume!=np.volume
                     || cur.sampled_at.is_some()!=np.sampled_at.is_some()
                     || cur.artwork.as_ref().zip(np.artwork.as_ref()).map_or(cur.artwork.is_some()!=np.artwork.is_some(),|(old,new)|!Arc::ptr_eq(old,new));
