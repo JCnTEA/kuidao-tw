@@ -39,6 +39,27 @@ fn looks_like_cover(text: &str) -> bool {
         || compact.contains("ai翻唱")
 }
 
+/// 兩個歌名是否指同一首歌。清單頁名拆出的乾淨歌名，與聽歌辨識回來的名字
+/// 常只差版本標註（例如「最近」對「最近 (Live)」），不該因此把整首當成換歌。
+pub fn same_song(left: &str, right: &str) -> bool {
+    fn normalize(text: &str) -> String {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect()
+    }
+    let left = normalize(left);
+    let right = normalize(right);
+    if left.is_empty() || right.is_empty() {
+        return false;
+    }
+    if left == right {
+        return true;
+    }
+    let shorter = left.chars().count().min(right.chars().count());
+    shorter >= 2 && (left.contains(&right) || right.contains(&left))
+}
+
 /// 從標註中取出「原唱」名字；找不到就回 None。
 /// 只用於顯示與除錯，不用來改寫播放卡的歌手，避免歌詞鍵跟著變。
 pub fn original_artist(text: &str) -> Option<String> {
@@ -71,6 +92,15 @@ mod tests {
         let title = "合輯 - 《最近》李圣杰｜有些距離，連擁抱也無法彌補·Cinematic Dark R&B 女聲翻唱 (Cover by RE:TUNE MUSIC) 播放清單｜MixerBox OnePlayer";
         assert!(is_cover(title, "", ""));
         assert_eq!(original_artist("原唱：李圣杰 (Cover by RE:TUNE MUSIC)").as_deref(), Some("李圣杰"));
+    }
+
+    #[test]
+    fn clean_playlist_name_matches_the_recognized_version() {
+        assert!(same_song("最近", "最近"));
+        assert!(same_song("最近", "最近 (Live)"));
+        assert!(same_song("一路向北", "一路向北 (R&B版)"));
+        assert!(!same_song("最近", "飞鸟和蝉"), "不同歌不能被頁名蓋掉");
+        assert!(!same_song("", "最近"));
     }
 
     #[test]

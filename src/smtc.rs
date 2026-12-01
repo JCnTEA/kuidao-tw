@@ -1085,6 +1085,7 @@ pub fn spawn_poller(state: Shared,ctx:eframe::egui::Context)->Poller {
         let mut playback_clock=PlaybackClock::default();
         let mut memory=MediaMemory::default();
         let mut selected_source=String::new();
+        let mut last_playlist_identity=String::new();
         let mut volume=crate::music_volume::Reader::default();
         #[cfg(windows)]
         let mut netease=netease_playback::Reader::default();
@@ -1128,8 +1129,20 @@ pub fn spawn_poller(state: Shared,ctx:eframe::egui::Context)->Poller {
             }
             // 播放卡換歌時，上一首的聽歌辨識最多還會存活 75 秒；先清掉，
             // 免得島上繼續顯示上一首的「甲乙丙丁」。
-            if is_browser_source(&np.source) && !previous_title.is_empty() && np.title!=previous_title {
-                crate::audio_id::clear_current();
+            if is_browser_source(&np.source) {
+                if playlist_track {
+                    // 清單頁名可能一直停在清單名，真正播的卻已經換歌；只有頁名本身換了才清掉辨識，
+                    // 不能因為島上已換成聲音認出的歌名，就在下一輪把結果反覆清掉。
+                    if !last_playlist_identity.is_empty() && last_playlist_identity!=np.title {
+                        crate::audio_id::clear_current();
+                    }
+                    last_playlist_identity=np.title.clone();
+                } else {
+                    if !previous_title.is_empty() && np.title!=previous_title {
+                        crate::audio_id::clear_current();
+                    }
+                    last_playlist_identity.clear();
+                }
             }
             // 瀏覽器只給影片標題（甚至是分頁名、或整個空字串）時，直接聽系統正在播的聲音認歌，
             // 順便把「唱到第幾秒」補進位置，歌詞才能從正確的段落進場。
@@ -1151,10 +1164,11 @@ pub fn spawn_poller(state: Shared,ctx:eframe::egui::Context)->Poller {
                 } else if crate::smtc::is_browser_source(&np.source) && np.playing {
                     crate::audio_id::request();
                     if let Some(found)=crate::audio_id::cached(){
-                        if playlist_track {
-                            // 播放清單已把歌名拆乾淨：只拿辨識結果校正速度與位移，不覆蓋顯示用的歌名。
+                        if playlist_track && crate::lyric_cover::same_song(&np.title,&found.title) {
+                            // 同一首歌：只拿辨識結果校正速度與位移，不覆蓋乾淨的頁名。
                             crate::lyric_sync::anchor(&np.title,&np.artist,&np.source,found.started.max(0.0),found.captured,found.player_start);
                         } else {
+                            // 不同歌：清單頁名已經過期，改用聲音認出的歌名，歌詞才不會停在頁名那首。
                             crate::audio_id::apply(&mut np,&found);
                         }
                     }
