@@ -2554,7 +2554,7 @@ fn music_lyric_timing_follows_saved_delay_and_preserves_playback_position(){
     for (delay,position,expected) in [(500,10.2,Some("當前歌詞")),(-500,9.8,Some("下一句")),(0,9.8,Some("當前歌詞")),(500,0.2,None),(500,0.6,Some("第一句"))]{
         std::fs::write(crate::model::config_dir().join("settings.txt"),format!("lyric_delay_ms={delay}\nisland_lyrics=1\n")).unwrap();
         h.app.settings=crate::model::Settings::load();
-        h.media.position=position;h.app.lyric_clock.reset();h.frame(vec![]);
+        h.media.position=position;h.media.sampled_at=Some(std::time::Instant::now());h.app.lyric_clock.reset();h.frame(vec![]);
         assert_eq!(h.app.island_lyric().map(|(_,line)|line),expected,"延時 {delay} ms，播放位置 {position}");
         assert!((h.app.media.position-position).abs()<0.001,"調整歌詞不應改變播放進度");
         h.hover(Pos2::new(WIN_W/2.0,12.0),1.0);

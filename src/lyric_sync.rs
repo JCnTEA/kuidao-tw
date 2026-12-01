@@ -328,8 +328,40 @@ fn pick_rate(points: &[Point], current: Option<Mapping>) -> Option<Mapping> {
     if span < MIN_RATE_SPAN_SECONDS { return None; }
     if usable.len() > SAMPLE_WINDOW { usable.drain(..usable.len() - SAMPLE_WINDOW); }
 
+    // 用兩兩斜率的中位數先抓骨幹：單一辨識錯歌的點不會把整條線拉歪。
+    let mut slopes: Vec<f64> = Vec::new();
+    for left in 0..usable.len() {
+        for right in left + 1..usable.len() {
+            let gap = usable[right].player - usable[left].player;
+            if gap < 1.0 { continue; }
+            let slope = (usable[right].track - usable[left].track) / gap;
+            if slope.is_finite() && (MIN_RATE as f64..=MAX_RATE as f64).contains(&slope) {
+                slopes.push(slope);
+            }
+        }
+    }
+    if slopes.len() < 2 { return None; }
+    slopes.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let robust_scale = slopes[slopes.len() / 2];
+
+    let mut intercepts: Vec<f64> = usable.iter()
+        .map(|point| point.track - robust_scale * point.player)
+        .collect();
+    intercepts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let robust_offset = intercepts[intercepts.len() / 2];
+    if (robust_offset).abs() > MAX_OFFSET_SECONDS as f64 { return None; }
+
+    let inliers: Vec<Point> = usable.iter().copied()
+        .filter(|point| {
+            let predicted = point.player * robust_scale + robust_offset;
+            (predicted - point.track).abs() <= 2.5
+        })
+        .collect();
+    if inliers.len() < 3 { return None; }
+    let span = inliers.last()?.player - inliers.first()?.player;
+    if span < MIN_RATE_SPAN_SECONDS { return None; }
+
     let fit = |points: &[Point]| -> Option<(f32, i32)> {
-        if points.len() < 3 { return None; }
         let mean_player = points.iter().map(|point| point.player).sum::<f64>() / points.len() as f64;
         let mean_track = points.iter().map(|point| point.track).sum::<f64>() / points.len() as f64;
         let variance: f64 = points.iter().map(|point| (point.player - mean_player).powi(2)).sum();
@@ -342,17 +374,6 @@ fn pick_rate(points: &[Point], current: Option<Mapping>) -> Option<Mapping> {
         if !offset.is_finite() || (offset / 1000.0).abs() > MAX_OFFSET_SECONDS as f64 { return None; }
         Some((scale, offset.round() as i32))
     };
-
-    let (scale, offset_ms) = fit(&usable)?;
-    let mut inliers: Vec<Point> = usable.iter().copied()
-        .filter(|point| {
-            let predicted = point.player * scale as f64 + offset_ms as f64 / 1000.0;
-            (predicted - point.track).abs() <= 2.5
-        })
-        .collect();
-    if inliers.len() < 3 { return None; }
-    let span = inliers.last()?.player - inliers.first()?.player;
-    if span < MIN_RATE_SPAN_SECONDS { return None; }
     let (mut scale, mut offset_ms) = fit(&inliers)?;
     // 速度只差不到半個百分點，就當成原曲：避免把 1.001 的抖動存成翻唱速度。
     if (scale - 1.0).abs() < RATE_SETTLE {
@@ -372,9 +393,20 @@ fn pick_rate(points: &[Point], current: Option<Mapping>) -> Option<Mapping> {
     }
     Some(candidate)
 }
-
 fn pick_mapping(points: &[Point], current: Option<Mapping>) -> Option<Mapping> {
-    pick_rate(points, current).or_else(|| pick_offset(points, current))
+    // 樣本已經拉開到足以判斷變速時，就不退回固定位移：翻唱／變速若被硬當成位移，
+    // 後段歌詞只會越跑越遠。只有樣本不足、還看不出速度時才先學固定位移。
+    if points.len() >= 3 {
+        if let (Some(first), Some(last)) = (
+            points.iter().map(|point| point.player).reduce(f64::min),
+            points.iter().map(|point| point.player).reduce(f64::max),
+        ) {
+            if last - first >= MIN_RATE_SPAN_SECONDS {
+                return pick_rate(points, current);
+            }
+        }
+    }
+    pick_offset(points, current)
 }
 
 /// 用剛拿到的辨識結果校正這首歌：算出對齊、併入取樣、穩定後寫進本機並留一行診斷。
@@ -520,7 +552,7 @@ mod tests {
         assert_eq!(pick_offset(&[point(10.0, 12.0)], None).map(|m| m.offset_ms), Some(2000), "第一次辨識就採用，不必等兩輪");
         assert_eq!(pick_offset(&[point(10.0, 12.0), point(11.0, 13.05)], None).map(|m| m.offset_ms), Some(2025), "兩次接近就平均，抖動不直接覆寫");
         assert_eq!(pick_offset(&[point(10.0, 12.0), point(11.0, 15.0)], None), None, "沒有共識寧可不學");
-        assert_eq!(pick_offset(&[point(10.0, 12.0), point(11.0, 12.04), point(12.0, 15.1)], None).map(|m| m.offset_ms), Some(2020), "少數離群值要被剔除");
+        assert_eq!(pick_offset(&[point(10.0, 12.0), point(11.0, 13.04), point(12.0, 15.1)], None).map(|m| m.offset_ms), Some(2020), "少數離群值要被剔除");
         assert_eq!(pick_offset(&[point(10.0, 12.0)], Some(Mapping { scale: 1.0, offset_ms: 1500 })), None, "已有位移時單次新取樣不能改");
         assert_eq!(pick_offset(&[point(10.0, 12.0), point(11.0, 13.05)], Some(Mapping { scale: 1.0, offset_ms: 1500 })).map(|m| m.offset_ms), Some(2025), "兩次一致才修正");
         assert_eq!(pick_offset(&[point(10.0, 12.0), point(11.0, 13.05)], Some(Mapping { scale: 1.0, offset_ms: 2000 })), None, "差距小於穩定門檻不重寫");
@@ -557,11 +589,11 @@ mod tests {
 
     #[test]
     fn a_cover_that_merely_starts_late_does_not_become_a_quarter_speed_song() {
-        // 「當你 (R&B版)」的取樣：0.6 秒對 0.1 秒、25 秒對 6.3 秒；這比較像開頭位移，
-        // 不是 0.25 倍速。速度超出合理範圍時寧可只學位移，也不要讓歌詞越唱越慢。
+        // 0.25 倍速已超出合理範圍，不能被存成速度；樣本跨度夠長時也不退回固定位移，
+        // 否則整首歌會被一個假的起點位移帶走。
         let points = [point(0.6, 0.1), point(25.1, 6.32), point(24.9, 6.316)];
         assert!(pick_rate(&points, None).is_none(), "不合理的速度不能存");
-        assert!(pick_mapping(&points, None).is_some(), "仍可退回固定位移");
+        assert!(pick_mapping(&points, None).is_none(), "跨度足夠時不要硬存位移");
     }
 
     #[test]
