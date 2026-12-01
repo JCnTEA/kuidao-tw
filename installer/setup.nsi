@@ -284,7 +284,17 @@ FunctionEnd
 !insertmacro ClosedCheck ""
 !insertmacro ClosedCheck "un."
 
+; 正式版安裝前也要結束開發版主程式：開發版 exe 名稱不同，CheckClosed 的
+; /IM kuidao.exe 殺不到；兩邊共用同一個單實例互斥體，殘留的開發版會讓
+; CheckClosed 重試三次後中止安裝，正式版主程式卻已被關掉，島就不見了。
+Function CloseDevInstance
+  nsExec::ExecToLog 'taskkill /F /T /IM "鬼島 Kuidao 開發版.exe"'
+  Pop $0
+  Sleep 500
+FunctionEnd
+
 Section "安裝"
+  Call CloseDevInstance
   Call CheckClosed
   ; 靜默安裝的 /D 路徑同樣遵循專用資料夾規則。
   Call EnsureOwnFolder
