@@ -646,6 +646,22 @@ impl eframe::App for Shell {
         self.reconcile_material(ctx, _frame.wgpu_render_state());
         #[cfg(windows)]
         self.app.poll_plugin_notices();
+        // 相容渲染（Direct3D 12）在部分顯示卡與遠端桌面交付不了首幀，島體會整窗隱形。
+        // 等不到首幀時自動寫回設定並用普通 OpenGL 重開，不再讓島體消失。
+        #[cfg(windows)]
+        if self.app.render_compat_running && self.app.settings.render_compat
+            && self.t0.elapsed()>=Duration::from_secs(5)
+            && self.native.as_ref().is_some_and(|window|window.layered_startup_missed())
+        {
+            self.app.settings.render_compat=false;
+            self.app.settings.render_compat_reason="相容渲染未交付首幀，已自動回到普通繪製".into();
+            self.app.settings.save();
+            if diagnostics::spawn_replacement_with_args(&[]) {
+                self.app.save_window_before_exit();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                return;
+            }
+        }
         daozai::resources::FRAMES.fetch_add(1,std::sync::atomic::Ordering::Relaxed);
         let frame_start=Instant::now();
         let mut marks:Vec<(&str,Duration)>=Vec::with_capacity(10);
@@ -1645,14 +1661,11 @@ fn run() -> eframe::Result<()> {
     #[cfg(windows)]
     if !profiling_island(){std::thread::spawn(daozai::record_install_size);}
     diagnostics::startup("初始化圖形窗口");
-    // 相容渲染（Direct3D 12）在部分顯示卡與遠端桌面會讓透明交換鏈整窗隱形；
-    // 這時改用不透明畫布，再由原生窗口按島體輪廓裁掉留白，島體才不會整個消失。
-    let compat_render = daozai::renderer::compat_requested();
     let viewport = egui::ViewportBuilder::default()
         .with_title("鬼島").with_icon(daozai::theme::app_icon())
         .with_inner_size([app::CANVAS_W, app::WIN_H])
         .with_decorations(false)
-        .with_transparent(!compat_render)
+        .with_transparent(true)
         .with_active(false)
         .with_resizable(false)
         .with_taskbar(false)

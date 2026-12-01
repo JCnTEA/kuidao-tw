@@ -27,6 +27,9 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 #[path = "native_capture.rs"]
 mod capture;
 
+/// 相容後端等不到首幀讀回時置位；主線程據此回到普通 OpenGL 繪製。
+static LAYERED_STARTUP_MISSED: AtomicBool = AtomicBool::new(false);
+
 const SUBCLASS_ID: usize = 0x4E55_5341; // "DAOZAI"
 #[allow(dead_code)]
 const WS_EX_NOREDIRECTIONBITMAP: isize = 0x0020_0000;
@@ -933,6 +936,9 @@ impl Window {
 
     pub fn waiting_for_first_layered_frame(&self)->bool {matches!(self.layering,Layering::Starting(_))}
 
+    /// 相容後端一直沒把首幀交給分層窗口；調用方應回到普通 OpenGL 繪製。
+    pub fn layered_startup_missed(&self)->bool {LAYERED_STARTUP_MISSED.load(Ordering::Relaxed)}
+
     /// 交一幀讀回的畫面（RGBA，已預乘）。返回畫面是否變化。
     /// 首幀看讀回的畫面有沒有真正的透明像素：有就原樣交給分層窗口；沒有（部分 AMD 顯卡的 OpenGL）
     /// 就按島體輪廓補算邊緣 alpha——普通模式也不再退回逐像素「有或沒有」的輪廓裁剪。
@@ -955,6 +961,7 @@ impl Window {
                             self.outline.active=!real;
                             glass_diagnostic(if real {"渲染相容：已切換為分層窗口逐像素透明（邊緣抗鋸齒）"}
                                 else {"渲染相容：讀回的畫面沒有透明通道，按島體輪廓補算邊緣透明度（分層窗口，邊緣抗鋸齒）"});
+                            LAYERED_STARTUP_MISSED.store(false,Ordering::Relaxed);
                             self.layering=Layering::Active(layered);
                             return true;
                         }
@@ -1085,7 +1092,7 @@ impl Window {
         let hold_startup=if let Layering::Starting(since)=&mut self.layering {
             let now=Instant::now();
             if now.duration_since(*since.get_or_insert(now))<Duration::from_secs(1) {true}
-            else {self.layering=Layering::Pending;false}
+            else {LAYERED_STARTUP_MISSED.store(true,Ordering::Relaxed);self.layering=Layering::Pending;false}
         } else {false};
         let r=if hold_startup {(0,0,0,0)} else {local(r)};
         let h = (
