@@ -186,6 +186,7 @@ footer{text-align:center;color:var(--dim);font-size:11.5px;letter-spacing:.1em;m
       <button data-f="chg">異動</button>
     </div>
     <div class="tl">
+      <div class="item" data-cat="fix"><time>最新</time><span class="cat fix">修正</span><h3>開啟相容渲染時島體可能整窗透明，關閉後即恢復</h3><p>部分顯示卡與遠端桌面在「相容渲染（Direct3D 12）」下不會把透明交換鏈的畫面交付到桌面：程式仍在執行、窗口位置也正確，但整個島體呈透明，看起來像消失，歌詞其實仍正常抓取。改用一般 OpenGL 繪製後，島體與歌詞都會正常顯示。若看不到島，請到設定關閉相容渲染後重新啟動；曾因黑框或閃爍而開啟的使用者，可先關閉確認島體回來。</p></div>
       <div class="item" data-cat="fix"><time>最新</time><span class="cat fix">修正</span><h3>換歌後島上不再停在上一首，MixerBox 播放清單標題也能拆出目前歌曲</h3><p>本機日誌確認兩個原因：聽歌辨識結果會保留 75 秒，換歌後仍覆蓋新歌名，造成畫面播《龍卷風》、島上還寫《甲乙丙丁》；現在瀏覽器換歌會先清掉上一首的辨識結果。MixerBox 只回報整串播放清單頁名時，會先拆成歌名與歌手再查歌詞，不再拿整串清單名去比對。瀏覽器正在播音樂且島上要顯示歌詞時，也不會再把島收成細劉海。</p></div>
       <div class="item" data-cat="fix"><time>最新</time><span class="cat fix">修正</span><h3>安裝與更新流程更可靠</h3><p>覆蓋安裝會沿用原本的安裝位置，不再重複裝到預設資料夾；更新包若含異常路徑會直接拒絕，避免把程式放到錯誤位置。移除程式仍可從「設定 → 應用程式」或「新增或移除程式」完成。</p></div>
       <div class="item" data-cat="fix"><time>最新</time><span class="cat fix">修正</span><h3>島體不再擋住視窗標題列的關閉按鈕</h3><p>島體停在螢幕頂端、又剛好壓到瀏覽器或其他應用的標題列時，關閉、最小化與最大化只會點到島體。現在最上方標題列範圍會自動讓點擊穿透到下面的視窗，島體面板本身仍可操作；不必先移動島體或關閉程式，就能正常關閉視窗。</p></div>
