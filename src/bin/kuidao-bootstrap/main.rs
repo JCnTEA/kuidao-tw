@@ -61,7 +61,7 @@ fn version(value: &str) -> Option<[u64; 4]> {
         *number = digits.parse().ok()?;
         count += 1;
     }
-    (count >= 2 && parts.next().is_none()).then_some(numbers)
+    (count >= 3 && parts.next().is_none()).then_some(numbers)
 }
 
 /// 只差一個修訂號時不自動重啟；超過一個或跨次版本／主版本才強制更新。

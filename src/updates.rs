@@ -681,7 +681,7 @@ fn version(value: &str) -> Option<[u64; 4]> {
         *number = digits.parse().ok()?;
         count += 1;
     }
-    (count >= 2 && parts.next().is_none()).then_some(numbers)
+    (count >= 3 && parts.next().is_none()).then_some(numbers)
 }
 
 /// 版本差距超過一個修訂號，或跨到新的次版本／主版本時，自動檢查就直接下載並重啟。
@@ -953,7 +953,7 @@ mod tests {
     }
     #[test]
     fn rejects_invalid_and_unpublished_releases() {
-        for tag in ["", "latest", "v1.0", "v1.0.0.1", "v+1.0.0"] {
+        for tag in ["", "latest", "v1.0", "v1.0.0.1.2", "v+1.0.0"] {
             assert!(parse_release(&release(tag), "0.6.39").is_err());
         }
         for field in ["draft", "prerelease"] {
