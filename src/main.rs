@@ -10,6 +10,9 @@ use daozai::messenger::{self,OpenError,TaskbarEvent};
 use daozai::poll_clock::PollClock;
 use std::time::{Duration, Instant};
 
+/// 與 lib 共用的補丁版號；`diagnostics` 在 bin 與 lib 各編譯一次，兩邊的 crate root 都要有。
+const APP_VERSION: &str = include_str!("../VERSION");
+
 mod diagnostics;
 mod graphics;
 
