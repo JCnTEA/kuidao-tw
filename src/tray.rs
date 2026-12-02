@@ -228,7 +228,7 @@ fn menu_items(menu: HMENU) -> Vec<(String, bool, bool)> {
 fn about() {
     let text = wide(&format!(
         "鬼島 {}\n\nWindows 桌面靈動島小助手\n退出請右鍵系統匣圖示，選擇「退出」。",
-        env!("CARGO_PKG_VERSION")
+        crate::APP_VERSION
     ));
     let title = wide("關於鬼島");
     unsafe {

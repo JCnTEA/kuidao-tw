@@ -84,7 +84,7 @@ jobs:
       - name: 打包
         shell: pwsh
         run: |
-          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          $ver = (Get-Content VERSION -Raw).Trim()
           $name = "Kuidao-v$ver-tw-windows-x64.zip"
           # 打包前先簽主程式與啟動器（啟動器會被嵌進安裝檔，主程式會進入 ZIP）。
           ./scripts/sign.ps1 -FilePath @("target\release\kuidao.exe", "target\release\kuidao-bootstrap.exe")

@@ -5,6 +5,10 @@
 //! - `model` / `lyrics` / `smtc` / `icons`：數據、歌詞、系統媒體、檔案圖標
 //! - `native` / `tray`：僅 Windows 的窗口區域、命中穿透與託盤
 
+/// 應用程式版號。Cargo 的套件版號只支援三段，補丁版號另外放在根目錄 `VERSION`，
+/// 例如 `0.8.5.1`，讓小修正不用硬跳成 `0.8.6`。
+pub const APP_VERSION: &str = include_str!("../VERSION");
+
 #[cfg(any(feature="sdk-js",feature="sdk-wasm"))]
 #[path="../spike/mod.rs"]
 pub mod sdk_spike;

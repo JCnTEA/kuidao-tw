@@ -140,7 +140,7 @@ impl State {
                     // 自動檢查只在版本差距過大時直接重啟更新；只差一個修訂號仍留給使用者按「立即更新」。
                     let forced_package = match &result {
                         Ok(Some(release)) if automatic && release.package.is_some()
-                            && requires_forced_update(env!("CARGO_PKG_VERSION"), &release.version) => Some(release.clone()),
+                            && requires_forced_update(crate::APP_VERSION, &release.version) => Some(release.clone()),
                         _ => None,
                     };
                     self.result = Some(result); self.rx = None;
@@ -289,7 +289,7 @@ impl State {
                             ui.vertical(|ui| {
                                 ui.label(egui::RichText::new("鬼島有新版本了").font(theme::font(21.0,W::Semibold)));
                                 ui.horizontal(|ui| {
-                                    ui.label(egui::RichText::new(option_env!("KUIDAO_BUILD_LABEL").unwrap_or(env!("CARGO_PKG_VERSION"))).color(theme::DIM));
+                                    ui.label(egui::RichText::new(option_env!("KUIDAO_BUILD_LABEL").unwrap_or(crate::APP_VERSION)).color(theme::DIM));
                                     ui.label(egui::RichText::new("→").color(theme::DIM));
                                     egui::Frame::new().fill(theme::alpha_blue(0.12)).corner_radius(6.0)
                                         .inner_margin(egui::Margin::symmetric(8,3)).show(ui, |ui| {
@@ -326,7 +326,7 @@ impl State {
                                 if ui.button("取消").clicked() { self.cancel.as_ref().unwrap().store(true,Ordering::Relaxed); }
                             });
                         } else {
-                            let forced = requires_forced_update(env!("CARGO_PKG_VERSION"), &release.version);
+                            let forced = requires_forced_update(crate::APP_VERSION, &release.version);
                             ui.label(egui::RichText::new(if forced {
                                 "版本差距超過一個修訂號：下載完成後會自動關閉並重新啟動。"
                             } else {
@@ -448,7 +448,7 @@ fn check() -> Result<Option<Release>, String> {
         Ok(response) => response,
         // GitHub API 匿名額度用完（403／429）時改走發布頁與下載檔，不再讓「檢查更新」直接被限流卡死。
         Err(ureq::Error::Status(403 | 429, response)) => {
-            return match release_from_web(env!("CARGO_PKG_VERSION")) {
+            return match release_from_web(crate::APP_VERSION) {
                 Ok(release) => Ok(release),
                 Err(_) => Err(check_error(ureq::Error::Status(response.status(), response))),
             };
@@ -457,7 +457,7 @@ fn check() -> Result<Option<Release>, String> {
     };
     let value: serde_json::Value = serde_json::from_reader(response.into_reader())
         .map_err(|_| "更新資訊格式異常，請稍後重試".to_owned())?;
-    let update = release_info(&value, env!("CARGO_PKG_VERSION"))?;
+    let update = release_info(&value, crate::APP_VERSION)?;
     // 更新內容資料庫只存一筆最新紀錄；每次檢查成功都整份覆寫，不追加舊資料。
     if !cfg!(test) {
         if let Some(record) = notes_record(&value) {
@@ -474,10 +474,10 @@ fn check_dev() -> Result<Option<Release>, String> {
         .set("Accept", "application/vnd.github+json").call().map_err(check_error)?;
     let list: serde_json::Value = serde_json::from_reader(response.into_reader())
         .map_err(|_| "更新資訊格式異常，請稍後重試".to_owned())?;
-    let current = version(env!("CARGO_PKG_VERSION")).ok_or_else(|| "更新資訊格式異常，請稍後重試".to_owned())?;
+    let current = version(crate::APP_VERSION).ok_or_else(|| "更新資訊格式異常，請稍後重試".to_owned())?;
     let releases = list.as_array().ok_or_else(|| "更新資訊格式異常，請稍後重試".to_owned())?;
-    let mut best: Option<(&serde_json::Value, String, [u64; 3])> = None;
-    let mut newest: Option<(&serde_json::Value, String, [u64; 3])> = None;
+    let mut best: Option<(&serde_json::Value, String, [u64; 4])> = None;
+    let mut newest: Option<(&serde_json::Value, String, [u64; 4])> = None;
     for value in releases {
         if value["draft"].as_bool() == Some(true) { continue; }
         let Some(tag) = value["tag_name"].as_str() else { continue };
@@ -669,17 +669,19 @@ fn launch_installer(work: &std::path::Path) -> Result<(), String> {
 #[cfg(not(windows))]
 fn launch_installer(_: &std::path::Path) -> Result<(), String> { Err("僅支援 Windows 應用程式內更新".into()) }
 
-fn version(value: &str) -> Option<[u64; 3]> {
+fn version(value: &str) -> Option<[u64; 4]> {
     let mut parts = value.strip_prefix('v').unwrap_or(value).split('.');
-    let mut numbers = [0; 3];
+    let mut numbers = [0; 4];
+    let mut count = 0;
     for number in &mut numbers {
-        let part = parts.next()?;
-        // 允許 `0.6.66-tw` 這類帶台灣版後綴的標籤：只取前面的數字段
+        let Some(part) = parts.next() else { break };
+        // 允許 `0.6.66-tw`、`0.8.5.1-tw` 這類帶台灣版後綴的標籤：只取前面的數字段
         let digits: String = part.chars().take_while(|c| c.is_ascii_digit()).collect();
         if digits.is_empty() { return None; }
         *number = digits.parse().ok()?;
+        count += 1;
     }
-    parts.next().is_none().then_some(numbers)
+    (count >= 2 && parts.next().is_none()).then_some(numbers)
 }
 
 /// 版本差距超過一個修訂號，或跨到新的次版本／主版本時，自動檢查就直接下載並重啟。
@@ -687,7 +689,7 @@ fn requires_forced_update(current: &str, latest: &str) -> bool {
     let Some(current) = version(current) else { return false };
     let Some(latest) = version(latest) else { return false };
     latest > current && (latest[0] != current[0] || latest[1] != current[1]
-        || latest[2].saturating_sub(current[2]) > 1)
+        || latest[2].saturating_sub(current[2]) > 1 || latest[3] > current[3])
 }
 
 fn parse_release(value: &serde_json::Value, current: &str) -> Result<Option<String>, String> {
@@ -929,6 +931,8 @@ mod tests {
         for (current, latest, forced) in [
             ("0.7.5", "0.7.6", false),
             ("0.7.6", "0.7.7", false),
+            ("0.8.5", "0.8.5.1", true),
+            ("0.8.5", "0.8.5.2", true),
             ("0.7.5", "0.7.7", true),
             ("0.7.5", "0.8.0", true),
             ("0.6.99", "0.7.0", true),
@@ -940,7 +944,7 @@ mod tests {
 
     #[test]
     fn compares_versions_numerically_and_never_downgrades() {
-        for tag in ["v0.6.40", "0.10.0", "v1.0.0"] {
+        for tag in ["v0.6.40", "0.10.0", "v1.0.0", "v0.8.5.1"] {
             assert_eq!(parse_release(&release(tag), "0.6.39"), Ok(Some(tag.into())));
         }
         for tag in ["v0.6.39", "v0.6.9", "v0.5.99"] {

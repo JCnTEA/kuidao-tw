@@ -41,7 +41,7 @@ jobs:
           $exe = 'dist\鬼島 Kuidao 開發版.exe'
           $info = (Get-Item $exe).VersionInfo
           if ($info.FileDescription -notlike '*開發版*') { throw "版本資源不是開發版：$($info.FileDescription)" }
-          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          $ver = (Get-Content VERSION -Raw).Trim()
           if ($info.ProductVersion -ne $ver -or $info.FileVersion -ne $ver) {
             throw "版本資源與 Cargo.toml 不一致：Product=$($info.ProductVersion) File=$($info.FileVersion) 預期=$ver"
           }
@@ -50,7 +50,7 @@ jobs:
       - name: Package dev zip
         shell: pwsh
         run: |
-          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          $ver = (Get-Content VERSION -Raw).Trim()
           # 壓縮包另外放一份固定檔名 kuidao.exe，程式內更新腳本只認這個 entry。
           $stage = Join-Path $env:RUNNER_TEMP 'devzip'
           Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
@@ -92,7 +92,7 @@ jobs:
       - name: Build dev installer
         shell: pwsh
         run: |
-          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          $ver = (Get-Content VERSION -Raw).Trim()
           $makensis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
           & $makensis /V2 /WX "/DPROJECT_DIR=$env:GITHUB_WORKSPACE" "/DBOOTSTRAP_EXE=$env:GITHUB_WORKSPACE\target\release\kuidao-bootstrap.exe" "/DOUTPUT_FILE=KuidaoDev-Setup-TW-x64.exe" "/DDISPLAY_VERSION=$ver" "/DDISPLAY_VERSION_NUM=$ver.0" 'installer\setup-dev.nsi'
           if ($LASTEXITCODE -ne 0) { throw 'Dev installer build failed' }
@@ -125,7 +125,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          $ver = (Get-Content VERSION -Raw).Trim()
           $tag = "v$ver-tw-dev"
           $zip = "Kuidao-Dev-v$ver-tw-windows-x64.zip"
           if (-not (Test-Path $zip)) { throw "Dev zip missing: $zip" }

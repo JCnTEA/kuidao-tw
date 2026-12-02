@@ -5203,7 +5203,7 @@ impl App {
                         settings_label(ui,"鬼島 Kuidao 桌面靈動島");
                         settings_card(ui,|ui|{
                             ui.horizontal(|ui|{
-                                ui.label(egui::RichText::new(format!("版本 {}",env!("CARGO_PKG_VERSION"))).size(13.0));
+                                ui.label(egui::RichText::new(format!("版本 {}",crate::APP_VERSION)).size(13.0));
                                 ui.add_space(8.0);
                                 ui.vertical(|ui|self.updates.ui(ui));
                             });

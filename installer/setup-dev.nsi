@@ -12,10 +12,10 @@ Unicode true
   !error "BOOTSTRAP_EXE is required"
 !endif
 !ifndef DISPLAY_VERSION
-  !define DISPLAY_VERSION "0.8.2"
+  !define DISPLAY_VERSION "0.8.5.1"
 !endif
 !ifndef DISPLAY_VERSION_NUM
-  !define DISPLAY_VERSION_NUM "0.8.2.0"
+  !define DISPLAY_VERSION_NUM "0.8.5.1.0"
 !endif
 !ifndef OUTPUT_FILE
   !define OUTPUT_FILE "KuidaoDev-Setup-TW-x64.exe"

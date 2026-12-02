@@ -48,26 +48,29 @@ fn midnight_task_name() -> &'static str {
     }
 }
 
-fn version(value: &str) -> Option<[u64; 3]> {
+fn version(value: &str) -> Option<[u64; 4]> {
     let mut parts = value.strip_prefix('v').unwrap_or(value).split('.');
-    let mut numbers = [0; 3];
+    let mut numbers = [0; 4];
+    let mut count = 0;
     for number in &mut numbers {
-        let part = parts.next()?;
+        let Some(part) = parts.next() else { break };
         let digits: String = part.chars().take_while(|c| c.is_ascii_digit()).collect();
         if digits.is_empty() {
             return None;
         }
         *number = digits.parse().ok()?;
+        count += 1;
     }
-    parts.next().is_none().then_some(numbers)
+    (count >= 2 && parts.next().is_none()).then_some(numbers)
 }
 
 /// 只差一個修訂號時不自動重啟；超過一個或跨次版本／主版本才強制更新。
-fn requires_forced_update(current: [u64; 3], latest: [u64; 3]) -> bool {
+fn requires_forced_update(current: [u64; 4], latest: [u64; 4]) -> bool {
     latest > current
         && (latest[0] != current[0]
             || latest[1] != current[1]
-            || latest[2].saturating_sub(current[2]) > 1)
+            || latest[2].saturating_sub(current[2]) > 1
+            || latest[3] > current[3])
 }
 
 fn local_version(install_dir: &Path) -> Option<String> {
@@ -1229,6 +1232,8 @@ mod tests {
         for (current, latest, forced) in [
             ("0.7.5", "0.7.6", false),
             ("0.7.6", "0.7.7", false),
+            ("0.8.5", "0.8.5.1", true),
+            ("0.8.5", "0.8.5.2", true),
             ("0.7.5", "0.7.7", true),
             ("0.7.5", "0.8.0", true),
             ("0.6.99", "0.7.0", true),
