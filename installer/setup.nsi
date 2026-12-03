@@ -325,7 +325,7 @@ Section "安裝"
   ${If} $AutoStartChoice == 1
     ; 主程式帶 requireAdministrator 清單，HKCU\Run 在登入時會被 UAC 擋下；
     ; 改用登入排程並要求最高權限，Windows 才會在登入時直接拉起。
-    nsExec::ExecToLog 'schtasks /Create /TN "${APP_ID}Logon" /TR "$INSTDIR\kuidao.exe" /SC ONLOGON /RL HIGHEST /F /IT'
+    nsExec::ExecToLog 'schtasks /Create /TN "${APP_ID}Logon" /TR "$\"$INSTDIR\kuidao.exe$\"" /SC ONLOGON /RL HIGHEST /F /IT'
   ${Else}
     nsExec::ExecToLog 'schtasks /Delete /TN "${APP_ID}Logon" /F'
   ${EndIf}
