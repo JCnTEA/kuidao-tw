@@ -16,10 +16,10 @@ Unicode true
   !error "BOOTSTRAP_EXE is required"
 !endif
 !ifndef DISPLAY_VERSION
-  !define DISPLAY_VERSION "0.8.5.1"
+  !define DISPLAY_VERSION "0.8.5.2"
 !endif
 !ifndef DISPLAY_VERSION_NUM
-  !define DISPLAY_VERSION_NUM "0.8.5.1.0"
+  !define DISPLAY_VERSION_NUM "0.8.5.2.0"
 !endif
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 Name "${APP_NAME}"
@@ -94,6 +94,14 @@ Function .onInit
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_ID}"
   ${If} $0 != ""
     StrCpy $AutoStartChoice 1
+  ${Else}
+    ; 正式版 0.8.5.2 起改用登入排程，安裝器要認得既有的工作。
+    nsExec::ExecToStack 'schtasks /Query /TN "KuidaoLogon"'
+    Pop $0
+    Pop $1
+    ${If} $0 == 0
+      StrCpy $AutoStartChoice 1
+    ${EndIf}
   ${EndIf}
   ; 靜默安裝使用同一組選項；/D 路徑由 NSIS 自身處理。
   ${GetParameters} $0
@@ -315,10 +323,14 @@ Section "安裝"
     Delete "$DESKTOP\${APP_NAME}.lnk"
   ${EndIf}
   ${If} $AutoStartChoice == 1
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_ID}" '"$INSTDIR\kuidao.exe"'
+    ; 主程式帶 requireAdministrator 清單，HKCU\Run 在登入時會被 UAC 擋下；
+    ; 改用登入排程並要求最高權限，Windows 才會在登入時直接拉起。
+    nsExec::ExecToLog 'schtasks /Create /TN "KuidaoLogon" /TR "$INSTDIR\kuidao.exe" /SC ONLOGON /RL HIGHEST /F /IT'
   ${Else}
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_ID}"
+    nsExec::ExecToLog 'schtasks /Delete /TN "KuidaoLogon" /F'
   ${EndIf}
+  ; 清掉舊版留在 HKCU\Run 的啟動值，避免與登入排程重複。
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_ID}"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\kuidao-bootstrap.exe"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}設定.lnk" "$INSTDIR\kuidao-bootstrap.exe" "--settings"
   ; 鬼島打不開、卡死時的備用入口；主程式補齊後由啟動器轉交診斷參數。
@@ -351,6 +363,7 @@ Function un.onInit
 FunctionEnd
 
 Section "Uninstall"
+  nsExec::ExecToLog 'schtasks /Delete /TN "KuidaoLogon" /F'
   nsExec::ExecToLog 'schtasks /Delete /TN "KuidaoMidnightUpdate" /F'
   Call un.CheckClosed
   Delete "$INSTDIR\kuidao.exe"

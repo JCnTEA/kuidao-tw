@@ -21,8 +21,8 @@ use windows::Win32::Foundation::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
-    HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_BINARY, REG_SZ,
+    RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
+    HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE,
 };
 use windows::Win32::System::Threading::{CreateMutexW, ExitProcess};
 use windows::Win32::UI::Shell::{
@@ -48,10 +48,10 @@ const CMD_SETTINGS:u32=6;
 const TIMER_MENU: usize = 12;
 
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-const STARTUP_APPROVED_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run");
+const TASK_NAME: &str = "KuidaoLogon";
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// 固定一個啟動鍵，正式版與開發版以最後一次勾選為準，避免開機同時拉起兩份。
-/// 勾選狀態不再只看「有這個值」，還會核對它是否真的指向目前這支程式。
+/// 舊版把啟動命令寫在 HKCU\Run；這個值只用來遷移到登入排程，之後不再使用。
 fn run_value() -> &'static str { "Kuidao" }
 const MUTEX_NAME: PCWSTR = w!("Local\\Kuidao.SingleInstance");
 
@@ -535,24 +535,6 @@ pub fn single_instance() -> bool {
     }
 }
 
-fn run_key() -> Option<HKEY> {
-    unsafe {
-        let mut key = HKEY::default();
-        let rc = RegCreateKeyExW(
-            HKEY_CURRENT_USER,
-            RUN_KEY,
-            0,
-            PCWSTR::null(),
-            REG_OPTION_NON_VOLATILE,
-            KEY_QUERY_VALUE | KEY_SET_VALUE,
-            None,
-            &mut key,
-            None,
-        );
-        (rc.0 == 0).then_some(key)
-    }
-}
-
 fn read_value_bytes(key_path: PCWSTR, name: &str) -> Option<Vec<u8>> {
     unsafe {
         let mut key = HKEY::default();
@@ -596,21 +578,79 @@ fn points_to_current(command: &str) -> bool {
     path.is_file() && std::fs::canonicalize(&path).ok() == std::fs::canonicalize(&current).ok()
 }
 
-fn startup_approved_disabled(name: &str) -> bool {
-    read_value_bytes(STARTUP_APPROVED_KEY, name)
-        .and_then(|bytes| bytes.first().copied())
-        .is_some_and(|state| state == 3 || state == 7)
+fn decode_schtasks(bytes: &[u8]) -> String {
+    // schtasks 在部分 Windows 版本以 UTF-16LE 輸出 XML；一般錯誤訊息則是 UTF-8。
+    if bytes.iter().any(|byte| *byte == 0) {
+        let units: Vec<u16> = bytes.chunks_exact(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        String::from_utf16_lossy(&units)
+    } else {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
 }
 
-fn clear_startup_approved(name: &str) {
-    unsafe {
-        let mut key = HKEY::default();
-        if RegCreateKeyExW(HKEY_CURRENT_USER, STARTUP_APPROVED_KEY, 0, PCWSTR::null(),
-            REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, None, &mut key, None).0 != 0 { return; }
-        let enabled = [2u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-        let _ = RegSetValueExW(key, PCWSTR::from_raw(wide(name).as_ptr()), 0, REG_BINARY, Some(&enabled));
-        let _ = RegCloseKey(key);
+fn run_schtasks(args: &[&str]) -> Result<String, String> {
+    use std::os::windows::process::CommandExt;
+    let output = std::process::Command::new("schtasks")
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|error| format!("無法執行工作排程器：{error}"))?;
+    let stdout = decode_schtasks(&output.stdout);
+    if output.status.success() {
+        return Ok(stdout);
     }
+    let stderr = decode_schtasks(&output.stderr);
+    let message = if stderr.trim().is_empty() { stdout.trim() } else { stderr.trim() };
+    Err(format!("工作排程器失敗：{message}"))
+}
+
+fn xml_value<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let start = xml.find(&open)? + open.len();
+    let end = xml[start..].find(&close)? + start;
+    Some(xml[start..end].trim())
+}
+
+fn xml_unescape(text: &str) -> String {
+    text.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+}
+
+fn task_xml() -> Option<String> {
+    run_schtasks(&["/Query", "/TN", TASK_NAME, "/XML"]).ok()
+}
+
+fn task_matches(xml: &str, current: &std::path::Path) -> bool {
+    let Some(command) = xml_value(xml, "Command") else { return false; };
+    let path = command_path(&xml_unescape(command));
+    if !path.is_file() ||
+        std::fs::canonicalize(&path).ok() != std::fs::canonicalize(current).ok() {
+        return false;
+    }
+    if xml_value(xml, "Enabled").is_some_and(|value| value.eq_ignore_ascii_case("false")) {
+        return false;
+    }
+    xml_value(xml, "RunLevel").is_some_and(|value| value.eq_ignore_ascii_case("HighestAvailable"))
+}
+
+fn delete_task() {
+    let _ = run_schtasks(&["/Delete", "/TN", TASK_NAME, "/F"]);
+}
+
+fn create_task() -> Result<(), String> {
+    let current = std::env::current_exe().map_err(|error| format!("找不到目前程式路徑：{error}"))?;
+    let command = format!("\"{}\"", current.display());
+    run_schtasks(&[
+        "/Create", "/TN", TASK_NAME, "/TR", command.as_str(),
+        "/SC", "ONLOGON", "/RL", "HIGHEST", "/F", "/IT",
+    ])?;
+    Ok(())
 }
 
 fn delete_run_value(name: &str) {
@@ -623,43 +663,35 @@ fn delete_run_value(name: &str) {
     }
 }
 
-fn write_run_value(name: &str, value: &str) -> Result<(), String> {
-    unsafe {
-        let utf16 = wide(value);
-        let bytes = std::slice::from_raw_parts(utf16.as_ptr() as *const u8, utf16.len() * 2);
-        let key = run_key().ok_or_else(|| "打不開 HKCU\\Run".to_string())?;
-        let rc = RegSetValueExW(key, PCWSTR::from_raw(wide(name).as_ptr()), 0, REG_SZ, Some(bytes));
-        let _ = RegCloseKey(key);
-        if rc.0 != 0 { return Err(format!("寫 HKCU\\Run 失敗：{}", rc.0)); }
-    }
-    Ok(())
-}
-
-fn current_command() -> Result<String, String> {
-    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
-    Ok(format!("\"{}\"", exe.display()))
-}
-
 pub fn autostart_enabled() -> bool {
-    let name = run_value();
-    let Some(value) = read_run_value(name) else { return false; };
-    if startup_approved_disabled(name) { return false; }
-    if !points_to_current(&value) {
-        // 舊安裝留下的登錄值指向另一份程式：直接清掉，不自動幫目前這支重新啟用。
-        // 否則使用者以為沒開機自啟，Windows 仍會照舊值拉起舊版或造成重複啟動。
-        delete_run_value(name);
-        return false;
+    let Ok(current) = std::env::current_exe() else { return false; };
+    if let Some(xml) = task_xml() {
+        if task_matches(&xml, &current) {
+            return true;
+        }
+        // 排程存在但指向舊路徑或不是最高權限：刪掉，避免登入時拉起錯誤的程式。
+        delete_task();
     }
-    true
+    // 舊版只寫 HKCU\Run；如果它還指向目前程式，遷移成登入排程後再清掉。
+    let name = run_value();
+    if let Some(value) = read_run_value(name) {
+        if points_to_current(&value) && create_task().is_ok() {
+            delete_run_value(name);
+            return true;
+        }
+        delete_run_value(name);
+    }
+    false
 }
 
 pub fn set_autostart(on: bool) -> Result<(), String> {
     if on {
-        write_run_value(run_value(), &current_command()?)?;
-        clear_startup_approved(run_value());
+        create_task()?;
     } else {
-        delete_run_value(run_value());
+        delete_task();
     }
+    // 不論開或關，都清掉舊版的 HKCU\Run，避免兩套啟動方式同時存在。
+    delete_run_value(run_value());
     Ok(())
 }
 
@@ -704,6 +736,31 @@ mod tests {
         assert_eq!(command_path("C:\\Kuidao\\kuidao.exe --settings"),
             std::path::PathBuf::from(r"C:\Kuidao\kuidao.exe"));
         assert_eq!(run_value(), "Kuidao");
+    }
+
+    #[test]
+    fn task_xml_requires_current_exe_and_highest_run_level() {
+        let current = std::env::current_exe().expect("目前測試程式");
+        let xml = format!(
+            "<Task><Settings><Enabled>true</Enabled></Settings>\
+             <Principals><Principal><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\
+             <Actions><Exec><Command>{}</Command></Exec></Actions></Task>",
+            current.display()
+        );
+        assert!(task_matches(&xml, &current));
+        let limited = xml.replace("HighestAvailable", "LeastPrivilege");
+        assert!(!task_matches(&limited, &current), "非最高權限不應視為已啟用");
+        let disabled = xml.replace("<Enabled>true</Enabled>", "<Enabled>false</Enabled>");
+        assert!(!task_matches(&disabled, &current), "排程被停用不應視為已啟用");
+        let other = xml.replace(&current.display().to_string(), r"C:\Windows\notepad.exe");
+        assert!(!task_matches(&other, &current), "排程指向別支程式應被清掉");
+    }
+
+    #[test]
+    fn task_xml_values_are_unescaped() {
+        let xml = "<Command>C:\\A&amp;B\\kuidao.exe</Command>";
+        assert_eq!(xml_value(xml, "Command"), Some("C:\\A&amp;B\\kuidao.exe"));
+        assert_eq!(xml_unescape(xml_value(xml, "Command").unwrap()), r"C:\A&B\kuidao.exe");
     }
 
     #[test]
