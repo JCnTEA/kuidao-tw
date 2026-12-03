@@ -643,14 +643,42 @@ fn delete_task() {
     let _ = run_schtasks(&["/Delete", "/TN", TASK_NAME, "/F"]);
 }
 
+fn xml_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+fn task_document(current: &std::path::Path) -> String {
+    let command = xml_escape(&current.display().to_string());
+    let directory = xml_escape(&current.parent().map(|path| path.display().to_string()).unwrap_or_default());
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n\
+         <Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n\
+         <RegistrationInfo><Description>鬼島 Kuidao 登入啟動</Description></RegistrationInfo>\r\n\
+         <Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers>\r\n\
+         <Principals><Principal id=\"Author\"><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n\
+         <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowHardTerminate>true</AllowHardTerminate><StartWhenAvailable>true</StartWhenAvailable><RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable><AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><Hidden>false</Hidden><RunOnlyIfIdle>false</RunOnlyIfIdle><WakeToRun>false</WakeToRun><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>7</Priority></Settings>\r\n\
+         <Actions Context=\"Author\"><Exec><Command>{command}</Command><WorkingDirectory>{directory}</WorkingDirectory></Exec></Actions>\r\n\
+         </Task>\r\n"
+    )
+}
+
 fn create_task() -> Result<(), String> {
     let current = std::env::current_exe().map_err(|error| format!("找不到目前程式路徑：{error}"))?;
-    let command = format!("\"{}\"", current.display());
-    run_schtasks(&[
-        "/Create", "/TN", TASK_NAME, "/TR", command.as_str(),
-        "/SC", "ONLOGON", "/RL", "HIGHEST", "/F", "/IT",
-    ])?;
-    Ok(())
+    let task_file = std::env::temp_dir().join(format!("kuidao-logon-{}.xml", std::process::id()));
+    let xml = task_document(&current);
+    let mut bytes = vec![0xFF, 0xFE];
+    for unit in xml.encode_utf16() {
+        bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    std::fs::write(&task_file, bytes).map_err(|error| format!("無法寫入登入排程：{error}"))?;
+    let task_path = task_file.to_string_lossy().into_owned();
+    let result = run_schtasks(&["/Create", "/TN", TASK_NAME, "/XML", task_path.as_str(), "/F"]);
+    let _ = std::fs::remove_file(&task_file);
+    result.map(|_| ())
 }
 
 fn delete_run_value(name: &str) {
