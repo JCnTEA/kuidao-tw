@@ -66,6 +66,7 @@ footer{text-align:center;color:var(--dim);font-size:11.5px;letter-spacing:.1em;m
     <div class="sec-title"><span class="bar"></span><h2>目前狀態</h2><span class="line"></span></div>
     <div class="hero-shot"><img src="images/showcase/update.webp" alt="鬼島發現新版本時的更新視窗，列出本次更新重點與立即更新按鈕" loading="lazy"></div>
     <div class="grid">
+<div class="card"><span class="badge">修正</span><h3>開機啟動改成登入排程，Windows 登入時不再被 UAC 擋下</h3><p>使用者反映「開機啟動」已勾選，登入後卻沒有自動開啟；原因是主程式以管理員權限執行，登錄表 HKCU\Run 由檔案總管以一般權限處理，遇到需要提權的程式會被 UAC 擋掉或直接跳過。現在改成登入排程「KuidaoLogon」，以最高權限在登入時啟動，不再依賴 HKCU\Run；設定頁開關、安裝器與卸載程式都同步改用排程，舊的啟動值會在第一次啟動時自動遷移並清除。若在 Windows「工作排程器」把鬼島的登入工作停用，設定頁會如實顯示未啟用，重新勾選會重建排程。</p></div>
 <div class="card"><span class="badge">音樂</span><h3>正式版補丁已補上歌詞與 MixerBox 修正</h3><p>開發版先前驗證的這批歌詞修正，現在正式版同樣生效：翻唱、改編與變速版本會自動學速度與位移；MixerBox 清單頁名還停在舊歌時，改用聲音認出的歌名接管；歌詞開頭因延時出現負時間時，不再提前顯示第一句。後續仍以開發版繼續調整，正式版維持穩定。</p></div>
             <div class="card"><span class="badge">音樂</span><h3>翻唱、改編與變速版本會自動學歌詞速度；清單頁名過期時改用聲音認出的歌名</h3><p>標題或歌手帶有「翻唱」「改編」「R&amp;B版」「女聲版」「升 key」「cover by」「remix」「nightcore」「sped up」「slowed」等字樣時，會標成翻唱／變速版本。播放時用聽歌辨識的曲內秒數對照播放器時間，累積三個以上、跨度十八秒以上的取樣後，以穩健回歸估算這首的「速度 × 起點位移」，並剔除單一認錯歌的離群點；速度限制在 0.65～1.75 倍，一般原曲會收回 1.00。MixerBox 清單頁名若還停在舊歌、實際已換歌，會改用聲音認出的歌名接管，歌詞不再停在頁名那一首；同一首歌仍保留乾淨頁名來學速度。歌詞延時造成開頭負時間時也不再提前顯示第一句。</p></div>
             <div class="card"><span class="badge">安裝</span><h3>從開發版切回正式版時，安裝器會先關閉開發版，不再中止後留下沒有島的狀態</h3><p>正式版與開發版共用同一個單實例鎖，但正式版安裝器原本只關閉 <b>kuidao.exe</b>，關不到 <b>鬼島 Kuidao 開發版.exe</b>。開發版還在執行時，安裝器會重試三次後中止，正式版主程式卻已經被關掉，桌面就看不到島。現在正式版安裝前會先結束開發版主程式（檔案與設定都保留），再進行安裝與下載，完成頁照常開啟正式版。</p></div>

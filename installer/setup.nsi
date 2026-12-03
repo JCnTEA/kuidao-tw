@@ -96,7 +96,7 @@ Function .onInit
     StrCpy $AutoStartChoice 1
   ${Else}
     ; 正式版 0.8.5.2 起改用登入排程，安裝器要認得既有的工作。
-    nsExec::ExecToStack 'schtasks /Query /TN "KuidaoLogon"'
+    nsExec::ExecToStack 'schtasks /Query /TN "${APP_ID}Logon"'
     Pop $0
     Pop $1
     ${If} $0 == 0
@@ -325,9 +325,9 @@ Section "安裝"
   ${If} $AutoStartChoice == 1
     ; 主程式帶 requireAdministrator 清單，HKCU\Run 在登入時會被 UAC 擋下；
     ; 改用登入排程並要求最高權限，Windows 才會在登入時直接拉起。
-    nsExec::ExecToLog 'schtasks /Create /TN "KuidaoLogon" /TR "$INSTDIR\kuidao.exe" /SC ONLOGON /RL HIGHEST /F /IT'
+    nsExec::ExecToLog 'schtasks /Create /TN "${APP_ID}Logon" /TR "$INSTDIR\kuidao.exe" /SC ONLOGON /RL HIGHEST /F /IT'
   ${Else}
-    nsExec::ExecToLog 'schtasks /Delete /TN "KuidaoLogon" /F'
+    nsExec::ExecToLog 'schtasks /Delete /TN "${APP_ID}Logon" /F'
   ${EndIf}
   ; 清掉舊版留在 HKCU\Run 的啟動值，避免與登入排程重複。
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_ID}"
@@ -363,7 +363,7 @@ Function un.onInit
 FunctionEnd
 
 Section "Uninstall"
-  nsExec::ExecToLog 'schtasks /Delete /TN "KuidaoLogon" /F'
+  nsExec::ExecToLog 'schtasks /Delete /TN "${APP_ID}Logon" /F'
   nsExec::ExecToLog 'schtasks /Delete /TN "KuidaoMidnightUpdate" /F'
   Call un.CheckClosed
   Delete "$INSTDIR\kuidao.exe"

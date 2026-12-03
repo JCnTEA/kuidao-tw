@@ -2,6 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
 $id = 'DaozaiSetupTest' + [Guid]::NewGuid().ToString('N')
+$taskName = $id + 'Logon'
 $name = '岛仔安装测试-' + $id.Substring(15,8)
 $root = Join-Path $project ('target\' + $id)
 $installed = Join-Path $root 'installed files'
@@ -48,9 +49,15 @@ function Assert-Installed {
         if (-not (Test-Path -LiteralPath $actual) -or (Get-Item -LiteralPath $actual).FullName -ne (Get-Item -LiteralPath $expected).FullName) { throw "快捷方式目标不正确：$actual；预期：$expected" }
     }
     $run = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).$id
+    $taskXml = (& schtasks /Query /TN $taskName /XML 2>$null | Out-String)
+    $taskExists = $LASTEXITCODE -eq 0
+    if ($run) { throw '仍寫入舊的 HKCU\Run 開機啟動值' }
     if ($AutoStart) {
-        if ($run -ne ('"' + (Join-Path $installed 'kuidao.exe') + '"')) { throw '开机自启选项或路径不正确' }
-    } elseif ($run) { throw '未勾选自启却设置了开机启动' }
+        if (-not $taskExists) { throw "找不到登入排程：$taskName" }
+        $expected = Join-Path $installed 'kuidao.exe'
+        if ($taskXml -notmatch [regex]::Escape($expected)) { throw "登入排程路徑不正確：$taskXml" }
+        if ($taskXml -notmatch '<RunLevel>HighestAvailable</RunLevel>') { throw '登入排程不是最高權限' }
+    } elseif ($taskExists) { throw '未勾選自啟卻建立了登入排程' }
     if ((Get-Content -LiteralPath $sentinel -Raw).Trim() -ne 'keep-user-data') { throw '用户数据被修改' }
 }
 try {
@@ -90,7 +97,9 @@ try {
     $process = Start-Process -FilePath (Join-Path $installed 'Uninstall.exe') -ArgumentList @('/S',"_?=$installed") -WindowStyle Hidden -PassThru
     if (-not $process.WaitForExit(30000) -or $process.ExitCode -ne 0) { throw '卸载失败或超时' }
     if ((Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath (Join-Path $installed 'kuidao.exe')) -or (Test-Path -LiteralPath (Join-Path $installed 'kuidao-bootstrap.exe'))) { throw '卸载残留程序或注册信息' }
-    if ((Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).$id) { throw '卸载残留自启项' }
+    if ((Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).$id) { throw '卸载残留旧自启项' }
+    $taskXml = (& schtasks /Query /TN $taskName /XML 2>$null | Out-String)
+    if ($LASTEXITCODE -eq 0) { throw '卸载残留登入排程' }
     if (-not (Test-Path -LiteralPath (Join-Path $installed 'user-file.txt'))) { throw '卸载误删额外文件' }
     if ((Get-Content -LiteralPath $sentinel -Raw).Trim() -ne 'keep-user-data') { throw '卸载误删用户数据' }
     Write-Output '通过：原生卸载、保留用户数据和额外文件'
@@ -122,6 +131,7 @@ try {
         $cleanup = Start-Process -FilePath (Join-Path $cleanupDirectory 'Uninstall.exe') -ArgumentList @('/S',"_?=$cleanupDirectory") -WindowStyle Hidden -PassThru
         $null = $cleanup.WaitForExit(30000)
     }
+    & schtasks /Delete /TN $taskName /F 2>$null | Out-Null
     if (-not (Test-Path -LiteralPath $key)) {
         Remove-Item -LiteralPath $sentinel
         Remove-Item -LiteralPath $data
