@@ -301,6 +301,26 @@ Function CloseDevInstance
   Sleep 500
 FunctionEnd
 
+; 以工作排程 XML 建立登入啟動，避免 /TR 遇到含空格路徑被拆成命令與參數。
+Function CreateLogonTask
+  InitPluginsDir
+  FileOpen $0 "$PLUGINSDIR\kuidao-logon.xml" w
+  FileWriteByte $0 255
+  FileWriteByte $0 254
+  FileWriteUTF16LE $0 '<?xml version="1.0" encoding="UTF-16"?>$\r$\n'
+  FileWriteUTF16LE $0 '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">$\r$\n'
+  FileWriteUTF16LE $0 '  <RegistrationInfo><Description>鬼島 Kuidao 登入啟動</Description></RegistrationInfo>$\r$\n'
+  FileWriteUTF16LE $0 '  <Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers>$\r$\n'
+  FileWriteUTF16LE $0 '  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>$\r$\n'
+  FileWriteUTF16LE $0 '  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowHardTerminate>true</AllowHardTerminate><StartWhenAvailable>true</StartWhenAvailable><RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable><AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><Hidden>false</Hidden><RunOnlyIfIdle>false</RunOnlyIfIdle><WakeToRun>false</WakeToRun><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>7</Priority></Settings>$\r$\n'
+  FileWriteUTF16LE $0 '  <Actions Context="Author"><Exec><Command>$INSTDIR\kuidao.exe</Command><WorkingDirectory>$INSTDIR</WorkingDirectory></Exec></Actions>$\r$\n'
+  FileWriteUTF16LE $0 '</Task>$\r$\n'
+  FileClose $0
+  nsExec::ExecToLog 'schtasks /Create /TN "${APP_ID}Logon" /XML "$PLUGINSDIR\kuidao-logon.xml" /F'
+  Pop $0
+  Delete "$PLUGINSDIR\kuidao-logon.xml"
+FunctionEnd
+
 Section "安裝"
   Call CloseDevInstance
   Call CheckClosed
@@ -325,7 +345,7 @@ Section "安裝"
   ${If} $AutoStartChoice == 1
     ; 主程式帶 requireAdministrator 清單，HKCU\Run 在登入時會被 UAC 擋下；
     ; 改用登入排程並要求最高權限，Windows 才會在登入時直接拉起。
-    nsExec::ExecToLog 'schtasks /Create /TN "${APP_ID}Logon" /TR "$\"$INSTDIR\kuidao.exe$\"" /SC ONLOGON /RL HIGHEST /F /IT'
+    Call CreateLogonTask
   ${Else}
     nsExec::ExecToLog 'schtasks /Delete /TN "${APP_ID}Logon" /F'
   ${EndIf}
