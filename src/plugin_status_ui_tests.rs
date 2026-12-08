@@ -165,7 +165,7 @@ fn plugin_settings_pages_gear_routes_by_id_and_sidebar_fits() {
         let output = render_settings(&mut h, size);
         for (_, name) in standalone { assert!(visible(&output, name, true), "側欄未完整顯示 {name}"); }
         assert!(visible(&output, "插件", true));
-        assert_eq!(visible_rows(&output, "插件", false), 1, "獨立詳情只在標題標記插件來源");
+        assert_eq!(visible_rows(&output, "插件", false), 0, "插件頁標題不再標記來源");
         assert!(visible(&output, "關於", true));
         assert!(visible(&output, "打開功能頁", false));
         assert!(visible(&output, "啟用金價測試", false));

@@ -1,11 +1,14 @@
+const DAY = 86400;
+
 function clean(value, max) {
     const text = String(value ?? "").replace(/[\x00-\x1f\x7f-\x9f]/g, "").trim();
     return [...text].slice(0, max).join("") || "倒數計時";
 }
 
-function targetSecond(dateText, timeText, offsetMinutes) {
-    const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateText ?? ""));
-    const time = /^(\d{2}):(\d{2})$/.exec(String(timeText ?? ""));
+// 使用者輸入的牆鐘日期與時間，換算成 Unix 秒。
+function wallClock(dateText, timeText, offsetMinutes) {
+    const date = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(String(dateText ?? "").trim());
+    const time = /^(\d{1,2}):(\d{1,2})$/.exec(String(timeText ?? "").trim());
     if (!date || !time) return null;
     const [year, month, day] = date.slice(1).map(Number);
     const [hour, minute] = time.slice(1).map(Number);
@@ -18,46 +21,101 @@ function targetSecond(dateText, timeText, offsetMinutes) {
         check.getUTCDate() !== day ||
         check.getUTCHours() !== hour ||
         check.getUTCMinutes() !== minute) return null;
-    // 設定是使用者牆鐘時間，換算成 Unix 秒。
     return Math.floor(utc / 1000) - (offsetMinutes || 0) * 60;
 }
 
-function refresh({settings, now, tz}) {
-    const title = clean(settings.title, 20);
-    const done = clean(settings.done || "時間到", 12);
-    const targetAt = targetSecond(settings.date, settings.time, tz?.offset_minutes || 0);
-    if (targetAt === null) {
-        return {
-            status: {
-                state: "idle",
-                label: title,
-                summary: "請設定有效的日期與時間"
-            }
-        };
-    }
+// Unix 秒轉回使用者看的日期與時間。
+function stamp(seconds, offsetMinutes) {
+    const local = new Date((seconds + (offsetMinutes || 0) * 60) * 1000);
+    const pad = (value) => String(value).padStart(2, "0");
+    return {
+        date: `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}`,
+        time: `${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`,
+    };
+}
 
-    const seconds = Math.floor(now / 1000);
-    const running = targetAt > seconds;
-    const format = settings.format === "HH:mm:ss" ? "HH:mm:ss" : "d天 HH:mm";
-    const countdown = {
+function storedTarget(input) {
+    const value = Number(input.storage?.target_at);
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : null;
+}
+
+function offsetOf(input) {
+    const stored = Number(input.storage?.tz_offset);
+    if (Number.isFinite(stored)) return stored;
+    const live = Number(input.tz?.offset_minutes);
+    return Number.isFinite(live) ? live : 0;
+}
+
+// 島上按過「套用」之後以儲存的目標時間為準，沒動過就跟清單設定走。
+function targetOf(input) {
+    const saved = storedTarget(input);
+    if (saved !== null) return saved;
+    return wallClock(input.settings.date, input.settings.time, offsetOf(input));
+}
+
+function view(input, targetAt) {
+    const title = clean(input.settings.title, 20);
+    const done = clean(input.settings.done || "時間到", 12);
+    const offset = offsetOf(input);
+    const seconds = Math.floor(Number(input.now ?? Date.now()) / 1000);
+    const running = targetAt !== null && targetAt > seconds;
+    const format = input.settings.format === "HH:mm:ss" ? "HH:mm:ss" : "d天 HH:mm";
+    const shown = targetAt === null
+        ? {date: String(input.settings.date ?? ""), time: String(input.settings.time ?? "")}
+        : stamp(targetAt, offset);
+    const countdown = targetAt === null ? undefined : {
         label: title,
         target_at: targetAt,
         format,
-        done_label: done
+        done_label: done,
     };
-
-    return {
-        status: {
-            state: running ? "running" : "idle",
-            label: title,
-            summary: running ? undefined : done,
-            countdown
-        },
-        pinned: {
+    const status = {
+        state: running ? "running" : "idle",
+        label: title,
+        summary: targetAt === null ? "請設定有效的日期與時間" : (running ? "改日期時間後按「套用」" : done),
+        fields: [
+            {key: "date", label: "日期", value: shown.date, max: 10},
+            {key: "time", label: "時間", value: shown.time, max: 5},
+        ],
+        actions: [
+            {id: "apply", label: "套用"},
+            {id: "plus_day", label: "＋1 天"},
+            {id: "plus_hour", label: "＋1 時"},
+        ],
+    };
+    if (countdown) status.countdown = countdown;
+    const out = {
+        status,
+        storage: {tz_offset: offset},
+        next_refresh_at: running ? targetAt : undefined,
+    };
+    if (targetAt !== null) {
+        out.storage.target_at = targetAt;
+        out.pinned = {
             text: [...title].slice(0, 12).join(""),
             value: {countdown},
-            icon: "clock"
-        },
-        next_refresh_at: running ? targetAt : undefined
-    };
+            icon: "clock",
+        };
+    }
+    return out;
+}
+
+function refresh(input) {
+    return view(input, targetOf(input));
+}
+
+function action(input) {
+    const id = String(input.action?.id ?? "");
+    const current = targetOf(input);
+    const form = input.action?.form ?? {};
+    let next = current;
+    if (id === "apply") {
+        const typed = wallClock(form.date, form.time, offsetOf(input));
+        if (typed !== null) next = typed;
+    } else if (id === "plus_day" && current !== null) {
+        next = current + DAY;
+    } else if (id === "plus_hour" && current !== null) {
+        next = current + 3600;
+    }
+    return view(input, next);
 }

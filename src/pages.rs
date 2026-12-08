@@ -280,7 +280,15 @@ impl App {
         if let Some(command)=command {self.change_music_volume(command,cmds);}
         let (volume,muted)=self.music_volume_ui.unwrap_or((volume,muted));
         let ink=if muted{theme::GRAY}else{theme::WHITE};
-        popup.centered_text(367.0,20.0,&format!("{volume}%"),10.5,W::Semibold,ink,H::Center);
+        // 百分比直接走宿主預設字體與居中對齊，避免數字在 44 點寬的浮條裡被擠成一團。
+        popup.fill(347.0,11.0,40.0,17.0,5.0,Color32::from_gray(32));
+        popup.painter.text(
+            popup.pos(367.0,19.5),
+            egui::Align2::CENTER_CENTER,
+            format!("{volume}%"),
+            egui::FontId::proportional(11.0*popup.s),
+            ink,
+        );
         popup.fill(364.5,32.0,5.0,43.0,2.5,if glassy {Color32::from_black_alpha(66)}else{Color32::from_gray(68)});
         let head=75.0-43.0*volume as f32/100.0;
         if volume>0 {popup.fill(364.5,head,5.0,(75.0-head).max(2.5),2.5,ink);}

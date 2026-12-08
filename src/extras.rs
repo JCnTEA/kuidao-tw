@@ -3794,7 +3794,7 @@ pub(crate) const SETTINGS_TAB_PLUGIN_DETAIL: usize = 20;
 /// 第四列是這一項之前的分組標題。
 const SETTINGS_GROUPS: [(&str,usize,usize,&str);16 + cfg!(feature="sdk-js") as usize] = [
     ("通用",0,0,"島仔"), ("外觀",SETTINGS_TAB_APPEARANCE,SETTINGS_TAB_APPEARANCE,""), ("位置",SETTINGS_TAB_POSITION,SETTINGS_TAB_POSITION,""), ("頁面管理",SETTINGS_TAB_PAGES,SETTINGS_TAB_PAGES,""),
-    ("音樂",1,1,"功能"), ("專注與健康",2,3,""), ("待辦與置物",4,5,""), ("訊息提醒",6,6,""), ("信箱",7,7,""), ("行程",8,8,""), ("AI 額度",11,11,""), ("天氣",12,12,""), ("系統性能",15,15,""), ("無線裝置",SETTINGS_TAB_WIRELESS,SETTINGS_TAB_WIRELESS,""),
+    ("天氣",12,12,"功能"), ("音樂",1,1,""), ("行程",8,8,""), ("待辦與置物",4,5,""), ("專注與健康",2,3,""), ("訊息提醒",6,6,""), ("信箱",7,7,""), ("AI 額度",11,11,""), ("系統性能",15,15,""), ("無線裝置",SETTINGS_TAB_WIRELESS,SETTINGS_TAB_WIRELESS,""),
     ("贊助",SETTINGS_TAB_SUPPORT,SETTINGS_TAB_SUPPORT,""),
     ("關於",9,9,""),
     #[cfg(feature="sdk-js")] ("插件",SETTINGS_TAB_PLUGINS,SETTINGS_TAB_PLUGINS,""),
@@ -4072,26 +4072,33 @@ impl App {
                                 ui.label(egui::RichText::new(section).size(11.0).color(color));
                                 ui.add_space(3.0);
                             }
-                            #[cfg(feature="sdk-js")]
-                            if section == "功能" {
-                                for (id, name) in &plugin_pages {
-                                    let selected = self.settings_tab == SETTINGS_TAB_PLUGIN_DETAIL
-                                        && self.settings_plugin.as_ref() == Some(id);
-                                    let icon = egui::include_image!("../assets/settings-icons/system/pages.svg");
-                                    let response = ui.push_id(("plugin-settings-sidebar", id), |ui| {
-                                        settings_sidebar_row(
-                                            ui, name, icon, row_h, selected, false,
-                                            self.plugins.navigation_icon(id),
-                                        ).on_hover_text(name)
-                                    }).inner;
-                                    if selected && focus_requested && !ui.clip_rect().contains_rect(response.rect) {
-                                        response.scroll_to_me(Some(egui::Align::Center));
-                                    }
-                                    if response.clicked() && !selected { self.open_plugin_settings(id); }
-                                    ui.add_space(row_gap);
-                                }
-                            }
                             self.settings_sidebar_builtin(ui, (name, start, end), row_h, row_gap);
+                        }
+                        // 插件專區：已安裝插件的設定入口集中在功能頁之後，名稱字數少的排前面。
+                        #[cfg(feature="sdk-js")]
+                        if !plugin_pages.is_empty() {
+                            ui.add_space(8.0);
+                            let color = settings_color(ui.ctx(), Color32::from_gray(150), Color32::from_gray(105));
+                            ui.label(egui::RichText::new("插件專區").size(11.0).color(color));
+                            ui.add_space(3.0);
+                            let mut sorted: Vec<&(String, String)> = plugin_pages.iter().collect();
+                            sorted.sort_by_key(|entry| entry.1.chars().count());
+                            for (id, name) in sorted {
+                                let selected = self.settings_tab == SETTINGS_TAB_PLUGIN_DETAIL
+                                    && self.settings_plugin.as_ref() == Some(id);
+                                let icon = egui::include_image!("../assets/settings-icons/system/pages.svg");
+                                let response = ui.push_id(("plugin-settings-sidebar", id), |ui| {
+                                    settings_sidebar_row(
+                                        ui, name, icon, row_h, selected, false,
+                                        self.plugins.navigation_icon(id),
+                                    ).on_hover_text(name)
+                                }).inner;
+                                if selected && focus_requested && !ui.clip_rect().contains_rect(response.rect) {
+                                    response.scroll_to_me(Some(egui::Align::Center));
+                                }
+                                if response.clicked() && !selected { self.open_plugin_settings(id); }
+                                ui.add_space(row_gap);
+                            }
                         }
                     });
                 ui.add_space(4.0);
@@ -4125,7 +4132,6 @@ impl App {
                                     ui.set_max_width((title_width - 58.0).max(20.0));
                                     ui.add(egui::Label::new(label).truncate()).on_hover_text(title);
                                 });
-                                crate::sdk_spike::local::plugin_tag(ui);
                             });
                         if can_open {
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

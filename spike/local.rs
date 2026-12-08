@@ -1494,6 +1494,29 @@ impl LocalPlugins {
             .get(id)
             .is_some_and(|record| record.package.is_some())
     }
+    /// 已安裝插件的版本號；沒有可讀的包時回傳 None。
+    pub(crate) fn installed_version(&self, id: &str) -> Option<&str> {
+        self.records
+            .get(id)
+            .and_then(|record| record.package.as_ref())
+            .map(|package| package.manifest.version.as_str())
+    }
+    /// 從同一個本機清單重新安裝（內建插件換版用）：保留設定值與私有數據，重新讀取包內容。
+    pub(crate) fn reinstall(&mut self, path: &Path) -> Result<()> {
+        let path = path.canonicalize()?;
+        let pkg = Package::read(&path)?;
+        let id = pkg.manifest.id.clone();
+        let old = self
+            .records
+            .get_mut(&id)
+            .ok_or_else(|| fail("插件未安裝"))?;
+        if old.origin != path || old.from_market {
+            return Err(fail("保留數據屬於原本地清單，請從原位置重裝"));
+        }
+        old.package = None;
+        old.enabled = false;
+        self.install(&path)
+    }
 
     fn installed(&self, id: &str) -> Result<Record> {
         self.records

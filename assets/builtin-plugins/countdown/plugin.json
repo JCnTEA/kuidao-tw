@@ -3,13 +3,20 @@
   "name": "倒數計時器",
   "titleAccent": "計時器",
   "author": "島仔",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",
   "cover": "cover.png",
   "owner": "status",
-  "capabilities": ["status.page", "settings", "timer", "island.pinned"],
+  "capabilities": [
+    "status.page",
+    "settings",
+    "timer",
+    "island.pinned",
+    "action",
+    "storage"
+  ],
   "refreshSeconds": 86400,
   "dataVersion": 1,
   "permissions": {},
@@ -38,8 +45,14 @@
       "type": "choice",
       "default": "d天 HH:mm",
       "choices": [
-        {"value": "d天 HH:mm", "label": "天數 + 時間"},
-        {"value": "HH:mm:ss", "label": "時分秒"}
+        {
+          "value": "d天 HH:mm",
+          "label": "天數 + 時間"
+        },
+        {
+          "value": "HH:mm:ss",
+          "label": "時分秒"
+        }
       ]
     },
     {
@@ -51,9 +64,21 @@
   ],
   "statusLayout": {
     "components": [
-      {"type": "state"},
-      {"type": "summary"},
-      {"type": "countdown"}
+      {
+        "type": "state"
+      },
+      {
+        "type": "countdown"
+      },
+      {
+        "type": "summary"
+      },
+      {
+        "type": "fields"
+      },
+      {
+        "type": "actions"
+      }
     ],
     "style": {
       "density": "compact",
