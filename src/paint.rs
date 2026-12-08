@@ -219,6 +219,62 @@ impl<'a> Card<'a> {
         let v: Vec<Pos2> = pts.iter().map(|&(x, y)| self.pos(x, y)).collect();
         self.painter.add(egui::Shape::convex_polygon(v, color, Stroke::NONE));
     }
+
+    // ---------- 向量數字 ----------
+    /// 一根七段筆畫：線段的圓頭用填色矩形做，接點自然疊合成圓角。
+    fn bar(&self, a: (f32, f32), b: (f32, f32), w: f32, color: Color32) {
+        if (b.1 - a.1).abs() <= (b.0 - a.0).abs() {
+            self.fill(a.0.min(b.0) - w / 2.0, a.1 - w / 2.0, (b.0 - a.0).abs() + w, w, w / 2.0, color);
+        } else {
+            self.fill(a.0 - w / 2.0, a.1.min(b.1) - w / 2.0, w, (b.1 - a.1).abs() + w, w / 2.0, color);
+        }
+    }
+
+    /// 單一數字（0–9）的七段字形，左上角 (x, y)，字高 `size`。
+    fn digit(&self, d: u8, x: f32, y: f32, size: f32, stroke: f32, color: Color32) {
+        let w = size * 0.55;
+        let p = stroke * 0.5;
+        let (l, r) = (x + p, x + w - p);
+        let (t, b, m) = (y + p, y + size - p, y + size * 0.5);
+        // a 上、b 右上、c 右下、d 下、e 左下、f 左上、g 中
+        let segs: [(bool, (f32, f32), (f32, f32)); 7] = [
+            (d != 1 && d != 4, (l, t), (r, t)),
+            (d != 5 && d != 6, (r, t), (r, m)),
+            (d != 2, (r, m), (r, b)),
+            (d != 1 && d != 4 && d != 7, (l, b), (r, b)),
+            (d != 3 && d != 4 && d != 5 && d != 7 && d != 9, (l, m), (l, b)),
+            (d != 1 && d != 2 && d != 3 && d != 7, (l, t), (l, m)),
+            (d != 0 && d != 1 && d != 7, (l, m), (r, m)),
+        ];
+        for (on, a, b) in segs {
+            if on { self.bar(a, b, stroke, color); }
+        }
+    }
+
+    /// 百分號：兩個小圓環加一條斜線。
+    fn percent(&self, x: f32, y: f32, size: f32, stroke: f32, color: Color32) {
+        let w = size * 0.62;
+        let r = size * 0.13;
+        self.seg((x + w - r, y + size * 0.09), (x + r, y + size * 0.91), stroke * 0.8, color);
+        self.ring_centered(x + r, y + size * 0.26, r, stroke * 0.75, color);
+        self.ring_centered(x + w - r, y + size * 0.74, r, stroke * 0.75, color);
+    }
+
+    /// 音量百分比：整組置中於 `cx`、上緣 `top`、字高 `size`。
+    /// 小字號的系統字型會被回退字體換成窄高數字，和圖示疊成一團，這裡完全不經過字型排版。
+    pub fn volume_number(&self, cx: f32, top: f32, value: u32, size: f32, color: Color32) {
+        let stroke = (size * 0.17).max(1.2);
+        let digit_w = size * 0.55;
+        let gap = size * 0.22;
+        let pct_w = size * 0.62;
+        let digits: Vec<u8> = value.to_string().bytes().map(|b| b - b'0').collect();
+        let total = pct_w + gap + digits.len() as f32 * digit_w + digits.len().saturating_sub(1) as f32 * gap;
+        let x0 = cx - total / 2.0;
+        for (i, d) in digits.iter().enumerate() {
+            self.digit(*d, x0 + i as f32 * (digit_w + gap), top, size, stroke, color);
+        }
+        self.percent(x0 + total - pct_w, top, size, stroke, color);
+    }
     /// 整圈描邊，線寬以半徑為中線向內外各佔一半，和 [`Self::arc`] 的弧線完全重合。
     /// （`ring` 用的 `circle_stroke` 把線寬整個畫在半徑外側，做進度環的軌道會和弧錯開半個線寬。）
     pub fn track(&self, cx: f32, cy: f32, r: f32, width: f32, color: Color32) {
