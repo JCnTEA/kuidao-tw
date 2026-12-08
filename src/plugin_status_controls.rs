@@ -10,9 +10,34 @@ use crate::{
 
 pub(super) const MAX_FIELDS: usize = 3;
 pub(super) const ACTION_HEIGHT: f32 = 26.0;
+const ACTION_HEIGHT_COMPACT: f32 = 22.0;
+const ACTION_WIDTH_MAX: f32 = 98.0;
+const ACTION_WIDTH_MAX_COMPACT: f32 = 88.0;
 const FIELD_HEIGHT: f32 = 31.0;
+const FIELD_HEIGHT_COMPACT: f32 = 26.0;
+const FIELD_INPUT_HEIGHT: f32 = 24.0;
+const FIELD_INPUT_HEIGHT_COMPACT: f32 = 20.0;
+const FIELD_LABEL_WIDTH: f32 = 82.0;
+const FIELD_LABEL_WIDTH_COMPACT: f32 = 62.0;
 const MULTILINE_ROW_HEIGHT: f32 = 15.0;
 pub(crate) const DEFAULT_FORM_HEIGHT: f32 = FIELD_HEIGHT * MAX_FIELDS as f32 + ACTION_HEIGHT;
+
+/// 精簡密度只縮表單與按鈕，讀數與列表另有自己的尺寸。
+pub(super) fn compact_layout(layout: Option<&StatusLayout>) -> bool {
+    layout.is_some_and(|layout| layout.style.density == crate::plugin_status::StatusDensity::Compact)
+}
+
+pub(super) fn field_height(layout: Option<&StatusLayout>) -> f32 {
+    if compact_layout(layout) { FIELD_HEIGHT_COMPACT } else { FIELD_HEIGHT }
+}
+
+fn field_input_height(layout: Option<&StatusLayout>) -> f32 {
+    if compact_layout(layout) { FIELD_INPUT_HEIGHT_COMPACT } else { FIELD_INPUT_HEIGHT }
+}
+
+pub(super) fn action_height(layout: Option<&StatusLayout>) -> f32 {
+    if compact_layout(layout) { ACTION_HEIGHT_COMPACT } else { ACTION_HEIGHT }
+}
 
 fn field_extra_height(field: &StatusField, text: &str) -> f32 {
     if !field.multiline {
@@ -34,9 +59,10 @@ pub(crate) fn extra_fields_height(status: &PluginStatus) -> f32 {
 
 /// 畫布外單獨顯示的輸入框總高度；多行輸入按已有內容加高。
 pub(super) fn fields_height(status: Option<&PluginStatus>, layout: Option<&StatusLayout>) -> f32 {
-    status.map_or(FIELD_HEIGHT * MAX_FIELDS as f32, |status| {
+    let row = field_height(layout);
+    status.map_or(row * MAX_FIELDS as f32, |status| {
         standalone_fields(status, layout)
-            .map(|field| FIELD_HEIGHT + field_extra_height(field, field.value.as_deref().unwrap_or_default()))
+            .map(|field| row + field_extra_height(field, field.value.as_deref().unwrap_or_default()))
             .sum()
     })
 }
@@ -110,7 +136,10 @@ impl<'a> Interaction<'a> {
     pub(super) fn actions(&mut self, c: &Card, status: &PluginStatus, x: f32, y: f32, width: f32, layout: Option<&StatusLayout>) {
         let actions = standalone_actions(status, layout);
         let gap = 6.0;
-        let width = ((width + gap) / actions.clone().count().max(1) as f32 - gap).min(98.0);
+        let compact = compact_layout(layout);
+        let height = action_height(layout);
+        let cap = if compact { ACTION_WIDTH_MAX_COMPACT } else { ACTION_WIDTH_MAX };
+        let width = ((width + gap) / actions.clone().count().max(1) as f32 - gap).min(cap);
         for (column, (index, action)) in actions.enumerate() {
             let x = x + column as f32 * (width + gap);
             let card = if self.enabled || action.open.is_some() || action.copy.is_some() {
@@ -127,7 +156,7 @@ impl<'a> Interaction<'a> {
                 x,
                 y,
                 width,
-                ACTION_HEIGHT,
+                height,
                 &id,
                 theme::BTN,
                 theme::BTN_HOVER,
@@ -135,7 +164,7 @@ impl<'a> Interaction<'a> {
             let label = body.fit(&action.label, size::SMALL, W::Semibold, width - 12.0);
             body.centered_text(
                 x + width / 2.0,
-                y + ACTION_HEIGHT / 2.0,
+                y + height / 2.0,
                 &label,
                 size::SMALL,
                 W::Semibold,
@@ -203,23 +232,25 @@ impl<'a> Interaction<'a> {
     }
 
     pub(super) fn fields(&mut self, c: &Card, status: &PluginStatus, x: f32, mut y: f32, width: f32, layout: Option<&StatusLayout>) {
-        let label_width = 82.0;
+        let compact = compact_layout(layout);
+        let label_width = if compact { FIELD_LABEL_WIDTH_COMPACT } else { FIELD_LABEL_WIDTH };
+        let input_height = field_input_height(layout);
         for field in standalone_fields(status, layout) {
             let extra = field_extra_height(field, field.value.as_deref().unwrap_or_default());
             let top = y;
-            y += FIELD_HEIGHT + extra;
+            y += field_height(layout) + extra;
             let label = c.fit(&field.label, size::SMALL, W::Regular, label_width - 6.0);
             c.centered_text(
                 x,
-                top + 12.0,
+                top + input_height / 2.0,
                 &label,
                 size::SMALL,
                 W::Regular,
                 theme::GRAY,
                 H::Left,
             );
-            let rect = c.rect(x + label_width, top, width - label_width, 24.0 + extra);
-            if self.field(c, field, rect, None).submitted {
+            let rect = c.rect(x + label_width, top, width - label_width, input_height + extra);
+            if self.field(c, field, rect, None, compact).submitted {
                 if let Some(index) = status.actions.iter().position(|action| action.open.is_none() && action.copy.is_none()) {
                     self.clicked = Some(ClickTarget::Button(index));
                 }
@@ -232,7 +263,7 @@ impl<'a> Interaction<'a> {
             let field = status.fields.iter().find(|field| field.key == anchor.key).unwrap();
             let [left, top, width, height] = anchor.rect.map(f32::from);
             let rect = c.rect(x + left, y + top, width, height);
-            let entry = self.field(c, field, rect, Some(anchor));
+            let entry = self.field(c, field, rect, Some(anchor), compact_layout(Some(layout)));
             // 單行在回車時提交；多行回車換行，Ctrl+Enter 提交。
             let enter = !field.multiline && c.live && self.enabled && entry.response.lost_focus()
                 && c.ui.input(|input| input.key_pressed(egui::Key::Enter));
@@ -244,7 +275,7 @@ impl<'a> Interaction<'a> {
         }
     }
 
-    fn field(&mut self, c: &Card, field: &StatusField, rect: egui::Rect, anchor: Option<&CanvasField>) -> FieldEntry {
+    fn field(&mut self, c: &Card, field: &StatusField, rect: egui::Rect, anchor: Option<&CanvasField>, compact: bool) -> FieldEntry {
         let id = egui::Id::new(("plugin-field", self.plugin, self.revision, &field.key, c.live));
         let mut ui = egui::Ui::new(
             c.ui.ctx().clone(),
@@ -267,7 +298,7 @@ impl<'a> Interaction<'a> {
             egui::TextEdit::singleline(value).vertical_align(egui::Align::Center)
         }
             .id(input_id)
-            .font(c.font(size::BODY, W::Regular))
+            .font(c.font(if compact { size::SMALL } else { size::BODY }, W::Regular))
             .text_color(theme::WHITE)
             .desired_width(rect.width())
             .desired_rows(1)

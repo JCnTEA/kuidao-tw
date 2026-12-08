@@ -429,7 +429,7 @@ function refresh({settings}) {
 
 #### 狀態頁交互、專注事件和提醒
 
-在清單中同時聲明 `action` 和 `status.page`。`status.actions` 最多 3 個按鈕，每個按鈕填寫 `{id, label}`，標籤 1 至 6 字。`status.fields` 最多 3 個輸入框，每個填寫 `{key, label, value?, max, multiline?}`，標籤 1 至 28 字，`max` 為 1 至 200 的整數，`value` 是可選初始值。每組的 ID 或鍵須唯一，由小寫英文字母開頭，最多 40 個字符，可用小寫英文字母、數字、下劃線和連字符。自定義佈局用 `actions`、`fields` 選擇控件位置，預設佈局將控件放在讀數下方。
+在清單中同時聲明 `action` 和 `status.page`。`status.actions` 最多 4 個按鈕，每個按鈕填寫 `{id, label}`，標籤 1 至 6 字。`status.fields` 最多 3 個輸入框，每個填寫 `{key, label, value?, max, multiline?}`，標籤 1 至 28 字，`max` 為 1 至 200 的整數，`value` 是可選初始值。每組的 ID 或鍵須唯一，由小寫英文字母開頭，最多 40 個字符，可用小寫英文字母、數字、下劃線和連字符。自定義佈局用 `actions`、`fields` 選擇控件位置，預設佈局將控件放在讀數下方。
 
 狀態頁字段預設單行。`multiline: true` 允許 Enter 換行，最多顯示 6 行，超出可滾動。Ctrl+Enter 觸發第一個交由腳本處理的 `status.actions` 按鈕，表單會保留換行。
 

@@ -18,7 +18,7 @@
 
 - 聲明 `action` 時必須同時聲明 `status.page`。
 - 狀態頁輸出 `status` 增加兩個字段：
-  - `actions`：最多 3 個 `{id, label}`，label 最多 6 個字。
+  - `actions`：最多 4 個 `{id, label}`，label 最多 6 個字。
   - `fields`：最多 3 個單行文字方塊 `{key, label, value?, max}`，max 不超過 200。
 - `StatusLayout` 增加 `actions` 和 `fields` 兩種組件，先用宿主現有控件繪製。
 - 第 3 步會新增 `list` 組件。它的每一項可以帶一個 `action` 字段：使用者點這一項，宿主就按這個 id 觸發調用，用來勾掉或刪除便籤。第 3 步的分支還沒合進來時，在你這邊先把 `items[].action` 的數據和點擊路徑做好，組件的繪製由驗收方合併時接上。

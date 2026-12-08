@@ -5,22 +5,23 @@ function clean(value, max) {
     return [...text].slice(0, max).join("") || "倒數計時";
 }
 
-// 使用者輸入的牆鐘日期與時間，換算成 Unix 秒。
+// 使用者輸入的牆鐘日期與時間，換算成 Unix 秒。時間可只到分，也可帶秒。
 function wallClock(dateText, timeText, offsetMinutes) {
     const date = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(String(dateText ?? "").trim());
-    const time = /^(\d{1,2}):(\d{1,2})$/.exec(String(timeText ?? "").trim());
+    const time = /^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/.exec(String(timeText ?? "").trim());
     if (!date || !time) return null;
     const [year, month, day] = date.slice(1).map(Number);
-    const [hour, minute] = time.slice(1).map(Number);
+    const [hour, minute, second = 0] = time.slice(1).map((part) => (part === undefined ? 0 : Number(part)));
     if (month < 1 || month > 12 || day < 1 || day > 31 ||
-        hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-    const utc = Date.UTC(year, month - 1, day, hour, minute);
+        hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) return null;
+    const utc = Date.UTC(year, month - 1, day, hour, minute, second);
     const check = new Date(utc);
     if (check.getUTCFullYear() !== year ||
         check.getUTCMonth() !== month - 1 ||
         check.getUTCDate() !== day ||
         check.getUTCHours() !== hour ||
-        check.getUTCMinutes() !== minute) return null;
+        check.getUTCMinutes() !== minute ||
+        check.getUTCSeconds() !== second) return null;
     return Math.floor(utc / 1000) - (offsetMinutes || 0) * 60;
 }
 
@@ -72,15 +73,16 @@ function view(input, targetAt) {
     const status = {
         state: running ? "running" : "idle",
         label: title,
-        summary: targetAt === null ? "請設定有效的日期與時間" : (running ? "改日期時間後按「套用」" : done),
+        summary: targetAt === null ? "請設定有效的日期與時間" : (running ? "改完按「套用」" : done),
         fields: [
             {key: "date", label: "日期", value: shown.date, max: 10},
-            {key: "time", label: "時間", value: shown.time, max: 5},
+            {key: "time", label: "時間", value: shown.time, max: 8},
         ],
         actions: [
             {id: "apply", label: "套用"},
-            {id: "plus_day", label: "＋1 天"},
+            {id: "plus_min", label: "＋1 分"},
             {id: "plus_hour", label: "＋1 時"},
+            {id: "plus_day", label: "＋1 天"},
         ],
     };
     if (countdown) status.countdown = countdown;
@@ -114,6 +116,8 @@ function action(input) {
         if (typed !== null) next = typed;
     } else if (id === "plus_day" && current !== null) {
         next = current + DAY;
+    } else if (id === "plus_min" && current !== null) {
+        next = current + 60;
     } else if (id === "plus_hour" && current !== null) {
         next = current + 3600;
     }

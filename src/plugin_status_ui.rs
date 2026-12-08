@@ -444,7 +444,7 @@ fn component_height(
         }
         StatusComponent::Alert {} => 30.0,
         StatusComponent::UpdatedAt {} => 14.0,
-        StatusComponent::Actions {} => controls::ACTION_HEIGHT,
+        StatusComponent::Actions {} => controls::action_height(Some(layout)),
         StatusComponent::Fields {} => controls::fields_height(status, Some(layout)),
         StatusComponent::List {} => {
             let count = status.map_or(MAX_ITEMS, |status| status.items.len());

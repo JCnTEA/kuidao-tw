@@ -329,7 +329,7 @@ impl PluginStatus {
                 .metrics
                 .iter()
                 .all(|metric| valid_text(&metric.label, 28) && valid_text(&metric.value, 32))
-            && self.actions.len() <= 3
+            && self.actions.len() <= 4
             && self.actions.iter().enumerate().all(|(index, action)| {
                 valid_control_id(&action.id)
                     && valid_text(&action.label, 6)
