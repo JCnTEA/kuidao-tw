@@ -96,7 +96,14 @@ static PERCENT: AtomicU32 = AtomicU32::new(0);
 static QUIT: AtomicBool = AtomicBool::new(false);
 static STATUS: Mutex<String> = Mutex::new(String::new());
 static DETAIL: Mutex<String> = Mutex::new(String::new());
+static TARGET: Mutex<String> = Mutex::new(String::new());
 static FAILED: AtomicBool = AtomicBool::new(false);
+
+fn set_target(version: &str) {
+    if let Ok(mut text) = TARGET.lock() {
+        *text = version.to_owned();
+    }
+}
 
 fn set_status(status: impl Into<String>, detail: impl Into<String>, percent: u32) {
     if let Ok(mut text) = STATUS.lock() {
@@ -111,11 +118,12 @@ fn set_status(status: impl Into<String>, detail: impl Into<String>, percent: u32
 
 #[cfg(windows)]
 mod gui {
-    use super::{channel_title, is_dev, DETAIL, FAILED, PERCENT, QUIT, STATUS};
+    use super::{channel_title, is_dev, DETAIL, FAILED, PERCENT, QUIT, STATUS, TARGET};
     use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::{
-        BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect,
-        SetBkMode, SetTextColor, UpdateWindow, DRAW_TEXT_FORMAT, HDC, PAINTSTRUCT, TRANSPARENT,
+        BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint,
+        FillRect, RoundRect, SetBkMode, SetTextColor, UpdateWindow, DRAW_TEXT_FORMAT, HDC,
+        PAINTSTRUCT, PS_SOLID, TRANSPARENT,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForSystem};
@@ -123,7 +131,8 @@ mod gui {
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
         GetSystemMetrics, IsDialogMessageW, PeekMessageW, PostQuitMessage, RegisterClassW,
         SetForegroundWindow, ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW, MSG, PM_REMOVE,
-        SM_CXSCREEN, SM_CYSCREEN, SW_SHOW, WINDOW_EX_STYLE, WM_CLOSE, WM_DESTROY, WM_PAINT,
+        SM_CXSCREEN, SM_CYSCREEN, SW_SHOW, WINDOW_EX_STYLE, WM_CLOSE, WM_DESTROY,
+        WM_ERASEBKGND, WM_PAINT,
         WM_QUIT, WNDCLASSW, WS_CAPTION, WS_OVERLAPPED, WS_SYSMENU,
     };
 
@@ -150,6 +159,7 @@ mod gui {
                 unsafe { PostQuitMessage(0) };
                 LRESULT(0)
             }
+            WM_ERASEBKGND => LRESULT(1),
             WM_PAINT => {
                 unsafe { paint(hwnd) };
                 LRESULT(0)
@@ -162,6 +172,11 @@ mod gui {
         COLORREF(r as u32 | (g as u32) << 8 | (b as u32) << 16)
     }
 
+    // DrawTextW 旗標：垂直置中、單行、超長自動省略。
+    const FMT_LEFT: u32 = 0x0004 | 0x0020 | 0x8000;
+    const FMT_CENTER: u32 = 0x0001 | 0x0004 | 0x0020 | 0x8000;
+    const FMT_RIGHT: u32 = 0x0002 | 0x0004 | 0x0020 | 0x8000;
+
     unsafe fn text(
         hdc: HDC,
         value: &str,
@@ -169,16 +184,16 @@ mod gui {
         size: i32,
         bold: bool,
         color: COLORREF,
-        center: bool,
+        format: u32,
     ) {
         let s = scale();
         let font = unsafe {
             CreateFontW(
-                -size * s as i32,
+                -((size as f32 * s) as i32),
                 0,
                 0,
                 0,
-                if bold { 700 } else { 400 },
+                if bold { 600 } else { 400 },
                 0,
                 0,
                 0,
@@ -195,14 +210,32 @@ mod gui {
             SetBkMode(hdc, TRANSPARENT);
             SetTextColor(hdc, color);
             let mut wide: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
-            DrawTextW(
-                hdc,
-                &mut wide,
-                rect,
-                DRAW_TEXT_FORMAT(if center { 0x0001 } else { 0x0000 }),
-            );
+            DrawTextW(hdc, &mut wide, rect, DRAW_TEXT_FORMAT(format));
             windows::Win32::Graphics::Gdi::SelectObject(hdc, old);
             DeleteObject(font);
+        }
+    }
+
+    /// 圓角長條。radius 給高度就是完整膠囊兩端。
+    unsafe fn pill(
+        hdc: HDC,
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+        radius: i32,
+        color: COLORREF,
+    ) {
+        let brush = unsafe { CreateSolidBrush(color) };
+        let pen = unsafe { CreatePen(PS_SOLID, 1, color) };
+        let old_brush = unsafe { windows::Win32::Graphics::Gdi::SelectObject(hdc, brush) };
+        let old_pen = unsafe { windows::Win32::Graphics::Gdi::SelectObject(hdc, pen) };
+        unsafe { RoundRect(hdc, left, top, right, bottom, radius, radius) };
+        unsafe {
+            windows::Win32::Graphics::Gdi::SelectObject(hdc, old_brush);
+            windows::Win32::Graphics::Gdi::SelectObject(hdc, old_pen);
+            DeleteObject(brush);
+            DeleteObject(pen);
         }
     }
 
@@ -212,103 +245,129 @@ mod gui {
         let mut client = RECT::default();
         unsafe { windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut client) };
         let s = scale();
-        let bg = unsafe { CreateSolidBrush(rgb(12, 17, 31)) };
+        let px = |value: f32| (value * s) as i32;
+
+        // 背景：接近黑的中性深色，跟島的深色面板同一個調性。
+        let bg = unsafe { CreateSolidBrush(rgb(19, 20, 24)) };
         unsafe { FillRect(hdc, &client, bg) };
         unsafe { DeleteObject(bg) };
-
-        // 頂部細線與品牌色。
-        let bar = RECT {
+        // 視窗上緣一條極淡的分隔線，有形狀但不搶焦點。
+        let hairline = RECT {
             left: 0,
             top: 0,
             right: client.right,
-            bottom: (3.0 * s) as i32,
+            bottom: px(1.0),
         };
-        let accent = unsafe { CreateSolidBrush(rgb(74, 222, 164)) };
-        unsafe { FillRect(hdc, &bar, accent) };
-        unsafe { DeleteObject(accent) };
+        let hair = unsafe { CreateSolidBrush(rgb(38, 40, 48)) };
+        unsafe { FillRect(hdc, &hairline, hair) };
+        unsafe { DeleteObject(hair) };
 
-        let pad = (34.0 * s) as i32;
+        let pad = px(40.0);
+        let right = client.right - pad;
+        let channel = if is_dev() { "開發版" } else { "正式版" };
+        let failed = FAILED.load(std::sync::atomic::Ordering::Relaxed);
+        let percent = PERCENT.load(std::sync::atomic::Ordering::Relaxed).min(100);
+        let accent = if failed { rgb(235, 112, 112) } else { rgb(110, 226, 190) };
+
+        // 品牌與頻道。
+        let mut chip = RECT {
+            left: pad,
+            top: px(24.0),
+            right,
+            bottom: px(44.0),
+        };
+        unsafe {
+            text(
+                hdc,
+                &format!("鬼島 Kuidao · {channel}"),
+                &mut chip,
+                11,
+                false,
+                rgb(112, 120, 134),
+                FMT_CENTER,
+            )
+        };
+
+        // 目前動作：查詢、下載、驗證、安裝、完成。
+        let status = STATUS.lock().map(|value| value.clone()).unwrap_or_default();
         let mut title = RECT {
             left: pad,
-            top: (30.0 * s) as i32,
-            right: client.right - pad,
-            bottom: (72.0 * s) as i32,
+            top: px(54.0),
+            right,
+            bottom: px(96.0),
         };
-        unsafe { text(hdc, "鬼島", &mut title, 30, true, rgb(244, 248, 255), false) };
+        unsafe { text(hdc, &status, &mut title, 23, true, rgb(240, 243, 248), FMT_CENTER) };
 
-        let mut subtitle = RECT {
-            left: pad,
-            top: (76.0 * s) as i32,
-            right: client.right - pad,
-            bottom: (102.0 * s) as i32,
-        };
-        let status = STATUS.lock().map(|v| v.clone()).unwrap_or_default();
-        unsafe {
-            text(
-                hdc,
-                &status,
-                &mut subtitle,
-                16,
-                true,
-                rgb(150, 235, 200),
-                false,
-            )
-        };
-
-        let mut note = RECT {
-            left: pad,
-            top: (106.0 * s) as i32,
-            right: client.right - pad,
-            bottom: (128.0 * s) as i32,
-        };
-        unsafe {
-            text(
-                hdc,
-                if is_dev() {
-                    "開發版啟動器：每次開啟自動更新到最新開發版。"
-                } else {
-                    "安裝包不含主程式，下載完成後會自動開啟。"
-                },
-                &mut note,
-                13,
-                false,
-                rgb(146, 158, 181),
-                false,
-            )
-        };
-
-        // 進度槽。
-        let track = RECT {
-            left: pad,
-            top: (152.0 * s) as i32,
-            right: client.right - pad,
-            bottom: (162.0 * s) as i32,
-        };
-        let track_brush = unsafe { CreateSolidBrush(rgb(31, 40, 61)) };
-        unsafe { FillRect(hdc, &track, track_brush) };
-        unsafe { DeleteObject(track_brush) };
-
-        let percent = PERCENT.load(std::sync::atomic::Ordering::Relaxed).min(100);
-        let fill = RECT {
-            left: track.left,
-            top: track.top,
-            right: track.left + ((track.right - track.left) as u32 * percent / 100) as i32,
-            bottom: track.bottom,
-        };
-        let color = if FAILED.load(std::sync::atomic::Ordering::Relaxed) {
-            rgb(244, 114, 114)
+        // 這次要換上的版本。
+        let target = TARGET.lock().map(|value| value.clone()).unwrap_or_default();
+        let version_line_text = if target.is_empty() {
+            "正在確認最新版本".to_owned()
         } else {
-            rgb(74, 222, 164)
+            format!("新版本 {target}")
         };
-        let fill_brush = unsafe { CreateSolidBrush(color) };
-        unsafe { FillRect(hdc, &fill, fill_brush) };
-        unsafe { DeleteObject(fill_brush) };
-
-        let mut percent_text = RECT {
+        let mut version_line = RECT {
             left: pad,
-            top: (170.0 * s) as i32,
-            right: client.right - pad,
-            bottom: (190.0 * s) as i32,
+            top: px(100.0),
+            right,
+            bottom: px(124.0),
+        };
+        unsafe {
+            text(
+                hdc,
+                &version_line_text,
+                &mut version_line,
+                12,
+                false,
+                rgb(138, 147, 163),
+                FMT_CENTER,
+            )
+        };
+
+        // 進度槽與填滿的膠囊。
+        let track_top = px(150.0);
+        let track_bottom = px(156.0);
+        unsafe {
+            pill(
+                hdc,
+                pad,
+                track_top,
+                right,
+                track_bottom,
+                track_bottom - track_top,
+                rgb(34, 36, 44),
+            )
+        };
+        let width = (right - pad).max(1);
+        let filled = (width as i64 * percent as i64 / 100) as i32;
+        if filled > 1 {
+            let radius = (track_bottom - track_top).min(filled);
+            unsafe { pill(hdc, pad, track_top, pad + filled, track_bottom, radius, accent) };
+        }
+
+        // 左邊是下載量或檔名，右邊是百分比。
+        let detail_text = DETAIL.lock().map(|value| value.clone()).unwrap_or_default();
+        let mut detail = RECT {
+            left: pad,
+            top: px(168.0),
+            right: right - px(56.0),
+            bottom: px(188.0),
+        };
+        unsafe {
+            text(
+                hdc,
+                &detail_text,
+                &mut detail,
+                11,
+                false,
+                rgb(120, 129, 143),
+                FMT_LEFT,
+            )
+        };
+        let mut percent_text = RECT {
+            left: right - px(64.0),
+            top: px(168.0),
+            right,
+            bottom: px(188.0),
         };
         unsafe {
             text(
@@ -317,45 +376,48 @@ mod gui {
                 &mut percent_text,
                 12,
                 true,
-                rgb(203, 213, 225),
-                false,
+                if failed { accent } else { rgb(199, 207, 220) },
+                FMT_RIGHT,
             )
         };
 
-        let mut detail = RECT {
+        // 這支啟動器在做什麼，以及檔案來源。
+        let mut note = RECT {
             left: pad,
-            top: (198.0 * s) as i32,
-            right: client.right - pad,
-            bottom: (220.0 * s) as i32,
+            top: px(206.0),
+            right,
+            bottom: px(226.0),
         };
-        let detail_text = DETAIL.lock().map(|v| v.clone()).unwrap_or_default();
         unsafe {
             text(
                 hdc,
-                &detail_text,
-                &mut detail,
-                12,
+                if is_dev() {
+                    "開發版啟動器：每次開啟自動更新到最新開發版"
+                } else {
+                    "安裝包不含主程式，下載完成後會自動開啟"
+                },
+                &mut note,
+                10,
                 false,
-                rgb(128, 142, 166),
-                false,
+                rgb(94, 102, 116),
+                FMT_CENTER,
             )
         };
-
         let mut footer = RECT {
             left: pad,
-            top: (244.0 * s) as i32,
-            right: client.right - pad,
-            bottom: (268.0 * s) as i32,
+            top: px(244.0),
+            right,
+            bottom: px(262.0),
         };
         unsafe {
             text(
                 hdc,
                 "下載自 GitHub · JCnTEA/kuidao-tw",
                 &mut footer,
-                11,
+                10,
                 false,
-                rgb(94, 108, 132),
-                false,
+                rgb(70, 77, 90),
+                FMT_CENTER,
             )
         };
 
@@ -616,6 +678,7 @@ fn update(install_dir: &Path, app: &Path, preloaded: Option<Release>) -> Result<
         Some(release) => release,
         None => fetch_release()?,
     };
+    set_target(&release.version);
     if QUIT.load(Ordering::Relaxed) {
         return Err("已取消".into());
     }
@@ -624,7 +687,7 @@ fn update(install_dir: &Path, app: &Path, preloaded: Option<Release>) -> Result<
     std::fs::create_dir_all(&work).map_err(|_| "無法建立下載暫存資料夾".to_owned())?;
     let result = (|| {
         set_status(
-            format!("正在下載 {}", release.version),
+            "正在下載更新".to_owned(),
             format!("{} MB · 下載後會自動解壓", release.size / 1024 / 1024),
             2,
         );
@@ -987,7 +1050,7 @@ fn download(release: &Release, target: &Path) -> Result<(), String> {
         hash.update(&buffer[..length]);
         let percent = 2 + (total as f32 / release.size as f32 * 88.0) as u32;
         set_status(
-            format!("正在下載 {}", release.version),
+            "正在下載更新".to_owned(),
             format!(
                 "{:.1} MB / {:.1} MB",
                 total as f64 / 1048576.0,
