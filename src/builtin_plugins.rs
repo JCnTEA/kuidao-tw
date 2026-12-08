@@ -127,7 +127,7 @@ mod tests {
         let dir = root.join("builtin-plugins").join("countdown");
 
         install_countdown(&mut plugins, &dir).expect("首次安裝應成功");
-        assert_eq!(plugins.installed_version(COUNTDOWN_ID), Some("1.1.0"));
+        assert_eq!(plugins.installed_version(COUNTDOWN_ID), embedded_version().as_deref());
         // 內建清單換版時走換裝流程，同一個路徑可以再裝一次，不會長出第二份。
         upgrade_countdown(&mut plugins, &dir).expect("同路徑換版應成功");
         assert!(plugins.is_installed(COUNTDOWN_ID));
