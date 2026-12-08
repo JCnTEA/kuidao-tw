@@ -44,6 +44,13 @@ fn charging(device:&Device,fx:Option<&WirelessFx>)->bool {
     charge_state(device,fx)==Some(true)
 }
 fn stale(device:&Device)->bool {device.stale_at(Instant::now())}
+/// 無線頁要看哪些裝置：手動移除的不列，離線的預設也不列（`show_offline` 開啟才保留）。
+pub(crate) fn visible_devices(devices:Vec<Device>,hidden:&[String],show_offline:bool)->Vec<Device> {
+    devices.into_iter()
+        .filter(|d|!hidden.iter().any(|h|h==&d.id))
+        .filter(|d|show_offline||d.connected)
+        .collect()
+}
 /// 綠 ≥50 · 黃 20–49 · 橙 10–19 · 紅 <10。
 pub(crate) fn level_color(level:u8)->Color32 {
     band_color(band(level))
@@ -250,6 +257,14 @@ impl App {
         device.connected&&device.battery.is_none()&&(device.kind==DeviceKind::Receiver24G
             ||self.wireless_seen_at.get(&device.id).is_none_or(|at|self.t-at>=READ_GRACE))
     }
+    /// 手動移除一台裝置：記進隱藏清單、取消常駐，立刻從清單消失（無線設定可恢復）。
+    pub(crate) fn hide_wireless(&mut self,id:&str) {
+        if !self.settings.bluetooth_hidden.iter().any(|h|h==id) {self.settings.bluetooth_hidden.push(id.to_owned());}
+        self.settings.bluetooth_pinned.retain(|p|p!=id);
+        self.wireless_devices.retain(|d|d.id!=id);
+        if self.wireless_focus.as_deref()==Some(id) {self.wireless_focus=None;}
+        self.settings.save();
+    }
     /// 對比新舊快照，記錄一次性動效並按需在島上提示。
     pub(crate) fn track_wireless_changes(&mut self,next:&[Device]) {
         let now=self.t;
@@ -373,8 +388,10 @@ impl App {
         }
         if devices.is_empty(){
             crate::extras::device_icon(c,DeviceKind::Other,191.5,51.0,36.0);
+            let hidden=self.settings.bluetooth_hidden.len();
             c.text(209.5,112.0,if env.bt_ready{"還沒有連線的裝置"}else{"正在讀取無線裝置"},13.0,W::Semibold,theme::WHITE,H::Center);
-            c.text(209.5,135.0,"連線藍牙裝置或插入支援的 2.4G 接收器",10.5,W::Regular,theme::DIM,H::Center);return;
+            let hint=if hidden>0 {format!("已隱藏 {hidden} 台裝置 · 設定 → 無線裝置可恢復")} else {"連線藍牙裝置或插入支援的 2.4G 接收器".into()};
+            c.text(209.5,135.0,&hint,10.5,W::Regular,theme::DIM,H::Center);return;
         }
         let per_page=if devices.len()<=6 {devices.len()} else {4};
         let pages=devices.len().div_ceil(per_page);self.wireless_offset=self.wireless_offset.min(pages-1);
@@ -395,7 +412,9 @@ impl App {
             let tile_top=ring_y-r-6.0;
             let tile_bottom=name_y+8.0;
             let hit=c.hit(x,tile_top,col_w,tile_bottom-tile_top,("wireless-device",&device.id)).on_hover_text(details);
-            let hover=hit.hovered();
+            // 用「指標在格子裡」而不是 hovered()：滑到右上角移除鈕時，格子本身就不再是 hovered，
+            // 會讓移除鈕一閃一閃點不到。
+            let hover=hit.contains_pointer();
             let enter=self.wireless_enter(index);let fx=self.wireless_fx.get(&device.id).cloned();
             let cc=if device.connected {c.clone()} else {c.faded(0.4)};
             ring(&cc,cx,ring_y,&RingSpec{r,w,icon,live:true,enter,hover,linked},device,fx.as_ref(),self.t);
@@ -404,7 +423,19 @@ impl App {
             reading(&tc,cx,pct_y+rise,pct,device,fx.as_ref(),self.t,true,enter,true,linked);
             let label=tc.fit(&device.name,name,W::Regular,col_w-2.0);
             tc.centered_text(cx,name_y+rise,&label,name,W::Regular,if hover{theme::WHITE}else{theme::DIM},H::Center);
-            if hit.clicked() {self.wireless_focus=Some(device.id.clone());}
+            // 滑過才出現的移除鈕：從清單拿掉，設定頁可恢復。
+            if hover {
+                let (bx,by)=(x+col_w-7.0,tile_top+7.0);
+                c.circle(bx,by,6.5,Color32::from_black_alpha(170));
+                let d=2.1;
+                c.seg((bx-d,by-d),(bx+d,by+d),1.3,theme::WHITE);
+                c.seg((bx-d,by+d),(bx+d,by-d),1.3,theme::WHITE);
+                if c.hit(bx-8.0,by-8.0,16.0,16.0,("wireless-hide",&device.id))
+                    .on_hover_text("從清單移除這台裝置（設定 → 無線裝置可恢復）").clicked() {
+                    self.hide_wireless(&device.id);
+                }
+            }
+            if hit.clicked() && !self.settings.bluetooth_hidden.iter().any(|h|h==&device.id) {self.wireless_focus=Some(device.id.clone());}
         }
         if pages>1 {
             c.text(322.0,178.0,&format!("{} / {pages}",self.wireless_offset+1),9.5,W::Regular,theme::GRAY,H::Center);
@@ -500,6 +531,12 @@ impl App {
             }
             self.settings.save();
         }
+        // 移除：連著也拿掉，之後不再出現在無線頁；設定 → 無線裝置可恢復。
+        let remove=c.hit(296.0,ty-11.0,52.0,22.0,("wireless-hide",&device.id))
+            .on_hover_text("從清單移除這台裝置，需在無線設定恢復");
+        let remove_hover=remove.hovered();
+        c.centered_text(303.0,ty,"移除",10.5,W::Regular,if remove_hover{theme::WHITE}else{theme::DIM},H::Left);
+        if remove.clicked() {self.hide_wireless(&device.id);}
     }
 }
 
@@ -527,5 +564,19 @@ impl App {
                 }
             }
         }
+        ui.separator();
+        let mut offline=self.settings.bluetooth_show_offline as u8;
+        settings_control_row_right(ui,"離線裝置",|ui|{settings_segmented(ui,&mut offline,&[(0,"自動消失"),(1,"保留顯示")],92.0);});
+        self.settings.bluetooth_show_offline=offline==1;
+        settings_hint(ui,if self.settings.bluetooth_show_offline {"斷線的裝置留在清單，方便看最後一次讀到的電量"} else {"裝置斷線後直接從無線頁消失"});
+        let hidden=self.settings.bluetooth_hidden.len();
+        settings_control_row_right(ui,"已移除的裝置",|ui|{
+            ui.label(format!("{hidden} 台"));
+            if hidden>0 && ui.button("全部恢復").clicked() {
+                self.settings.bluetooth_hidden.clear();
+                self.settings.save();
+            }
+        });
+        settings_hint(ui,"在無線頁滑過裝置按右上角 ×，或進詳情按「移除」，就會收到這裡");
     }
 }

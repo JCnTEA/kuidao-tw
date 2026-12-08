@@ -1888,6 +1888,12 @@ impl App {
         if self.module_on(BLUETOOTH_PAGE) {
             self.wireless_devices.extend(env.receivers.iter().cloned());
         }
+        // 手動移除的、以及（預設）已離線的裝置都不進無線頁；常駐候選也跟著少掉這些。
+        self.wireless_devices=crate::bluetooth_ui::visible_devices(
+            std::mem::take(&mut self.wireless_devices),
+            &self.settings.bluetooth_hidden,
+            self.settings.bluetooth_show_offline,
+        );
         if self.wireless_focus.as_ref().is_some_and(|id|!self.wireless_devices.iter().any(|d|&d.id==id)) {
             self.wireless_focus=None;
         }

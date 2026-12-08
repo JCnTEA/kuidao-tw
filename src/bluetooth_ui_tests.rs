@@ -76,7 +76,10 @@ fn wireless_history_does_not_suppress_disconnect_notifications(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();h.bt=fixture();h.frame(vec![]);
     h.bt[0].connected=false;h.t+=3.0;h.frame(vec![]);
     assert!(h.app.notice.as_ref().is_some_and(|a|a.bluetooth==Some((DeviceKind::Headphones,false))));
-    assert_eq!(h.app.wireless_devices.len(),4);assert_eq!(h.app.bt_shown.len(),3);
+    // 斷線提示照舊，但裝置不再留在無線頁的清單裡。
+    assert_eq!(h.app.wireless_devices.len(),3);
+    assert!(h.app.wireless_devices.iter().all(|d|d.id!="device-0"));
+    assert_eq!(h.app.bt_shown.len(),3);
 }
 
 #[test]
@@ -546,4 +549,36 @@ fn reading_age_switches_to_hours_and_days(){
     for (secs,text) in [(0,"0 秒"),(59,"59 秒"),(60,"1 分鐘"),(3599,"59 分鐘"),(3600,"1 小時"),(5*3600+7*60,"5 小時 7 分鐘"),(86399,"23 小時 59 分鐘"),(86400,"1 天"),(3*86400+5*3600,"3 天")] {
         assert_eq!(duration_text(secs),text,"{secs} 秒");
     }
+}
+
+#[test]
+fn wireless_devices_can_be_hidden_or_dropped_when_offline(){
+    // 純函式：離線預設不列，開啟保留才列；隱藏的一律不列。
+    let mut offline=fixture();offline[0].connected=false;
+    assert_eq!(crate::bluetooth_ui::visible_devices(offline.clone(),&[],false).len(),3,"離線裝置預設消失");
+    assert_eq!(crate::bluetooth_ui::visible_devices(offline,&[],true).len(),4,"保留顯示時仍列出離線裝置");
+    assert_eq!(crate::bluetooth_ui::visible_devices(fixture(),&["device-1".into()],true).len(),3,"隱藏的不列");
+
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();h.bt=fixture();
+    h.app.settings.bluetooth_notifications=false;h.app.settings.bluetooth_battery_notifications=false;
+    h.app.settings.bluetooth_hidden.clear();
+    open_page(&mut h);
+    let tile=h.ctx.read_response(egui::Id::new(("card",true,("wireless-device","device-0")))).expect("應有第一台裝置");
+    h.hover(tile.rect.center(),1.0);
+    let hide=h.ctx.read_response(egui::Id::new(("card",true,("wireless-hide","device-0")))).expect("滑過裝置應出現移除鈕");
+    h.click(hide.rect.center());h.frame(vec![]);
+    assert_eq!(h.app.settings.bluetooth_hidden,vec!["device-0".to_string()],"移除應寫進設定");
+    assert!(h.app.wireless_devices.iter().all(|d|d.id!="device-0"),"移除後不再出現在清單");
+    assert_eq!(crate::model::Settings::load().bluetooth_hidden,vec!["device-0".to_string()],"隱藏清單要持久化");
+
+    // 詳情頁的移除入口同樣生效。
+    h.app.settings.bluetooth_hidden.clear();
+    h.app.wireless_devices=fixture();
+    h.app.wireless_focus=Some("device-1".into());
+    h.frame(vec![]);
+    let remove=h.ctx.read_response(egui::Id::new(("card",true,("wireless-hide","device-1")))).expect("詳情頁應有移除");
+    h.click(remove.rect.center());h.frame(vec![]);
+    assert_eq!(h.app.settings.bluetooth_hidden,vec!["device-1".to_string()]);
+    assert!(h.app.wireless_focus.is_none(),"移除後要退出詳情");
 }
