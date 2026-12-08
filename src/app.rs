@@ -1167,7 +1167,8 @@ impl App {
         let weather_source=crate::weather_source_ui::State::load();
         let mut weather=crate::weather::State::load(&settings.weather_city,settings.weather_position.as_ref());
         if weather_source.displayed==crate::weather_source_ui::Provider::Qweather {weather.snapshot=weather_source.runtime.snapshot();}
-        Self {
+        #[allow(unused_mut)]
+        let mut app = Self {
             #[cfg(feature="sdk-js")]
             plugins: crate::sdk_spike::local::LocalPlugins::open(model::config_dir().join("local-plugins")),
             #[cfg(feature="sdk-js")]
@@ -1318,7 +1319,13 @@ impl App {
             updates: crate::updates::State::load(model::config_dir().join("update-check.json")),
             supporters: crate::supporters::State::new(model::config_dir().join("supporters")),
             performance: Default::default(), resident: Default::default(), resident_power:(None,false),
+        };
+        // 開發版第一次啟動補上內建插件（倒數計時器）；正式版這裡什麼都不做。
+        #[cfg(feature = "sdk-js")]
+        if let Some(notice) = crate::builtin_plugins::seed(&mut app.plugins) {
+            eprintln!("{notice}");
         }
+        app
     }
 
     #[cfg(windows)]

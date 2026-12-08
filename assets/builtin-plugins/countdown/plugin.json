@@ -1,0 +1,63 @@
+{
+  "id": "tw.kuidao.countdown",
+  "name": "倒數計時器",
+  "titleAccent": "計時器",
+  "author": "島仔",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "js",
+  "entry": "main.js",
+  "cover": "cover.png",
+  "owner": "status",
+  "capabilities": ["status.page", "settings", "timer", "island.pinned"],
+  "refreshSeconds": 86400,
+  "dataVersion": 1,
+  "permissions": {},
+  "settings": [
+    {
+      "key": "title",
+      "label": "名稱",
+      "type": "text",
+      "default": "倒數計時"
+    },
+    {
+      "key": "date",
+      "label": "日期",
+      "type": "date",
+      "default": "2026-12-31"
+    },
+    {
+      "key": "time",
+      "label": "時間",
+      "type": "time",
+      "default": "23:59"
+    },
+    {
+      "key": "format",
+      "label": "顯示格式",
+      "type": "choice",
+      "default": "d天 HH:mm",
+      "choices": [
+        {"value": "d天 HH:mm", "label": "天數 + 時間"},
+        {"value": "HH:mm:ss", "label": "時分秒"}
+      ]
+    },
+    {
+      "key": "done",
+      "label": "到點文字",
+      "type": "text",
+      "default": "時間到"
+    }
+  ],
+  "statusLayout": {
+    "components": [
+      {"type": "state"},
+      {"type": "summary"},
+      {"type": "countdown"}
+    ],
+    "style": {
+      "density": "compact",
+      "icon": "clock"
+    }
+  }
+}

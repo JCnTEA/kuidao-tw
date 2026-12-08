@@ -12,6 +12,9 @@ pub const APP_VERSION: &str = include_str!("../VERSION");
 #[cfg(any(feature="sdk-js",feature="sdk-wasm"))]
 #[path="../spike/mod.rs"]
 pub mod sdk_spike;
+/// 開發版預裝的內建插件（目前是倒數計時器）。
+#[cfg(feature="sdk-js")]
+pub mod builtin_plugins;
 pub mod display_layout;
 pub mod diagnostics_tool;
 pub mod dev_update;

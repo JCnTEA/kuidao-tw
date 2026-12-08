@@ -1488,6 +1488,13 @@ impl LocalPlugins {
         self.invalid.remove(&id);
         Ok(())
     }
+    /// 這個 ID 是否已經安裝（有可讀的包）；給內建插件補裝前檢查用。
+    pub(crate) fn is_installed(&self, id: &str) -> bool {
+        self.records
+            .get(id)
+            .is_some_and(|record| record.package.is_some())
+    }
+
     fn installed(&self, id: &str) -> Result<Record> {
         self.records
             .get(id)
