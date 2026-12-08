@@ -7,12 +7,12 @@
 
 Windows 桌面夥伴，把消息、音樂、日程、天氣和 AI 額度放到手邊。
 
-[![最新版本](https://img.shields.io/github/v/release/Renly1994/xiaotang-daozai?color=7955b8&label=最新版本)](https://github.com/Renly1994/xiaotang-daozai/releases/latest)
+[![最新版本](https://img.shields.io/github/v/release/JCnTEA/kuidao-tw?color=7955b8&label=最新版本)](https://github.com/JCnTEA/kuidao-tw/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4)](#下載安裝)
 [![開源許可](https://img.shields.io/badge/License-MIT-3cbf91)](LICENSE)
 [![Rust 與 egui](https://img.shields.io/badge/Rust-egui-8b6ca8)](#從源碼構建與參與開發)
 
-**[下載 Windows 版](https://github.com/Renly1994/xiaotang-daozai/releases/latest)** · [使用指南](docs/USAGE.md) · [更新記錄](CHANGELOG.md) · [回饋問題](https://github.com/Renly1994/xiaotang-daozai/issues)
+**[下載 Windows 版](https://github.com/JCnTEA/kuidao-tw/releases/latest)** · [使用指南](docs/USAGE.md) · [更新記錄](CHANGELOG.md) · [回饋問題](https://github.com/JCnTEA/kuidao-tw/issues)
 
 </div>
 
@@ -123,7 +123,7 @@ Windows 桌面夥伴，把消息、音樂、日程、天氣和 AI 額度放到�
 
 ## 下載安裝
 
-前往 **[最新正式版](https://github.com/Renly1994/xiaotang-daozai/releases/latest)**，按使用習慣選擇：
+前往 **[最新正式版](https://github.com/JCnTEA/kuidao-tw/releases/latest)**，按使用習慣選擇：
 
 | 下載文件 | 使用方式 |
 | --- | --- |
