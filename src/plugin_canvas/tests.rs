@@ -216,7 +216,7 @@ fn sdk_spike_canvas_bounds_live_declarations() {
 #[test]
 fn island_timer_binding_counts_up_and_freezes_when_paused() {
     let canvas = Canvas::parse(json!({
-        "height":22,
+        "height":60,
         "binds":{"elapsed":{"timer":{"started_at":1000,"stopped_at":null,"format":"MM:SS"}}},
         "nodes":[{"text":"{elapsed}","at":[0,14],"size":12}]
     }))
@@ -232,7 +232,7 @@ fn island_timer_binding_counts_up_and_freezes_when_paused() {
     assert_eq!(text_at(&canvas, 4754).0, "1:02:34");
 
     let paused = Canvas::parse(json!({
-        "height":22,
+        "height":60,
         "binds":{"elapsed":{"timer":{"started_at":1000,"stopped_at":1620}}},
         "nodes":[{"text":"{elapsed}","at":[0,14],"size":12}]
     }))
@@ -243,10 +243,9 @@ fn island_timer_binding_counts_up_and_freezes_when_paused() {
     for timer in [
         json!({"started_at":1000,"stopped_at":900}),
         json!({"started_at":-1}),
-        json!({"started_at":1000,"format":"HH:mm"}),
     ] {
         assert!(Canvas::parse(json!({
-            "height":22,
+            "height":60,
             "binds":{"elapsed":{"timer":timer}},
             "nodes":[{"text":"{elapsed}","at":[0,14],"size":12}]
         }))

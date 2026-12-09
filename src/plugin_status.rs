@@ -618,7 +618,6 @@ mod tests {
             ("clock", json!({"label":"城市","utc_offset_minutes":841,"format":"HH:mm"})),
             ("countdown", json!({"label":"倒數","target_at":-1,"format":"HH:mm:ss"})),
             ("timer", json!({"label":"計時","started_at":100,"stopped_at":99})),
-            ("timer", json!({"label":"計時","started_at":100,"format":"HH:mm"})),
             ("series_label", json!("測".repeat(13))),
             ("items", json!([{"label":"便籤","action":"刪除\n便籤"}])),
         ] {
@@ -627,6 +626,12 @@ mod tests {
             let status: PluginStatus = serde_json::from_value(invalid).unwrap();
             assert!(!status.valid(), "{key}");
         }
+        // 格式只認得 MM:SS 與 HH:MM:SS，寫錯在解碼時就被擋下。
+        assert!(serde_json::from_value::<PluginStatus>(json!({
+            "state":"running","label":"實時",
+            "timer":{"label":"計時","started_at":100,"format":"HH:mm"}
+        }))
+        .is_err());
         let mut status: PluginStatus = serde_json::from_value(input).unwrap();
         status.counter[0].start_value = f64::INFINITY;
         assert!(!status.valid());
