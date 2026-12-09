@@ -2630,6 +2630,7 @@ impl App {
                 }
             }
             2 => {
+                let before = (self.settings.focus_minutes, self.settings.rest_minutes);
                 for (i, name) in ["專注", "休息"].iter().enumerate() {
                     let y = 53.0 + i as f32 * 23.0;
                     c.text(48.0, y + 13.0, name, 10.5, W::Regular, theme::GRAY, H::Left);
@@ -2658,10 +2659,18 @@ impl App {
                         *value = (*value + 1).min(max);
                     }
                 }
+                // 沒在計時時改分鐘數就立刻套用到待機時間，回島上按開始才是新長度；
+                // 跑到一半改才需要等下一輪。
+                if !self.pomo.running
+                    && before != (self.settings.focus_minutes, self.settings.rest_minutes)
+                {
+                    self.pomo.reset_remaining(self.phase_secs(self.pomo.phase));
+                    self.ring_shown.target = 1.0;
+                }
                 c.text(
                     315.0,
                     93.0,
-                    "下次生效",
+                    if self.pomo.running { "下次生效" } else { "立即生效" },
                     10.5,
                     W::Regular,
                     theme::GRAY,

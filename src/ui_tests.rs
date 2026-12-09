@@ -636,7 +636,7 @@ fn resized_font_atlases_stop_reuploading_and_release_unused_sizes(){
 fn focus_durations_support_direct_input_and_keep_the_current_timer(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.open_settings_category(2);h.hover(H::local(200.0,60.0),1.0);
-    let remaining=h.app.pomo.remaining;
+    let mut remaining=h.app.pomo.remaining;
     for (label,input,expected,rest) in [("25 分鐘","45",45,false),("5 分鐘","12",12,true),("45 分鐘","999",180,false),("12 分鐘","0",1,true),("180 分鐘","abc",180,false)]{
         h.cmds.clear();h.click_text(label);h.frame(vec![]);
         assert!(h.app.is_editing(),"單擊時長應進入輸入狀態");
@@ -646,7 +646,11 @@ fn focus_durations_support_direct_input_and_keep_the_current_timer(){
         h.frame(vec![]);
         let settings=crate::model::Settings::load();
         assert_eq!(if rest{settings.rest_minutes}else{settings.focus_minutes},expected,"輸入需校驗範圍並儲存");
-        assert!(!h.app.is_editing());assert_eq!(h.app.pomo.remaining,remaining,"調整時長不能重設當前計時");
+        assert!(!h.app.is_editing());
+        // 沒在計時時改「當前階段」的長度要立刻套用，否則回島上按開始還是舊時間。
+        let want=if rest {remaining} else {expected as f32*60.0};
+        assert_eq!(h.app.pomo.remaining,want,"待機時間要跟著新長度走");
+        let remaining=h.app.pomo.remaining;
     }
     h.click_text("180 分鐘");h.frame(vec![]);h.frame(vec![egui::Event::Text("30".into())]);
     h.frame(vec![egui::Event::Key{key:egui::Key::Escape,physical_key:None,pressed:true,repeat:false,modifiers:Default::default()}]);
@@ -659,6 +663,21 @@ fn focus_durations_support_direct_input_and_keep_the_current_timer(){
     h.click(H::local(50.0,65.0));h.frame(vec![]);
     assert_eq!(h.app.settings.focus_minutes,40,"點擊別處應儲存輸入");
     assert!(!h.app.is_editing());
+}
+
+#[test]
+fn focus_countdown_stays_visible_when_minimal_mode_is_on(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    h.app.settings.minimal=true;h.app.settings.pet=false;
+    for _ in 0..30 {h.frame(vec![]);}
+    assert!(h.app.current_width()<crate::app::BAR_W_MIN+2.0,"極簡收起時應是細條");
+    h.app.pomo.phase=crate::app::Phase::Focus;h.app.pomo.remaining=59.0;h.app.pomo.running=true;
+    for _ in 0..40 {h.frame(vec![]);}
+    assert!(h.app.current_width()>crate::app::BAR_W_MIN+40.0,"專注計時中要把寬度讓給倒數，不能維持 4.5 點細條");
+    let secs=h.app.pomo.remaining.max(0.0).ceil() as u32;
+    let want=format!("{:02}:{:02}",secs/60,secs%60);
+    let found=h.shapes.iter().any(|shape|matches!(&shape.shape,egui::Shape::Text(text) if text.galley.text()==want));
+    assert!(found,"極簡模式下島上也要看得到專注倒數 {want}");
 }
 
 #[test]
