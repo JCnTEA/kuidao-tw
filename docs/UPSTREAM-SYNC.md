@@ -15,6 +15,13 @@
 > 說明：本倉庫的產品版本號（0.8.x）與 CHANGELOG 中沿用的上游編號（v0.6.x）是兩套體系。
 > 補 CHANGELOG 時請沿用既有慣例，只追加有實際依據的條目，不要補寫無法追溯的版本記錄。
 
+**已完成的部分同步**:
+- 藍牙 / 2.4G 外設電量模組（`src/bt.rs` 與 `src/bt/` 21 個檔案）已於 2026-12-10 預先同步至 v0.6.75，分支 `sync/upstream-bt`（提交 e5a3f22）
+- 連帶更新: `assets/builtin-usb-receivers.json`（23 → 105 條，補上 `battery_protocol` 欄位）、`Cargo.toml` windows features（新增 Win32_Devices_Display、Win32_Devices_HumanInterfaceDevice、Win32_Globalization、Win32_System_IO）、`src/updates.rs` 可見性（Package 欄位與 transfer / http_agent 改為 pub(crate)）
+- `device_kind` 改採上游邏輯: 先判藍牙類別碼，並新增 Xiaomi 數字機型（如 Xiaomi 15）識別
+- 驗證: `cargo check --locked --lib --bins --features record,sdk-js,sdk-material` 0 error；`cargo test --lib bt::` 85 passed / 0 failed / 7 ignored（ignored 需真實硬體或外部服務）
+- 注意: 同步基準仍為 v0.6.70，其餘模組尚未合併
+
 ## 待同步版本與關鍵改動
 
 | 版本 | 關鍵改動 |
