@@ -3164,7 +3164,8 @@ fn music_header_shortcut_returns_from_every_page_without_controlling_playback() 
         h.app.set_page_visible(11,true);h.app.set_page_visible(12,true);
         for page in 1..crate::app::PAGE_NAMES.len() {
             h.app.show_page(page);h.hover(H::local(300.0,60.0),0.8);h.cmds.clear();
-            h.click(H::local(if page==3 {339.0}else{h.app.header_music_x},18.0));
+            let bars=h.ctx.read_response(egui::Id::new(("card",true,"header-music"))).expect("聲波應常駐在時鐘右側").rect.center();
+            h.click(bars);
             assert_eq!(h.app.page,0,"播放狀態 {playing} 時應從頁面 {page} 直達音樂頁");
             assert!(h.app.open);assert!(!h.app.settings_open);assert_eq!(h.app.media.playing,playing);
             assert!(h.cmds.iter().all(|cmd|!matches!(cmd,crate::app::Cmd::Media(_)|crate::app::Cmd::MusicVolume(..))),"返回音樂頁不能改變播放或音量");
