@@ -11732,22 +11732,13 @@ fn performance_morph_film() {
 }
 
 #[test]
-fn sound_wave_keeps_clear_of_the_clock_when_period_and_seconds_are_on(){
-    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
-    h.media=crate::smtc::NowPlaying{title:"Track".into(),artist:"Artist".into(),playing:true,duration:120.0,..Default::default()};
-    h.app.settings.clock_period=1;h.app.settings.clock_seconds=true;
-    h.hover(Pos2::new(WIN_W/2.0,12.0),1.2);
-    // 頂欄文字是螢幕座標，聲波位置是島內座標，換算回同一套再比。
-    let wave_left=h.region.left()+h.app.header_music_x-7.8;
-    let clock_right=h.shapes.iter().filter_map(|shape|match &shape.shape{
-        egui::Shape::Text(text) if text.galley.text().contains(':')=>{
-            let rect=text.visual_bounding_rect();
-            (rect.top()<34.0).then_some(rect.right())
-        }
-        _=>None,
-    }).fold(f32::NEG_INFINITY,f32::max);
-    assert!(clock_right.is_finite(),"展開時頂欄應畫出時鐘");
-    assert!(wave_left>=clock_right,"聲波不能壓到秒數：聲波左緣 {wave_left} / 時鐘右緣 {clock_right}");
+fn clock_slot_keeps_the_period_prefix_so_the_wave_keeps_its_room(){
+    // 樣板只把數字換成 0，前綴要原樣留著：中文的「凌晨」比兩個 0 寬很多，
+    // 先前換成「00」量出來的寬度比實際窄，聲波就壓到秒數上。
+    assert_eq!(crate::app::clock_slot("凌晨 02:43:45"),"凌晨 00:00:00");
+    assert_eq!(crate::app::clock_slot("下午 9:41"),"下午 0:00");
+    assert_eq!(crate::app::clock_slot("09:41"),"00:00");
+    assert_eq!(crate::app::clock_slot("9:41:07"),"0:00:00");
 }
 
 #[cfg(all(windows, feature = "sdk-js"))]

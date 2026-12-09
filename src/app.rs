@@ -4105,11 +4105,8 @@ impl App {
         let date_w = base.text_w("88月88日 週八", date_size, W::Regular);
         // 只把數字換成 0，前面的「凌晨」「上午」原樣留著：中文字和數字寬度差很多，
         // 先前用「00 00:00:00」當樣板量出來的寬度比實際窄，右邊的聲波就壓到秒數上。
-        let clock_slot: String = clock
-            .chars()
-            .map(|c| if c.is_ascii_digit() { '0' } else { c })
-            .collect();
-        let clock_w = paint::clock_width(base, &clock_slot, clock_size);
+        let slot = clock_slot(&clock);
+        let clock_w = paint::clock_width(base, &slot, clock_size);
         let battery_space=if show_battery {if bt_power.is_some(){34.0}else{24.0}}else{0.0};
         let group = battery_space + date_w + 8.0 + clock_w;
         // 聲波緊跟時鐘右側，先扣掉它要佔的寬度，右邊的重新整理與設定才不會被擠到。
@@ -4318,7 +4315,15 @@ impl App {
         self.hold_open || self.page==SHELF_PAGE && self.calendar.draft.is_none() && self.task_dialog.is_none()
     }
 
-    pub(crate) fn header_music_shift(&self)->f32 {
+    /// 頂欄時鐘的固定寬度樣板：數字一律換成 0，時段前綴（凌晨、上午、下午）原樣保留。
+/// 前綴也要一起量，否則中文字被當成兩個數字，量出來的寬度比實際窄。
+pub(crate) fn clock_slot(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_ascii_digit() { '0' } else { c })
+        .collect()
+}
+
+pub(crate) fn header_music_shift(&self)->f32 {
         if self.media.is_music() {28.0*smoothstep(0.0,0.65,self.hold_slot)}else{0.0}
     }
 
