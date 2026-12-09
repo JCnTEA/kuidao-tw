@@ -203,7 +203,7 @@ fn same_model(first: u16, second: u16) -> bool {
 }
 
 fn is_resolvable_address(address: u64, kind: BluetoothAddressType) -> bool {
-    // 藍芽隨機地址只有高兩位為 01 的一類可由配對端解析。
+    // 藍牙隨機地址只有高兩位為 01 的一類可由配對端解析。
     kind == BluetoothAddressType::Random && address >> 46 == 1
 }
 
