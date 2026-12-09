@@ -32,7 +32,7 @@ function refresh({ settings, today }) {
 | 結構化狀態卡和獨立詳情頁 · 測試版 | 清單使用 `"owner":"status"` 和 `"capabilities":["status.page","timer"]`，`refresh` 返回 `status`。可用 `statusLayout` 選擇組件、排序和樣式。 | 在島上翻頁查看，在「設定 → 頁面管理 → 狀態詳情」單獨啟停 |
 | 狀態頁組件與主題令牌 · 實驗 | 在狀態頁佈局中添加列表、迷你折線、多行說明和標籤，可設強調色、強調程度及島仔內置圖標 | 在狀態詳情頁查看 |
 | 自繪畫布 · 實驗 | 同時聲明 `status.page` 和 `status.canvas`，腳本返回畫布的圖元與樣式 | 可填滿狀態詳情頁或與標準組件混排 |
-| 實時狀態組件與敏感值 · 實驗 | 佈局選擇 `counter`、`clock`、`countdown`，由島仔計算實時讀數。金額等數據須標記 `sensitive:true`。 | 在狀態詳情頁查看，點擊暫時顯示敏感值 |
+| 實時狀態組件與敏感值 · 實驗 | 佈局選擇 `counter`、`clock`、`countdown`、`timer`，由島仔計算實時讀數。金額等數據須標記 `sensitive:true`。 | 在狀態詳情頁查看，點擊暫時顯示敏感值 |
 | 狀態詳情交互 · 實驗 | 同時聲明 `action` 和 `status.page`。可使用按鈕、文本表單、可點的列表項，以及宿主的打開連結和複製動作 | 在狀態詳情輸入內容或點擊操作 |
 | 可編輯獨立模塊 · 待宿主實現 | 清單聲明 module 與按鈕 `actions:["save"]`。示意 `function action(i){return {page:{kind:"detail",text:i.form.text},storage:{note:i.form.text}}}` | 島上功能欄查看、編輯，側欄調偏好，頁面管理啟停 |
 | 日程來源 · 待宿主實現 | `function refresh(i){return {calendar:[{id:"anniversary",title:i.settings.title,date:i.settings.target}]}}` | 日程裡的來源，按來源和條目 ID 更新 |
@@ -74,7 +74,7 @@ action 接收按鈕 ID 和表單值，event 接收事件名和事件數據。兩
 
 ### 島上常駐位（實驗）
 
-插件保留原有歸屬和對應輸出能力，並在清單增加 `island.pinned`。`pinned.text` 最長 12 字，`value` 可用數字、最多 24 字的文字、`{counter:{…}}` 或 `{countdown:{…}}`。實時參數與狀態頁共用，由宿主按需重繪。`icon` 可選 `clock`、`chart`、`coin`、`calendar`、`cup`、`cloud`。通過 `pinned.sensitive:true` 隱藏值，計數器自身的 `sensitive:true` 也會生效。
+插件保留原有歸屬和對應輸出能力，並在清單增加 `island.pinned`。`pinned.text` 最長 12 字，`value` 可用數字、最多 24 字的文字、`{counter:{…}}`、`{countdown:{…}}` 或 `{timer:{…}}`。實時參數與狀態頁共用，由宿主按需重繪。`icon` 可選 `clock`、`chart`、`coin`、`calendar`、`cup`、`cloud`。通過 `pinned.sensitive:true` 隱藏值，計數器自身的 `sensitive:true` 也會生效。
 
 同時聲明 `status.canvas` 後，也可返回 `pinned.canvas` 對象或對象數組。同一插件有多張常駐畫布時，每八秒切換一張。
 
@@ -210,6 +210,7 @@ JS 清單使用 `"owner":"status"`，能力列出 `status.page`。可選的 `tim
 | `counter` | 跳動數字，每項填 `start_value`、`per_second`、`start_at`（Unix 秒）及 `decimals`（0 至 4）。可用 `until`（Unix 秒）在終點停住，可加 `prefix`、`suffix`（各最多 12 字）及 `sensitive:true` |
 | `clock` | 時鐘，每項填 `label`、`utc_offset_minutes`（–840 至 +840）及 `format`（`HH:mm` 或 `HH:mm:ss`） |
 | `countdown` | 倒計時，每項填 `label`、`target_at`（Unix 秒）及 `format`（`d天 HH:mm` 或 `HH:mm:ss`）。分鐘格式向上取整，到時顯示 `done_label`，省略時顯示「已結束」 |
+| `timer` | 正計時（碼錶），每項填 `label`、`started_at`（Unix 秒）及可選的 `stopped_at`（停止那一刻，寫了就定住不動）。`format` 選 `MM:SS`（不滿一小時只顯示分秒，預設）或 `HH:MM:SS` |
 | `observed_at`、`expires_at` | 可選的 Unix 秒，分別表示觀察和過期時間。觀察時間須早於或等於過期時間，到了過期時間會撤下舊讀數 |
 
 #### 自定義詳情頁佈局
@@ -249,7 +250,7 @@ JS 清單使用 `"owner":"status"`，能力列出 `status.page`。可選的 `tim
 | `updated_at` | 顯示 `observed_at` |
 | `actions` | 顯示 `actions` 中的按鈕，需要 `action` 能力 |
 | `fields` | 顯示 `fields` 中的文字方塊，需要 `action` 能力 |
-| `counter`、`clock`、`countdown` | 用對應的字段在宿主計算讀數。按秒或分鐘的邊界重繪，腳本按原週期刷新 |
+| `counter`、`clock`、`countdown`、`timer` | 用對應的字段在宿主計算讀數。按秒或分鐘的邊界重繪，腳本按原週期刷新 |
 | `canvas` | 繪製返回值中與 `status` 同級的 `canvas`，需要 `status.canvas` 能力 |
 
 `style` 可以省略。強調色 `accent` 使用六位 `#RRGGBB`，島仔按實際底色校正到至少 3:1，省略時沿用島仔預設狀態色。間距 `density` 可選 `comfortable`（預設）或 `compact`。緊湊模式最多顯示 3 項列表、2 行說明、3 個標籤。背景 `surface` 可選 `card`（預設）或 `plain`。強調程度 `emphasis` 可選 `normal`（預設）或 `strong`，作用於狀態標題和折線。`icon` 可將島仔內置的 `battery`、`cup`、`clock`、`chart`、`cloud` 或 `calendar` 圖標放到狀態標題旁。

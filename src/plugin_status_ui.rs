@@ -470,8 +470,10 @@ fn component_height(
             };
             count.div_ceil(columns) as f32 * BADGE_ROW_HEIGHT
         }
-        StatusComponent::Counter {} | StatusComponent::Clock {} | StatusComponent::Countdown {} => {
-            metric_row_height(density)
+        StatusComponent::Counter {}
+        | StatusComponent::Clock {}
+        | StatusComponent::Countdown {}
+        | StatusComponent::Timer {} => metric_row_height(density),
         }
         StatusComponent::Canvas {} => status.and_then(|status| status.canvas.as_ref())
             .map_or(40.0, |canvas| canvas.height),
@@ -505,6 +507,7 @@ fn components_with_data<'a>(
                 StatusComponent::Counter {} => occurrence < status.counter.len(),
                 StatusComponent::Clock {} => occurrence < status.clock.len(),
                 StatusComponent::Countdown {} => occurrence < status.countdown.len(),
+                StatusComponent::Timer {} => occurrence < status.timer.len(),
                 StatusComponent::Canvas {} => status.canvas.is_some(),
             });
             visible.then_some((component, occurrence))
@@ -729,6 +732,11 @@ fn draw_components(
             }
             StatusComponent::Countdown {} => {
                 let value = &status.countdown[index];
+                draw_realtime(c, x, center_y, Some(&value.label), &value.value_at(now));
+                repaint_realtime(c, [x, y, TEXT_RIGHT - x, height], clock, value.repaint_at(now));
+            }
+            StatusComponent::Timer {} => {
+                let value = &status.timer[index];
                 draw_realtime(c, x, center_y, Some(&value.label), &value.value_at(now));
                 repaint_realtime(c, [x, y, TEXT_RIGHT - x, height], clock, value.repaint_at(now));
             }

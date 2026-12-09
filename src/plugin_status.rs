@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 
 #[path = "plugin_status_realtime.rs"]
 mod realtime;
-pub(crate) use realtime::{CountdownFormat, StatusClock, StatusCountdown, StatusCounter};
+pub(crate) use realtime::{
+    CountdownFormat, StatusClock, StatusCountdown, StatusCounter, StatusTimer, TimerFormat,
+};
 
 pub(super) const MAX_ITEMS: usize = 8;
 const MAX_REALTIME: usize = 4;
@@ -55,6 +57,8 @@ pub(crate) struct PluginStatus {
     pub clock: Vec<StatusClock>,
     #[serde(default, deserialize_with = "realtime::one_or_many")]
     pub countdown: Vec<StatusCountdown>,
+    #[serde(default, deserialize_with = "realtime::one_or_many")]
+    pub timer: Vec<StatusTimer>,
     pub alert: Option<String>,
     pub observed_at: Option<i64>,
     pub expires_at: Option<i64>,
@@ -214,12 +218,16 @@ pub(crate) enum StatusComponent {
     Counter {},
     Clock {},
     Countdown {},
+    Timer {},
     Canvas {},
 }
 
 impl StatusComponent {
     fn is_realtime(self) -> bool {
-        matches!(self, Self::Counter {} | Self::Clock {} | Self::Countdown {})
+        matches!(
+            self,
+            Self::Counter {} | Self::Clock {} | Self::Countdown {} | Self::Timer {}
+        )
     }
 }
 
@@ -363,6 +371,8 @@ impl PluginStatus {
             && self.clock.iter().all(StatusClock::valid)
             && self.countdown.len() <= MAX_REALTIME
             && self.countdown.iter().all(StatusCountdown::valid)
+            && self.timer.len() <= MAX_REALTIME
+            && self.timer.iter().all(StatusTimer::valid)
             && self.note.as_deref().is_none_or(valid_note)
             && self.tags.len() <= 4
             && self.tags.iter().all(|tag| valid_text(tag, 8))
@@ -579,6 +589,7 @@ mod tests {
                        "decimals":2,"prefix":"¥","sensitive":true},
             "clock":[{"label":"東京","utc_offset_minutes":540,"format":"HH:mm:ss"}],
             "countdown":{"label":"倒數","target_at":100,"format":"d天 HH:mm","done_label":"到了"},
+            "timer":{"label":"計時","started_at":100,"format":"MM:SS"},
             "items":[{"label":"便籤","action":"delete-1","sensitive":true}],
             "series":[1, 2],"series_label":"走勢"
         });
@@ -596,6 +607,9 @@ mod tests {
         assert_eq!(status.countdown[0].value_at(100), "到了");
         assert_eq!(status.countdown[0].value_at(101), "到了");
         assert_eq!(status.countdown[0].repaint_at(101), None);
+        assert_eq!(status.timer[0].value_at(754), "10:54");
+        assert_eq!(status.timer[0].value_at(3700), "1:00:00");
+        assert_eq!(status.timer[0].repaint_at(754), Some(755));
 
         for (key, value) in [
             ("counter", json!(vec![input["counter"].clone(); 5])),
@@ -603,6 +617,8 @@ mod tests {
             ("counter", json!({"start_value":0, "per_second":1, "start_at":2, "decimals":5})),
             ("clock", json!({"label":"城市","utc_offset_minutes":841,"format":"HH:mm"})),
             ("countdown", json!({"label":"倒數","target_at":-1,"format":"HH:mm:ss"})),
+            ("timer", json!({"label":"計時","started_at":100,"stopped_at":99})),
+            ("timer", json!({"label":"計時","started_at":100,"format":"HH:mm"})),
             ("series_label", json!("測".repeat(13))),
             ("items", json!([{"label":"便籤","action":"刪除\n便籤"}])),
         ] {

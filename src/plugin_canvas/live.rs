@@ -1,7 +1,7 @@
 //! 畫布中儲存的實時值、動畫與交互聲明。
 
 use super::{Color, Num};
-use crate::plugin_status::CountdownFormat;
+use crate::plugin_status::{CountdownFormat, TimerFormat};
 use chrono_tz::Tz;
 use serde::Deserialize;
 
@@ -14,6 +14,7 @@ const MAX_TIMESTAMP: i64 = 253_402_300_799;
 pub(crate) enum Binding {
     Counter { counter: Counter },
     Countdown { countdown: Countdown },
+    Timer { timer: Timer },
     Progress { progress: [i64; 2] },
     ClockAngle { clock_angle: ClockAngle },
     Now { now: NowFormat, zone: Option<Tz> },
@@ -41,6 +42,12 @@ impl Binding {
                         .is_finite()
             }
             Self::Countdown { countdown } => timestamp(countdown.target_at),
+            Self::Timer { timer } => {
+                timestamp(timer.started_at)
+                    && timer
+                        .stopped_at
+                        .is_none_or(|at| timestamp(at) && at >= timer.started_at)
+            }
             Self::Progress {
                 progress: [start, end],
             } => timestamp(*start) && timestamp(*end) && start < end,
@@ -65,6 +72,16 @@ pub(crate) struct Counter {
 pub(crate) struct Countdown {
     pub target_at: i64,
     pub format: CountdownFormat,
+}
+
+/// 島上常駐的正計時：暫停時 `stopped_at` 有值，數字就定住不動。
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Timer {
+    pub started_at: i64,
+    pub stopped_at: Option<i64>,
+    #[serde(default)]
+    pub format: TimerFormat,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

@@ -80,6 +80,14 @@ impl Binding {
                     next_second: countdown.format.repaint_at(second, left),
                 }
             }
+            Self::Timer { timer } => {
+                let elapsed = (timer.stopped_at.unwrap_or(second) - timer.started_at).max(0);
+                Sample {
+                    numeric: Some(elapsed as f64),
+                    text: timer.format.value(elapsed),
+                    next_second: timer.stopped_at.is_none().then_some(second + 1),
+                }
+            }
             Self::Progress {
                 progress: [start, end],
             } => {

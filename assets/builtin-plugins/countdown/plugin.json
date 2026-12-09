@@ -1,9 +1,9 @@
 {
   "id": "tw.kuidao.countdown",
-  "name": "倒數計時器",
-  "titleAccent": "計時器",
+  "name": "計時器",
+  "titleAccent": "計時",
   "author": "島仔",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",
@@ -17,31 +17,47 @@
     "action",
     "storage"
   ],
-  "refreshSeconds": 86400,
-  "dataVersion": 1,
+  "refreshSeconds": 3600,
+  "dataVersion": 2,
   "permissions": {},
   "settings": [
     {
       "key": "title",
       "label": "名稱",
       "type": "text",
-      "default": "倒數計時"
+      "default": "專注"
+    },
+    {
+      "key": "mode",
+      "label": "計時方式",
+      "type": "choice",
+      "default": "up",
+      "choices": [
+        {
+          "value": "up",
+          "label": "正計時，從零開始"
+        },
+        {
+          "value": "down",
+          "label": "倒數到指定時間"
+        }
+      ]
     },
     {
       "key": "date",
-      "label": "日期",
+      "label": "日期（倒數用）",
       "type": "date",
       "default": "2026-12-31"
     },
     {
       "key": "time",
-      "label": "時間",
+      "label": "時間（倒數用）",
       "type": "time",
       "default": "23:59"
     },
     {
       "key": "format",
-      "label": "顯示格式",
+      "label": "倒數顯示格式",
       "type": "choice",
       "default": "d天 HH:mm",
       "choices": [
@@ -66,6 +82,9 @@
     "components": [
       {
         "type": "state"
+      },
+      {
+        "type": "timer"
       },
       {
         "type": "countdown"

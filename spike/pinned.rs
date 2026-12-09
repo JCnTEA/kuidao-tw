@@ -2,7 +2,7 @@ use super::{fail, fs, valid_id, LocalPlugins, Path, Result, Surface};
 use crate::{
     plugin_canvas::Canvas,
     plugin_canvas_ui::{self, CanvasTheme},
-    plugin_status::{StatusCountdown, StatusCounter},
+    plugin_status::{StatusCountdown, StatusCounter, StatusTimer},
 };
 use serde::Deserialize;
 use std::{
@@ -88,6 +88,7 @@ enum PinnedValue {
 enum LiveValue {
     Counter(StatusCounter),
     Countdown(StatusCountdown),
+    Timer(StatusTimer),
 }
 
 fn valid_text(text: &str, max: usize) -> bool {
@@ -106,6 +107,7 @@ impl Pinned {
                 PinnedValue::Number(number) => number.is_finite(),
                 PinnedValue::Live(LiveValue::Counter(counter)) => counter.valid(),
                 PinnedValue::Live(LiveValue::Countdown(countdown)) => countdown.valid(),
+                PinnedValue::Live(LiveValue::Timer(timer)) => timer.valid(),
             })
     }
 
@@ -140,7 +142,7 @@ impl Pinned {
         }
         if !self.sensitive && match &self.value {
             Some(PinnedValue::Live(LiveValue::Counter(counter))) => !counter.sensitive,
-            Some(PinnedValue::Live(LiveValue::Countdown(_))) => true,
+            Some(PinnedValue::Live(LiveValue::Countdown(_) | LiveValue::Timer(_))) => true,
             _ => false,
         } {
             return 156.0;
@@ -183,6 +185,9 @@ impl Pinned {
                     Some(countdown.value_at(second)),
                     countdown.repaint_at(second),
                 ),
+                Some(PinnedValue::Live(LiveValue::Timer(timer))) => {
+                    (Some(timer.value_at(second)), timer.repaint_at(second))
+                }
             };
             (title, value, next)
         };
@@ -811,6 +816,21 @@ mod tests {
         assert_eq!(countdown.display(now).1, Some(Duration::from_millis(750)));
         assert_eq!(countdown.display(done).0.value.as_deref(), Some("已下班"));
         assert!(countdown.display(done).1.is_none());
+
+        // 正計時從零往上數；暫停後數字定住、不再要求重繪。
+        let timer: Pinned =
+            serde_json::from_value(json!({"text":"專注","value":{"timer":{
+                "label":"計時","started_at":40,"format":"MM:SS"
+            }}}))?;
+        assert_eq!(timer.display(now).0.value.as_deref(), Some("01:00"));
+        assert_eq!(timer.display(now).1, Some(Duration::from_millis(750)));
+        assert_eq!(timer.display(done).0.value.as_deref(), Some("01:02"));
+        let paused: Pinned =
+            serde_json::from_value(json!({"text":"專注","value":{"timer":{
+                "label":"計時","started_at":40,"stopped_at":100
+            }}}))?;
+        assert_eq!(paused.display(done).0.value.as_deref(), Some("01:00"));
+        assert!(paused.display(done).1.is_none());
         Ok(())
     }
 

@@ -212,3 +212,44 @@ fn sdk_spike_canvas_bounds_live_declarations() {
     assert!(with_nodes(json!(vec![hit; 65])).is_err());
     assert!(with_nodes(json!([{"rect":[0,0,1,1],"hit":{"copy":"島".repeat(2001)}}])).is_err());
 }
+
+#[test]
+fn island_timer_binding_counts_up_and_freezes_when_paused() {
+    let canvas = Canvas::parse(json!({
+        "height":22,
+        "binds":{"elapsed":{"timer":{"started_at":1000,"stopped_at":null,"format":"MM:SS"}}},
+        "nodes":[{"text":"{elapsed}","at":[0,14],"size":12}]
+    }))
+    .unwrap();
+    let text_at = |canvas: &Canvas, second: i64| {
+        let (evaluated, delay) = canvas.evaluate(chrono::DateTime::from_timestamp(second, 0).unwrap(), 1.0);
+        let Kind::Text { text, .. } = &evaluated.nodes[0].kind else {
+            panic!("缺少文字節點")
+        };
+        (text.clone(), delay)
+    };
+    assert_eq!(text_at(&canvas, 1754), ("12:34".to_string(), Some(std::time::Duration::from_secs(1))));
+    assert_eq!(text_at(&canvas, 4754).0, "1:02:34");
+
+    let paused = Canvas::parse(json!({
+        "height":22,
+        "binds":{"elapsed":{"timer":{"started_at":1000,"stopped_at":1620}}},
+        "nodes":[{"text":"{elapsed}","at":[0,14],"size":12}]
+    }))
+    .unwrap();
+    assert_eq!(text_at(&paused, 5000), ("10:20".to_string(), None));
+
+    // 暫停時間早於起算點、或起算點不合理都要被擋下。
+    for timer in [
+        json!({"started_at":1000,"stopped_at":900}),
+        json!({"started_at":-1}),
+        json!({"started_at":1000,"format":"HH:mm"}),
+    ] {
+        assert!(Canvas::parse(json!({
+            "height":22,
+            "binds":{"elapsed":{"timer":timer}},
+            "nodes":[{"text":"{elapsed}","at":[0,14],"size":12}]
+        }))
+        .is_err());
+    }
+}

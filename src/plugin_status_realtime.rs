@@ -198,3 +198,65 @@ impl CountdownFormat {
         })
     }
 }
+
+/// 正計時（碼錶）。`started_at` 是起算的 Unix 秒，`stopped_at` 有值代表暫停，
+/// 宿主一律用「當下或暫停那一刻」減去起點算秒數，所以暫停不動、繼續再往下跑。
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StatusTimer {
+    pub label: String,
+    started_at: i64,
+    stopped_at: Option<i64>,
+    #[serde(default)]
+    format: TimerFormat,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+pub(crate) enum TimerFormat {
+    /// 不滿一小時只顯示 `MM:SS`，滿一小時才長出小時位。
+    #[default]
+    #[serde(rename = "MM:SS")]
+    Auto,
+    #[serde(rename = "HH:MM:SS")]
+    HourMinute,
+}
+
+impl StatusTimer {
+    pub(crate) fn valid(&self) -> bool {
+        valid_text(&self.label, 28)
+            && valid_timestamp(self.started_at)
+            && self
+                .stopped_at
+                .is_none_or(|at| valid_timestamp(at) && at >= self.started_at)
+    }
+
+    pub(crate) fn elapsed_at(&self, now: i64) -> i64 {
+        (self.stopped_at.unwrap_or(now) - self.started_at).max(0)
+    }
+
+    pub(crate) fn value_at(&self, now: i64) -> String {
+        self.format.value(self.elapsed_at(now))
+    }
+
+    pub(crate) fn repaint_at(&self, now: i64) -> Option<i64> {
+        // 暫停後不再走秒；跑動時每秒重繪一次。
+        self.stopped_at.is_none().then_some(now + 1)
+    }
+}
+
+impl TimerFormat {
+    pub(crate) fn value(self, seconds: i64) -> String {
+        match self {
+            TimerFormat::Auto if seconds >= 3600 => {
+                format!("{}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)
+            }
+            TimerFormat::Auto => format!("{:02}:{:02}", seconds / 60, seconds % 60),
+            TimerFormat::HourMinute => format!(
+                "{:02}:{:02}:{:02}",
+                seconds / 3600,
+                seconds / 60 % 60,
+                seconds % 60
+            ),
+        }
+    }
+}
