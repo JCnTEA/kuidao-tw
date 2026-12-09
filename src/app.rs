@@ -2401,8 +2401,7 @@ impl App {
         if self.island_lyrics_active() {
             (self.lyric_bar_width(),BAR_H)
         } else if self.effective_minimal()&&self.notification_bell().is_none() {
-            // 專注計時中不套用極簡：4.5 點細條畫不出番茄和 mm:ss，倒數會整條看不到。
-            if self.pomo.running {(self.resident.target.width.min(self.resident_limit()),BAR_H)} else {(BAR_W_MIN,BAR_H_MIN)}
+            (BAR_W_MIN, BAR_H_MIN)
         } else {
             (self.resident.target.width.min(self.resident_limit()), BAR_H)
         }
@@ -4141,7 +4140,7 @@ impl App {
         });
         let clock_clearance=if resident_day.is_some(){layout.date_group_clearance()}else{layout.clearance(bar::CLOCK)};
 
-        if self.effective_minimal() && self.notification_bell().is_none() && p < 0.02 && !self.pomo.running { return; }
+        if self.effective_minimal() && self.notification_bell().is_none() && p < 0.02 { return; }
         // 電池：位置/大小連續插值
         let bk = lerp(1.0, 0.8*fit, m);
         let bpos = (lerp(pb.0, hb.0, m), lerp(pb.1, hb.1, m));
