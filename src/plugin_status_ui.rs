@@ -474,7 +474,6 @@ fn component_height(
         | StatusComponent::Clock {}
         | StatusComponent::Countdown {}
         | StatusComponent::Timer {} => metric_row_height(density),
-        }
         StatusComponent::Canvas {} => status.and_then(|status| status.canvas.as_ref())
             .map_or(40.0, |canvas| canvas.height),
     }
