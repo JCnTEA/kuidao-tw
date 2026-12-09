@@ -4,7 +4,7 @@ version = "0.8.5"
 edition = "2021"
 license = "MIT"
 description = "鬼島：Windows 桌面夥伴與資訊島"
-repository = "https://github.com/Renly1994/xiaotang-daozai"
+repository = "https://github.com/JCnTEA/kuidao-tw"
 default-run = "kuidao"
 
 [lib]

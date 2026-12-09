@@ -1,0 +1,35 @@
+﻿# 程式碼品質檢查
+# 目前為「觀察模式」：格式與 Clippy 的結果只輸出到日誌，不阻斷 PR。
+# 轉為硬門禁（移除 continue-on-error）的前置條件：
+#   1. 先在本地執行一次 `cargo fmt --all`，把既有格式偏差一次清掉，再提交成獨立 commit；
+#   2. 把 Clippy 警告分主題（too_many_arguments / large_enum_variant / dead_code 等）逐批清到 0；
+#   3. 兩者都綠後，再對 fmt 與 clippy 分別移除 continue-on-error。
+name: 程式碼品質
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: windows-latest
+    env:
+      CARGO_BUILD_JOBS: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安裝 Rust stable 與 Clippy
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup component add clippy rustfmt --toolchain stable
+
+      - name: 格式檢查（觀察模式）
+        continue-on-error: true
+        run: cargo +stable fmt --all --check
+
+      - name: Clippy 靜態檢查（觀察模式）
+        continue-on-error: true
+        run: cargo +stable clippy --locked --lib --bins --features record,sdk-js,sdk-material --target x86_64-pc-windows-msvc --message-format short
