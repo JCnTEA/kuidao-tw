@@ -232,10 +232,24 @@ impl<'a> Card<'a> {
 
     /// 單一數字（0–9）的七段字形，左上角 (x, y)，字高 `size`。
     fn digit(&self, d: u8, x: f32, y: f32, size: f32, stroke: f32, color: Color32) {
-        let w = size * 0.55;
+        // 1 的字寬較窄，其餘等寬，整組看起來才不會忽寬忽窄。
+        let w = digit_advance(d, size);
         let p = stroke * 0.5;
         let (l, r) = (x + p, x + w - p);
         let (t, b, m) = (y + p, y + size - p, y + size * 0.5);
+        // 1 只用到七段裡的右側兩段，照原樣畫會黏在格子最右邊、和後面的百分號貼在一起，
+        // 看起來像掉了一個字。改成置中的直豎加左上一撇，字寬也一起收窄。
+        if d == 1 {
+            let cx = x + w * 0.5;
+            self.bar((cx, t), (cx, b), stroke, color);
+            self.seg(
+                (cx - size * 0.16, t + size * 0.28),
+                (cx, t + size * 0.02),
+                stroke * 0.9,
+                color,
+            );
+            return;
+        }
         // a 上、b 右上、c 右下、d 下、e 左下、f 左上、g 中
         let segs: [(bool, (f32, f32), (f32, f32)); 7] = [
             (d != 1 && d != 4, (l, t), (r, t)),
@@ -264,16 +278,12 @@ impl<'a> Card<'a> {
     /// 小字號的系統字型會被回退字體換成窄高數字，和圖示疊成一團，這裡完全不經過字型排版。
     pub fn volume_number(&self, cx: f32, top: f32, value: u32, size: f32, color: Color32) {
         let stroke = (size * 0.17).max(1.2);
-        let digit_w = size * 0.55;
-        let gap = size * 0.22;
-        let pct_w = size * 0.62;
-        let digits: Vec<u8> = value.to_string().bytes().map(|b| b - b'0').collect();
-        let total = pct_w + gap + digits.len() as f32 * digit_w + digits.len().saturating_sub(1) as f32 * gap;
+        let (total, slots) = volume_number_layout(value, size);
         let x0 = cx - total / 2.0;
-        for (i, d) in digits.iter().enumerate() {
-            self.digit(*d, x0 + i as f32 * (digit_w + gap), top, size, stroke, color);
+        for (d, dx) in slots {
+            self.digit(d, x0 + dx, top, size, stroke, color);
         }
-        self.percent(x0 + total - pct_w, top, size, stroke, color);
+        self.percent(x0 + total - percent_width(size), top, size, stroke, color);
     }
     /// 整圈描邊，線寬以半徑為中線向內外各佔一半，和 [`Self::arc`] 的弧線完全重合。
     /// （`ring` 用的 `circle_stroke` 把線寬整個畫在半徑外側，做進度環的軌道會和弧錯開半個線寬。）
@@ -1089,6 +1099,63 @@ pub fn file_glyph(c: &Card, kind: FileKind, cx: f32, cy: f32, size: f32) {
 }
 
 const YELLOW_SOFT: Color32 = Color32::from_rgb(255, 214, 92);
+
+/// 向量數字的字寬：1 較窄，其餘等寬。
+fn digit_advance(d: u8, size: f32) -> f32 {
+    if d == 1 {
+        size * 0.30
+    } else {
+        size * 0.55
+    }
+}
+
+fn digit_gap(size: f32) -> f32 {
+    size * 0.22
+}
+
+fn percent_width(size: f32) -> f32 {
+    size * 0.62
+}
+
+/// 音量百分比的整組寬度與每個數字的位置（相對整組左緣），繪製與測試共用同一份計算。
+pub(crate) fn volume_number_layout(value: u32, size: f32) -> (f32, Vec<(u8, f32)>) {
+    let gap = digit_gap(size);
+    let digits: Vec<u8> = value.to_string().bytes().map(|b| b - b'0').collect();
+    let mut x = 0.0;
+    let mut slots = Vec::with_capacity(digits.len());
+    for (i, d) in digits.iter().enumerate() {
+        if i > 0 {
+            x += gap;
+        }
+        slots.push((*d, x));
+        x += digit_advance(*d, size);
+    }
+    (x + gap + percent_width(size), slots)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn digit_one_takes_a_narrow_slot_and_stays_inside_it() {
+        let size = 20.0;
+        let (_, slots) = volume_number_layout(11, size);
+        assert_eq!(slots.len(), 2);
+        assert!((slots[1].1 - slots[0].1 - (digit_advance(1, size) + digit_gap(size))).abs() < 0.001);
+        assert!(digit_advance(1, size) < digit_advance(8, size), "1 要比其他數字窄");
+    }
+
+    #[test]
+    fn volume_width_grows_with_the_number_of_digits() {
+        let size = 20.0;
+        let (one, _) = volume_number_layout(1, size);
+        let (ten, _) = volume_number_layout(10, size);
+        let (hundred, _) = volume_number_layout(100, size);
+        assert!(one < ten && ten < hundred, "位數越多整組越寬");
+        assert!((one - (digit_advance(1, size) + digit_gap(size) + percent_width(size))).abs() < 0.001);
+    }
+}
 
 
 // 時段文字弱化，數字保持原有字號與字重。

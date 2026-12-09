@@ -11731,6 +11731,21 @@ fn performance_morph_film() {
     }
 }
 
+#[test]
+fn sound_wave_keeps_clear_of_the_clock_when_period_and_seconds_are_on(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    h.media=crate::smtc::NowPlaying{title:"Track".into(),artist:"Artist".into(),playing:true,duration:120.0,..Default::default()};
+    h.app.settings.clock_period=1;h.app.settings.clock_seconds=true;
+    h.hover(Pos2::new(WIN_W/2.0,12.0),1.2);
+    // 頂欄時鐘的實際右緣；藥丸那顆在左邊，取最右邊那個就是頂欄的。
+    let clock_right=h.shapes.iter().filter_map(|shape|match &shape.shape{
+        egui::Shape::Text(text) if text.galley.text().contains(':')=>Some(text.visual_bounding_rect().right()),
+        _=>None,
+    }).fold(f32::NEG_INFINITY,f32::max);
+    assert!(clock_right.is_finite(),"展開時頂欄應畫出時鐘");
+    assert!(h.app.header_music_x-7.0>=clock_right,"聲波不能壓到秒數：聲波中心 {} / 時鐘右緣 {clock_right}",h.app.header_music_x);
+}
+
 #[cfg(all(windows, feature = "sdk-js"))]
 #[path = "plugin_status_ui_tests.rs"]
 mod plugin_status_ui_tests;

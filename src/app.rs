@@ -4103,13 +4103,13 @@ impl App {
         // 日期與時鐘用固定字寬版面：每個分鐘的數字寬度不同，若直接量實際文字，
         // 整組日期時間會隨 09:41、15:12 或 12 小時制的位數左右跳動。
         let date_w = base.text_w("88月88日 週八", date_size, W::Regular);
-        let clock_slot = match (clock.contains(' '), self.settings.clock_seconds) {
-            (true, true) => "00 00:00:00",
-            (true, false) => "00 00:00",
-            (false, true) => "00:00:00",
-            (false, false) => "00:00",
-        };
-        let clock_w = paint::clock_width(base, clock_slot, clock_size);
+        // 只把數字換成 0，前面的「凌晨」「上午」原樣留著：中文字和數字寬度差很多，
+        // 先前用「00 00:00:00」當樣板量出來的寬度比實際窄，右邊的聲波就壓到秒數上。
+        let clock_slot: String = clock
+            .chars()
+            .map(|c| if c.is_ascii_digit() { '0' } else { c })
+            .collect();
+        let clock_w = paint::clock_width(base, &clock_slot, clock_size);
         let battery_space=if show_battery {if bt_power.is_some(){34.0}else{24.0}}else{0.0};
         let group = battery_space + date_w + 8.0 + clock_w;
         // 聲波緊跟時鐘右側，先扣掉它要佔的寬度，右邊的重新整理與設定才不會被擠到。
