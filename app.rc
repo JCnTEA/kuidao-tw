@@ -19,8 +19,8 @@ BEGIN
             VALUE "InternalName", "Kuidao"
             VALUE "OriginalFilename", "kuidao.exe"
             VALUE "ProductName", "鬼島 Kuidao"
-            VALUE "ProductVersion", "0.8.5.15"
-            VALUE "FileVersion", "0.8.5.15"
+            VALUE "ProductVersion", "0.8.5.16"
+            VALUE "FileVersion", "0.8.5.16"
         END
     END
     BLOCK "VarFileInfo"
