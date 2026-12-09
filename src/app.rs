@@ -584,6 +584,14 @@ impl Phase {
     }
 }
 
+/// 頂欄時鐘的固定寬度樣板：數字一律換成 0，時段前綴（凌晨、上午、下午）原樣保留。
+/// 前綴也要一起量，否則中文字被當成兩個數字，量出來的寬度比實際窄。
+pub(crate) fn clock_slot(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_ascii_digit() { '0' } else { c })
+        .collect()
+}
+
 pub(crate) struct Pomo {
     pub phase: Phase,
     pub remaining: f32,
@@ -4315,15 +4323,7 @@ impl App {
         self.hold_open || self.page==SHELF_PAGE && self.calendar.draft.is_none() && self.task_dialog.is_none()
     }
 
-    /// 頂欄時鐘的固定寬度樣板：數字一律換成 0，時段前綴（凌晨、上午、下午）原樣保留。
-/// 前綴也要一起量，否則中文字被當成兩個數字，量出來的寬度比實際窄。
-pub(crate) fn clock_slot(text: &str) -> String {
-    text.chars()
-        .map(|c| if c.is_ascii_digit() { '0' } else { c })
-        .collect()
-}
-
-pub(crate) fn header_music_shift(&self)->f32 {
+    pub(crate) fn header_music_shift(&self)->f32 {
         if self.media.is_music() {28.0*smoothstep(0.0,0.65,self.hold_slot)}else{0.0}
     }
 
