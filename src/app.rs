@@ -4112,8 +4112,10 @@ impl App {
         let clock_w = paint::clock_width(base, clock_slot, clock_size);
         let battery_space=if show_battery {if bt_power.is_some(){34.0}else{24.0}}else{0.0};
         let group = battery_space + date_w + 8.0 + clock_w;
+        // 聲波緊跟時鐘右側，先扣掉它要佔的寬度，右邊的重新整理與設定才不會被擠到。
+        let music_reserve=if self.media.is_music() {26.0}else{0.0};
         // 頂欄共用行程「新增」和天氣「重新整理」之間的空間，切頁時日期和時鐘保持原位。
-        let (left,right)=(155.0,300.0-self.header_music_shift());
+        let (left,right)=(155.0,300.0-self.header_music_shift()-music_reserve);
         // 直接過渡時鐘實際需要移動的距離，避免先等邊界追上，再在最後幾幀擠動文字。
         let ctx=base.ui.ctx();
         let target_fit=((right-left)/group).min(1.0);

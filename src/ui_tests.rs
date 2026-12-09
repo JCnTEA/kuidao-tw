@@ -159,11 +159,12 @@ fn weather_content_tap_switches_both_ways_with_a_short_transition(){
 #[test]
 fn weather_content_tap_keeps_other_controls_independent(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
-    for (x,y,target) in [(375.0,crate::app::WEATHER_H-7.0,8),(394.0,18.0,8),(367.0,18.0,0),(398.0,68.0,crate::app::PERFORMANCE_PAGE),(20.0,68.0,6)] {
+    for (x,y,target) in [(Some(375.0),crate::app::WEATHER_H-7.0,8),(Some(394.0),18.0,8),(None,18.0,0),(Some(398.0),68.0,crate::app::PERFORMANCE_PAGE),(Some(20.0),68.0,6)] {
         let mut h=H::new();h.app.settings.pet=false;
         h.media=crate::smtc::NowPlaying{source:"cloudmusic.exe".into(),title:"歌曲".into(),artist:"歌手".into(),playing:true,..Default::default()};
         h.app.weather.snapshot=Some(crate::weather::Snapshot{place:"杭州".into(),temp:19.0,..Default::default()});
-        h.app.show_page(8);h.hover(H::local(250.0,65.0),1.0);h.click(H::local(x,y));
+        h.app.show_page(8);h.hover(H::local(250.0,65.0),1.0);
+        let x=x.unwrap_or(h.app.header_music_x);h.click(H::local(x,y));
         assert!(!h.app.weather.solar_open,"操作 ({x},{y}) 不應觸發日照切換");
         assert_eq!(h.app.page(),target,"操作 ({x},{y}) 的頁面跳轉應保持不變");
         if y>200.0 {assert!(h.cmds.contains(&crate::app::Cmd::OpenUrl("https://open-meteo.com/".into())));}
@@ -3143,10 +3144,14 @@ fn hold_open_header_controls_do_not_overlap_during_page_transitions() {
     h.click(H::local(367.0,118.0));
     h.hover(H::local(367.0,18.0),0.4);
     assert!(!rect(&h,"m-volume-surface").unwrap().intersects(rect(&h,"hold-open").unwrap()));
+    // 聲波站在時鐘右側，右上角留給圖釘與音量浮條，兩者不應再搶同一塊。
+    let bars=rect(&h,"header-music").unwrap();
+    assert!(!bars.intersects(rect(&h,"hold-open").unwrap()));
+    assert!(!bars.intersects(rect(&h,"m-volume-surface").unwrap()));
     h.click(rect(&h,"hold-open").unwrap().center());
     h.hover(H::local(367.0,18.0),0.5);
     assert!(rect(&h,"hold-open").is_none());
-    assert!((rect(&h,"header-music").unwrap().center().x-H::local(367.0,18.0).x).abs()<1.0);
+    assert!((rect(&h,"header-music").unwrap().center().x-H::local(h.app.header_music_x,18.0).x).abs()<1.0);
 }
 
 #[test]
@@ -3159,7 +3164,7 @@ fn music_header_shortcut_returns_from_every_page_without_controlling_playback() 
         h.app.set_page_visible(11,true);h.app.set_page_visible(12,true);
         for page in 1..crate::app::PAGE_NAMES.len() {
             h.app.show_page(page);h.hover(H::local(300.0,60.0),0.8);h.cmds.clear();
-            h.click(H::local(if page==3 {339.0}else{367.0},18.0));
+            h.click(H::local(if page==3 {339.0}else{h.app.header_music_x},18.0));
             assert_eq!(h.app.page,0,"播放狀態 {playing} 時應從頁面 {page} 直達音樂頁");
             assert!(h.app.open);assert!(!h.app.settings_open);assert_eq!(h.app.media.playing,playing);
             assert!(h.cmds.iter().all(|cmd|!matches!(cmd,crate::app::Cmd::Media(_)|crate::app::Cmd::MusicVolume(..))),"返回音樂頁不能改變播放或音量");
@@ -3178,10 +3183,10 @@ fn music_header_shortcut_disappears_when_module_is_disabled() {
     h.app.set_page_visible(MUSIC_PAGE,false);h.hover(H::local(300.0,60.0),0.8);
     assert!(h.ctx.read_response(shortcut).is_none(),"關閉後應隱藏音樂快捷入口");
     assert!(!h.app.side_items().contains(&crate::side_dock::SideItem::Music));
-    h.click(H::local(367.0,18.0));
+    h.click(H::local(h.app.header_music_x,18.0));
     assert_eq!(h.app.page,4);assert!(!h.app.settings_open);
     h.app.set_page_visible(MUSIC_PAGE,true);h.hover(H::local(300.0,60.0),0.8);
-    h.click(H::local(367.0,18.0));
+    h.click(H::local(h.app.header_music_x,18.0));
     assert_eq!(h.app.page,MUSIC_PAGE);
 }
 

@@ -370,7 +370,16 @@ mod tests {
     }
     #[test]
     fn weather_defaults_after_the_clock_and_preserves_custom_spacing(){
-        for order in [DEFAULT_ORDER,[FOCUS,MUSIC,QUOTA,CLOCK,WEATHER,PET,BATTERY,PERFORMANCE],[QUOTA,MUSIC,CLOCK,WEATHER,PET,FOCUS,BATTERY,PERFORMANCE]] {
+        // 預設排列是「時間、聲波、天氣」：聲波貼著時間，天氣再跟在後面。
+        {
+            let mut layout=Layout::new(true,2,true,true,false,true,true);
+            layout.reorder(&DEFAULT_ORDER);
+            let (clock,music,weather)=(layout.x[CLOCK].unwrap(),layout.x[MUSIC].unwrap(),layout.x[WEATHER].unwrap());
+            assert!(clock<music && music<weather,"預設排列應是時間、聲波、天氣：{layout:?}");
+            assert!((music-clock-(44.0+14.0)/2.0-12.0).abs()<0.01,"聲波緊跟時鐘");
+            assert!((weather-music-(38.0+14.0)/2.0-12.0).abs()<0.01,"天氣緊跟聲波");
+        }
+        for order in [[FOCUS,MUSIC,QUOTA,CLOCK,WEATHER,PET,BATTERY,PERFORMANCE],[QUOTA,MUSIC,CLOCK,WEATHER,PET,FOCUS,BATTERY,PERFORMANCE]] {
             for quotas in 0..=3 {for battery in [false,true] {
                 let mut layout=Layout::new(battery,quotas,true,true,false,true,true);
                 layout.reorder(&order);
