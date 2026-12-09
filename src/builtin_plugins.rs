@@ -1,13 +1,13 @@
 //! 開發版預裝的內建插件。
 //!
-//! 目前只有倒數計時器：程式把 `assets/builtin-plugins/` 的檔案編進 exe，開發版第一次啟動時
+//! 目前只有計時器：程式把 `assets/builtin-plugins/` 的檔案編進 exe，開發版第一次啟動時
 //! 寫到 `%APPDATA%\Kuidao\builtin-plugins\` 再走一次正常的安裝流程，之後就跟使用者自己安裝的
 //! 插件完全一樣，可以停用、改設定、移除。正式版（建置未帶 `KUIDAO_CHANNEL=dev`）不會做任何事。
 
 use std::fs;
 use std::path::Path;
 
-/// 倒數計時器的插件 ID，與 `assets/builtin-plugins/countdown/plugin.json` 一致。
+/// 計時器的插件 ID，與 `assets/builtin-plugins/countdown/plugin.json` 一致。
 pub const COUNTDOWN_ID: &str = "tw.kuidao.countdown";
 
 const COUNTDOWN_MANIFEST: &[u8] = include_bytes!("../assets/builtin-plugins/countdown/plugin.json");
