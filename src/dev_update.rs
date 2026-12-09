@@ -5,16 +5,38 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 const RELEASES_API: &str = "https://api.github.com/repos/JCnTEA/kuidao-tw/releases?per_page=10";
-const ASSET_NAME: &str = "Kuidao-Dev.exe";
+/// 免安裝的開發版也用整包更新：程式與素材要一起換，否則島上會出現新程式配舊素材。
+const ASSET_PREFIX: &str = "Kuidao-Dev-v";
+const ASSET_SUFFIX: &str = "-tw-windows-x64.zip";
 const START_DELAY: Duration = Duration::from_secs(20);
 const MAX_PACKAGE: u64 = 200 * 1024 * 1024;
 
 static STARTED: AtomicBool = AtomicBool::new(false);
 
 struct Asset {
+    version: String,
     url: String,
     size: u64,
     hash: String,
+}
+
+/// 這支程式自己的版本；`VERSION` 每次出包都會同步，比 Cargo.toml 可靠。
+fn local_version() -> &'static str {
+    include_str!("../VERSION").trim()
+}
+
+/// 把 `0.8.5.13` 這種版本拆成可比較的數字；格式不對就回 `None`。
+fn version_ord(text: &str) -> Option<[u64; 4]> {
+    let mut parts = [0u64; 4];
+    let mut count = 0;
+    for piece in text.split(['.', '-', '+']) {
+        if count == parts.len() {
+            break;
+        }
+        parts[count] = piece.parse::<u64>().ok()?;
+        count += 1;
+    }
+    (count > 0).then_some(parts)
 }
 
 /// 只有開發版（建置時帶 KUIDAO_CHANNEL=dev）才自動更新；正式版仍走原本需確認的流程。
@@ -90,7 +112,7 @@ fn refresh() -> Result<bool, String> {
     let agent = agent()?;
     let response = agent
         .get(RELEASES_API)
-        .set("User-Agent", concat!("Kuidao/", env!("CARGO_PKG_VERSION")))
+        .set("User-Agent", &format!("Kuidao/{}", local_version()))
         .set("Accept", "application/vnd.github+json")
         .call()
         .map_err(|_| "開發版更新檢查失敗".to_owned())?;
@@ -99,26 +121,36 @@ fn refresh() -> Result<bool, String> {
     let Some(asset) = dev_asset(&list) else {
         return Ok(false);
     };
-    if asset.hash == local_hash()? {
+    // 版本不比現在新就不動，免得每次啟動都下載四十幾 MB。
+    if asset.version == local_version() {
         return Ok(false);
     }
+    match (version_ord(&asset.version), version_ord(local_version())) {
+        (Some(latest), Some(current)) if latest > current => {}
+        _ => return Ok(false),
+    }
     let work = work_dir()?;
-    let file = work.join("update.exe");
+    let file = work.join("update.zip");
     if let Err(error) = download(&agent, &asset, &file) {
+        let _ = std::fs::remove_dir_all(&work);
+        return Err(error);
+    }
+    let stage = work.join("stage");
+    if let Err(error) = extract(&file, &stage) {
         let _ = std::fs::remove_dir_all(&work);
         return Err(error);
     }
     let target = std::env::current_exe().map_err(|_| "找不到目前程式".to_owned())?;
     std::fs::write(
         work.join("apply.ps1"),
-        concat!("\u{feff}", include_str!("../installer/dev-update.ps1")),
+        concat!("\u{feff}", include_str!("../installer/dev-update-portable.ps1")),
     )
     .map_err(|_| "無法準備更新程式".to_owned())?;
     launch(&work, &target)?;
     Ok(true)
 }
 
-/// 從發布清單挑出最新的開發版，並確認它帶著可下載、可校驗的單檔程式。
+/// 從發布清單挑出最新的開發版，並確認它帶著可下載、可校驗的整包。
 fn dev_asset(list: &serde_json::Value) -> Option<Asset> {
     let releases = list.as_array()?;
     for release in releases {
@@ -127,47 +159,59 @@ fn dev_asset(list: &serde_json::Value) -> Option<Asset> {
         {
             continue;
         }
-        let tag = release["tag_name"].as_str()?;
-        if !tag.contains("-dev") {
+        // 清單照時間排，最上面常是固定下載位址的 dev-latest，遇到就跳過。
+        let Some(tag) = release["tag_name"].as_str() else {
+            continue;
+        };
+        let Some(version) = tag
+            .strip_prefix('v')
+            .and_then(|text| text.strip_suffix("-tw-dev"))
+        else {
+            continue;
+        };
+        if version_ord(version).is_none() {
             continue;
         }
-        let asset = release["assets"]
-            .as_array()?
+        let expected = format!("{ASSET_PREFIX}{version}{ASSET_SUFFIX}");
+        let Some(assets) = release["assets"].as_array() else {
+            continue;
+        };
+        let Some(asset) = assets
             .iter()
-            .find(|asset| asset["name"] == ASSET_NAME)?;
-        let url = asset["browser_download_url"].as_str()?;
+            .find(|asset| asset["name"].as_str() == Some(expected.as_str()))
+        else {
+            continue;
+        };
+        let Some(url) = asset["browser_download_url"].as_str() else {
+            continue;
+        };
         if !url.starts_with("https://") {
             continue;
         }
-        let size = asset["size"].as_u64()?;
+        let Some(size) = asset["size"].as_u64() else {
+            continue;
+        };
         if size == 0 || size > MAX_PACKAGE {
             continue;
         }
-        let hash = asset["digest"]
-            .as_str()?
-            .strip_prefix("sha256:")?
-            .to_ascii_lowercase();
+        let Some(hash) = asset["digest"]
+            .as_str()
+            .and_then(|text| text.strip_prefix("sha256:"))
+        else {
+            continue;
+        };
+        let hash = hash.to_ascii_lowercase();
         if hash.len() != 64 || !hash.bytes().all(|c| c.is_ascii_hexdigit()) {
             continue;
         }
         return Some(Asset {
+            version: version.to_owned(),
             url: url.to_owned(),
             size,
             hash,
         });
     }
     None
-}
-
-fn local_hash() -> Result<String, String> {
-    let bytes = std::fs::read(std::env::current_exe().map_err(|_| "找不到目前程式".to_owned())?)
-        .map_err(|_| "無法讀取目前程式".to_owned())?;
-    let digest = ring::digest::digest(&ring::digest::SHA256, &bytes);
-    Ok(digest
-        .as_ref()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
 }
 
 fn work_dir() -> Result<PathBuf, String> {
@@ -222,6 +266,61 @@ fn download(agent: &ureq::Agent, asset: &Asset, path: &Path) -> Result<(), Strin
         return Err("更新檔校驗失敗".into());
     }
     Ok(())
+}
+
+/// 解壓縮交給我 Windows 內建的 .NET：`tar` 對含中文檔名的 ZIP 會失敗，
+/// `Expand-Archive` 在部分 .NET 版本會踩到多載問題，這裡逐筆解並自行擋異常路徑。
+#[cfg(windows)]
+fn extract(zip: &Path, stage: &Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::fs::create_dir_all(stage).map_err(|_| "無法建立解壓資料夾".to_owned())?;
+    let shell = std::env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .ok_or("無法找到 Windows 目錄")?
+        .join("System32/WindowsPowerShell/v1.0/powershell.exe");
+    let script = r#"$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip=[System.IO.Compression.ZipFile]::OpenRead($env:KUIDAO_ZIP)
+try {
+  $root=[System.IO.Path]::GetFullPath($env:KUIDAO_STAGE)
+  foreach($entry in $zip.Entries){
+    $name=$entry.FullName.Replace('\','/')
+    if($name -match '(^/|^[A-Za-z]:|(^|/)\.\.(/|$))'){throw 'ZIP 內含異常路徑'}
+    $dest=[System.IO.Path]::GetFullPath([System.IO.Path]::Combine($root,$name))
+    if(-not $dest.StartsWith($root,[System.StringComparison]::OrdinalIgnoreCase)){throw 'ZIP 路徑超出解壓資料夾'}
+    if($entry.Name -eq ''){
+      New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    } else {
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+      if(Test-Path -LiteralPath $dest){Remove-Item -LiteralPath $dest -Force}
+      [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$dest)
+    }
+  }
+} finally {$zip.Dispose()}"#;
+    let status = std::process::Command::new(&shell)
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            script,
+        ])
+        .env("KUIDAO_ZIP", zip)
+        .env("KUIDAO_STAGE", stage)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .map_err(|_| "無法啟動 Windows 解壓工具".to_owned())?;
+    status
+        .success()
+        .then_some(())
+        .ok_or_else(|| "解壓縮失敗，請稍後重試".to_owned())
+}
+
+#[cfg(not(windows))]
+fn extract(_: &Path, _: &Path) -> Result<(), String> {
+    Err("僅支援 Windows".into())
 }
 
 #[cfg(windows)]
