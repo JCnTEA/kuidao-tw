@@ -19,7 +19,7 @@ pub(crate) const PERFORMANCE: usize = 10;
 pub(crate) const BLUETOOTH:usize=11;
 const WIDTHS: [f32; 12] = [44.0,20.0,27.0,27.0,27.0,WEATHER_WIDTH,14.0,crate::focus_bar::WIDTH,20.0,32.0,0.0,0.0];
 
-pub(crate) const DEFAULT_ORDER: [usize;8]=[BATTERY,PET,CLOCK,WEATHER,QUOTA,MUSIC,FOCUS,PERFORMANCE];
+pub(crate) const DEFAULT_ORDER: [usize;8]=[BATTERY,PET,CLOCK,MUSIC,WEATHER,QUOTA,FOCUS,PERFORMANCE];
 pub(crate) fn valid_order(order:&[usize])->bool {
     order.len()==DEFAULT_ORDER.len() && DEFAULT_ORDER.iter().all(|slot|order.iter().filter(|value|*value==slot).count()==1)
 }
@@ -58,6 +58,8 @@ impl Layout {
                 CLOCK=>{
                     if pet {x[PET]=Some(place(&mut cursor,WIDTHS[PET]));}
                     x[slot]=Some(place(&mut cursor,WIDTHS[slot]));
+                    // 聲波緊跟時鐘：右上角留給音量百分比、圖釘與設定。
+                    if music {x[MUSIC]=Some(place(&mut cursor,WIDTHS[MUSIC]));}
                     if weather {x[WEATHER]=Some(place(&mut cursor,WIDTHS[WEATHER]));}
                 },
                 QUOTA if count>0=>{
@@ -68,7 +70,7 @@ impl Layout {
                 _=>{},
             }
         }
-        for (slot,on) in [(MUSIC,music&&!bell),(FOCUS,focus),(BELL,bell)] {
+        for (slot,on) in [(FOCUS,focus),(BELL,bell)] {
             if on {x[slot]=Some(place(&mut cursor,WIDTHS[slot]));}
         }
         let width=cursor-12.0+16.0;
@@ -247,6 +249,19 @@ mod tests {
             boxes.sort_by(|a,b|a.0.total_cmp(&b.0));
             assert!(boxes.windows(2).all(|pair|pair[1].0-pair[0].1>=6.9));
         }
+    }
+    #[test]
+    fn music_sits_right_after_the_clock(){
+        for battery in [false,true] {for quotas in 0..=4 {for weather in [false,true] {for pet in [false,true] {
+            let layout=Layout::new(battery,quotas,true,false,false,pet,weather);
+            let (clock,music)=(layout.x[CLOCK].unwrap(),layout.x[MUSIC].unwrap());
+            assert!(music>clock,"聲波要在時鐘右側");
+            let gap=music-clock-(layout.widths[CLOCK]+layout.widths[MUSIC])/2.0;
+            assert!((gap-12.0).abs()<0.01,"聲波與時鐘之間只留一般間距，實際 {gap}");
+            let mid=(clock+music)/2.0;
+            assert!(layout.x.iter().enumerate().filter(|(slot,_)|*slot!=CLOCK&&*slot!=MUSIC)
+                .all(|(_,x)|x.map_or(true,|x|(x-mid).abs()>0.01)),"時鐘與聲波之間不該夾其他組件");
+        }}}}
     }
     #[test]
     fn reordered_clock_stays_centered_at_minimum_width(){

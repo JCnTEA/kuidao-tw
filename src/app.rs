@@ -1022,6 +1022,8 @@ pub struct App {
     /// 歌詞專用的播放時鐘：只跟歌名／歌手，不受切換視窗造成的採樣落後影響。
     pub(crate) lyric_clock: crate::lyric_sync::LyricClock,
     pub(crate) media: NowPlaying,
+    /// 這幀聲波的中心 x：緊貼時間右側，右上角留給音量百分比與圖釘。
+    pub(crate) header_music_x: f32,
     pub(crate) music_artwork: Option<(std::sync::Arc<egui::ColorImage>,egui::TextureHandle)>,
 
     forced_open_until:f64,
@@ -1276,6 +1278,7 @@ impl App {
             media_anchor: (String::new(), 0.0, 0.0, false),
             lyric_clock: crate::lyric_sync::LyricClock::default(),
             media: NowPlaying::default(),
+            header_music_x: 0.0,
             music_artwork: None,
             #[cfg(feature="sdk-js")]
             settings_plugin:None,
@@ -4120,6 +4123,9 @@ impl App {
         let hb = (gx + 8.5*fit, 18.6);
         let hd = gx + battery_space*fit;
         let hc = hd + (date_w + 8.0)*fit;
+        // 聲波站在時間右側：右上角要留給音量百分比、圖釘與設定，不再讓聲波佔住角落。
+        let music_x = hc + clock_w*fit + 10.0;
+        self.header_music_x = music_x;
         // 藥丸起點佈局
         let has_music=self.media.is_music();
         let layout=self.resident.current();
@@ -4207,7 +4213,7 @@ impl App {
             }
         }
         if has_music && (p>0.1 || layout.x[bar::MUSIC].is_some()) {
-            let x=lerp(local_cx+layout.x[bar::MUSIC].unwrap_or(0.0),367.0-self.header_music_shift(),m);
+            let x=lerp(local_cx+layout.x[bar::MUSIC].unwrap_or(0.0),music_x,m);
             let y=lerp(15.0,18.0,m);
             paint::playback_bars(base,x,y,self.t,self.media.playing,theme::WHITE);
             if self.open && reveal>0.6 && base.hit(x-13.0,y-14.0,26.0,28.0,"header-music")
@@ -4367,7 +4373,7 @@ impl App {
         if self.page != 0 || self.side() || !self.open || !self.media.is_music() || self.reveal <= 0.6 {
             return;
         }
-        let x=367.0-self.header_music_shift();
+        let x=self.header_music_x;
         paint::playback_bars(c,x,18.0,self.t,self.media.playing,theme::WHITE);
         if c.hit(x-13.0,4.0,26.0,28.0,"header-music")
             .on_hover_text("返回音樂播放頁")
