@@ -37,7 +37,7 @@ impl Fixture {
         fs::write(
             &path,
             serde_json::to_vec(&json!({
-                "id": id, "name": "模擬額度", "author": "示例", "version": "1.0.0",
+                "id": id, "name": "模拟额度", "author": "示例", "version": "1.0.0",
                 "api": 1, "runtime": "js", "entry": "main.js", "owner": owner, "cover": COVER_FILE,
                 "capabilities": capabilities, "dataVersion": 1, "permissions": permissions, "settings": []
             }))?,
@@ -59,7 +59,7 @@ fn settle(host: &mut LocalPlugins, quota_on: bool) {
         if host.jobs.is_empty() {
             return;
         }
-        assert!(Instant::now() < deadline, "等待額度來源刷新超時");
+        assert!(Instant::now() < deadline, "等待额度来源刷新超时");
         thread::sleep(Duration::from_millis(2));
     }
 }
@@ -68,6 +68,30 @@ fn allowance<'a>(host: &'a LocalPlugins, id: &str) -> Option<(Option<f64>, Optio
     let (_, _, quota) = host.quota_sources().find(|(source, _, _)| *source == id)?;
     let window = quota.windows.first()?;
     Some((window.remaining, window.unit.as_deref()))
+}
+
+#[cfg(windows)]
+#[test]
+fn monthly_cost_source_keeps_complete_reports_and_converts_cents() -> Result<()> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("spike/examples/ai-monthly-cost/plugin.json");
+    let package = Package::read(&path)?;
+    let ready = |report: Value| SourceInput::Ready { text: report.to_string() };
+    let openai = ready(json!({"has_more":false,"data":[{"results":[{"amount":{"value":1.25,"currency":"usd"}}]}]}));
+    let claude = ready(json!({"has_more":false,"data_refreshed_at":"2026-11-22T01:00:00Z",
+        "data":[{"cost":{"amount":"425.000000","currency":"USD"}}]}));
+    let partial = ready(json!({"has_more":true,"data":[]}));
+    for (first, second, expected) in [
+        (openai.clone(), claude.clone(), vec![1.25, 4.25]),
+        (SourceInput::Unconfigured, claude, vec![4.25]),
+        (openai, SourceInput::Offline, vec![1.25]),
+        (partial, SourceInput::Offline, vec![]),
+    ] {
+        let input = SourceInput::Multiple(BTreeMap::from([("openai".into(), first), ("claude".into(), second)]));
+        let output = package.render_input(&Values::new(), &Value::Null, TODAY, input, Call::Refresh)?;
+        let used: Vec<_> = output.quota.iter().flat_map(|quota| &quota.windows).filter_map(|window| window.used).collect();
+        assert_eq!(used, expected);
+    }
+    Ok(())
 }
 
 #[test]
@@ -80,17 +104,17 @@ fn quota_sources_keep_independent_results_and_follow_the_module_switch() -> Resu
         json!({"source.read":"file"}),
         r#"function refresh(i) {
             if (i.source.status === 'ready') return JSON.parse(i.source.text);
-            return {quota:{windows:[{label:'後備數據',remaining:1,unit:'點'}]}};
+            return {quota:{windows:[{label:'后备数据',remaining:1,unit:'点'}]}};
         }"#,
     )?;
     let other = fixture.plugin(
         OTHER_SOURCE, "quota", &["quota.source", "timer"], json!({}),
-        r#"function refresh() { return {quota:{windows:[{label:'另一來源',remaining:54,unit:'次'}]}}; }"#,
+        r#"function refresh() { return {quota:{windows:[{label:'另一来源',remaining:54,unit:'次'}]}}; }"#,
     )?;
     let file = fixture.0.join("quota.json");
     fs::write(
         &file,
-        r#"{"quota":{"windows":[{"label":"模擬積分","remaining":80,"limit":100,"unit":"點"}]}}"#,
+        r#"{"quota":{"windows":[{"label":"模拟积分","remaining":80,"limit":100,"unit":"点"}]}}"#,
     )?;
     let mut host = LocalPlugins::open(fixture.0.join("installed"));
     host.install(&path)?;
@@ -111,7 +135,7 @@ fn quota_sources_keep_independent_results_and_follow_the_module_switch() -> Resu
     settle(&mut host, true);
     assert_eq!(
         allowance(&host, FILE_SOURCE),
-        Some((Some(80.0), Some("點"))),
+        Some((Some(80.0), Some("点"))),
         "{:?}",
         host.errors
     );
@@ -135,7 +159,7 @@ fn quota_sources_keep_independent_results_and_follow_the_module_switch() -> Resu
     settle(&mut host, true);
     assert_eq!(
         allowance(&host, FILE_SOURCE),
-        Some((Some(80.0), Some("點")))
+        Some((Some(80.0), Some("点")))
     );
 
     host.next.remove(FILE_SOURCE);
@@ -169,14 +193,14 @@ fn quota_sources_reject_invalid_payloads_and_undeclared_outputs() -> Result<()> 
         "quota",
         &["card"],
         json!({}),
-        "function refresh(){return {card:'內容'};}",
+        "function refresh(){return {card:'内容'};}",
     )?;
     assert!(Package::read(&denied).is_err());
 
     let values = Values::new();
     let foreign = fixture.plugin(
         "example.foreign-quota", "tasks", &["card"], json!({}),
-        r#"function refresh(){return {card:'卡片',quota:{windows:[{label:'嵌入額度',remaining_pct:50}]}};}"#,
+        r#"function refresh(){return {card:'卡片',quota:{windows:[{label:'嵌入额度',remaining_pct:50}]}};}"#,
     )?;
     assert!(Package::read(&foreign)?
         .render(&values, &Value::Null, TODAY)
@@ -190,7 +214,7 @@ fn quota_sources_reject_invalid_payloads_and_undeclared_outputs() -> Result<()> 
         ),
         (
             "example.negative-quota",
-            json!({"quota":{"windows":[{"label":"積分","remaining":-1,"limit":100,"unit":"點"}]}}),
+            json!({"quota":{"windows":[{"label":"积分","remaining":-1,"limit":100,"unit":"点"}]}}),
         ),
     ] {
         let path = fixture.plugin(

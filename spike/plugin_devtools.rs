@@ -1,7 +1,7 @@
-//! 本地插件監視、腳本日誌和離線試跑。
+//! 本地插件监视、脚本日志和离线试跑。
 
 use super::*;
-use std::{cell::RefCell, collections::VecDeque, rc::Rc, sync::Mutex, time::SystemTime};
+use std::{cell::{Cell, RefCell}, collections::VecDeque, rc::Rc, sync::Mutex, time::SystemTime};
 
 const POLL: Duration = Duration::from_millis(200);
 const DEBOUNCE: Duration = Duration::from_millis(160);
@@ -51,6 +51,7 @@ impl WatchedPackage {
         let mut files = Self::files(base, &record.origin, &package.manifest.entry, &manifest);
         files.extend(package.canvas_images.keys().map(|name| base.join(name)));
         files.extend(package.font_assets.keys().map(|name| base.join(name)));
+        files.extend(package.pet_body_images.keys().map(|name| base.join(name)));
         let stamps = Self::read_stamps(&files);
         Self {
             files,
@@ -61,7 +62,7 @@ impl WatchedPackage {
 
     fn files(base: &Path, origin: &Path, entry: &str, manifest: &Value) -> Vec<PathBuf> {
         let mut files = vec![origin.to_owned(), base.join(entry)];
-        // 只監視已校驗清單聲明的包內數據文件。
+        // 只监视已校验清单声明的包内数据文件。
         if let Some(data) = manifest["data"].as_array() {
             files.extend(
                 data.iter()
@@ -176,7 +177,7 @@ impl LocalPlugins {
                         .insert(id, WatchedPackage::new(record, package));
                 }
                 Err(error) => {
-                    let message = format!("自動重載失敗：{error}");
+                    let message = format!("自动重载失败：{error}");
                     self.errors.insert(id.clone(), message.clone());
                     self.devtools.logs.append(&id, vec![message]);
                 }
@@ -189,39 +190,27 @@ impl LocalPlugins {
         let previous = &record.package.as_ref().unwrap().manifest;
         let package = Package::read(&record.origin)?;
         if package.manifest.id != id || previous.runtime != package.manifest.runtime {
-            return Err(fail("已安裝插件的 ID 和運行環境須保持一致"));
+            return Err(fail("已安装插件的 ID 和运行环境须保持一致"));
         }
-        #[cfg(windows)]
-        let previous_network = previous.network.clone();
         if previous.source_kind() != package.manifest.source_kind() {
             record.source_grant = None;
         }
         record.values = package.settings_values(&record.values);
-        record.package = Some(package);
         #[cfg(windows)]
-        let previous_secret = {
-            let scope_changed = match (previous_network.as_ref(), record.network()) {
-                (Some(before), Some(after)) => !before.same_authorization(after),
-                (None, None) => false,
-                _ => true,
-            };
-            let mut secret = None;
-            if scope_changed || record.source_grant().is_none() {
-                record.source_grant = None;
-                if previous_network.is_some_and(|network| network.credential.is_some()) {
-                    secret = source_https::load_secret(id)?;
-                    source_https::delete_secret(id)?;
-                }
-            }
-            secret
-        };
-        if let Err(error) = self.put(id, record) {
-            #[cfg(windows)]
-            if let Some(secret) = previous_secret {
-                source_https::save_secret(id, &secret)?;
-            }
-            return Err(error);
+        {
+            record.device_use_granted &= package.manifest.declares_device_use();
+            record.codex_tasks_granted &= package.manifest.has_capability("codex.tasks");
+            record.selection_shortcut = None;
         }
+        record.package = Some(package);
+        if !record.package.as_ref().unwrap().manifest.has_capability("quota.read") {
+            record.quota_accounts.clear();
+        }
+        record.launch_apps.clear();
+        #[cfg(windows)]
+        self.put_source_update(id, record)?;
+        #[cfg(not(windows))]
+        self.put(id, record)?;
         self.forget_view(id);
         self.restore_pins();
         Ok(())
@@ -235,6 +224,8 @@ pub(super) struct MockInput {
     #[serde(default)]
     pub(super) storage: Value,
     pub(super) now: Option<i64>,
+    #[serde(rename = "inputState")]
+    pub(super) input_state: Option<crate::input::PluginInputState>,
     pub(super) sources: Option<BTreeMap<String, Value>>,
 }
 
@@ -246,7 +237,7 @@ impl MockInput {
         let sources = self.sources.as_ref()?;
         input["sources"] = json!(sources);
         if input.get("source").is_some() {
-            // 單來源插件仍從 source 取值。命名來源使用 sources。
+            // 单来源插件仍从 source 取值。命名来源使用 sources。
             let source = sources.get("default").or_else(|| {
                 if sources.len() == 1 {
                     sources.values().next()
@@ -267,6 +258,19 @@ fn source_ready(source: &Value) -> bool {
     source["status"].as_str() == Some("ready") && source["text"].is_string()
 }
 
+pub(super) const SCRIPT_TIMEOUT: &str = "插件计算超时";
+
+#[derive(Debug)]
+pub(super) struct ScriptTimeout;
+
+impl std::fmt::Display for ScriptTimeout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(SCRIPT_TIMEOUT)
+    }
+}
+
+impl std::error::Error for ScriptTimeout {}
+
 pub(super) fn run_script(
     source: &[u8],
     entry: &str,
@@ -283,7 +287,13 @@ pub(super) fn run_script(
     let captured = Rc::new(RefCell::new(Vec::new()));
     let sink = Rc::clone(&captured);
     let end = Instant::now() + Duration::from_millis(30);
-    runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= end)));
+    let timed_out = Rc::new(Cell::new(false));
+    let interrupted = Rc::clone(&timed_out);
+    runtime.set_interrupt_handler(Some(Box::new(move || {
+        if Instant::now() < end { return false; }
+        interrupted.set(true);
+        true
+    })));
     let output = ctx.with(|c| -> Result<String> {
         let console = Object::new(c.clone())?;
         console.set(
@@ -326,6 +336,7 @@ pub(super) fn run_script(
         };
         match execute() {
             Ok(raw) => Ok(raw),
+            Err(_) if timed_out.get() => Err(Box::new(ScriptTimeout)),
             Err(Error::Exception) => {
                 let thrown = c.catch();
                 let detail = thrown
@@ -338,7 +349,7 @@ pub(super) fn run_script(
                             None => format!("{entry}：{message}"),
                         }
                     })
-                    .unwrap_or_else(|| format!("{entry}：腳本拋出異常"));
+                    .unwrap_or_else(|| format!("{entry}：脚本抛出异常"));
                 Err(fail(&detail))
             }
             Err(other) => Err(fail(&format!("{entry}：{other}"))),
@@ -359,7 +370,7 @@ fn script_location(stack: &str) -> Option<(u32, u32)> {
 #[cfg(windows)]
 pub(super) fn capability_report(manifest: &Value) -> String {
     let runtime = manifest["runtime"].as_str().unwrap_or("");
-    let mut report = String::from("能力自檢");
+    let mut report = String::from("能力自检");
     for name in manifest["capabilities"]
         .as_array()
         .into_iter()
@@ -376,9 +387,10 @@ pub(super) fn capability_report(manifest: &Value) -> String {
                     | "storage"
                     | "timer"
                     | "appearance.material"
+                    | "mail.view"
                     | "navigation.shortcuts"
                     | "wireless.receivers" => "可用",
-                    _ => "實驗",
+                    _ => "实验",
                 }
             }
             _ => "未支持",

@@ -1,4 +1,82 @@
 use super::*;
+
+#[cfg(windows)]
+#[test]
+fn selection_event_requires_grant_and_only_reaches_the_active_plugin() -> Result<()> {
+    use plugin_selection::{Shortcut, MAX_AGE};
+
+    let root = std::env::temp_dir().join(format!(
+        "daozai-selection-grant-{}-{}", std::process::id(),
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos(),
+    ));
+    let installed = root.join("installed");
+    let mut host = LocalPlugins::open(installed.clone());
+    let id = "example.selected";
+    let other = "example.other";
+    for id in [id, other] {
+        let dir = root.join(id);
+        fs::create_dir_all(&dir)?;
+        fs::write(dir.join(COVER_FILE), include_bytes!("examples/payday/cover.png"))?;
+        fs::write(dir.join("main.js"), r#"
+            function refresh() { return {status: {state: "idle", label: "Selection"}}; }
+            function event(i) {
+                const result = refresh();
+                if (i.event.name === "selection.triggered") result.status.summary = i.event.text;
+                return result;
+            }
+        "#)?;
+        let path = dir.join("plugin.json");
+        let manifest = json!({
+            "id": id, "name": "Selection", "author": "Example", "version": "1.0.0",
+            "api": 1, "runtime": "js", "entry": "main.js", "cover": COVER_FILE,
+            "owner": "status", "capabilities": ["status.page", "event", "selection.read"],
+            "events": ["selection.triggered"], "dataVersion": 1, "permissions": {}, "settings": [],
+        });
+        let mut invalid = manifest.clone();
+        invalid["capabilities"] = json!(["status.page", "event"]);
+        assert!(Manifest::decode(&invalid.to_string()).is_err());
+        fs::write(&path, manifest.to_string())?;
+        host.install(&path)?;
+        host.enable(id, true)?;
+    }
+
+    let text = "selected text";
+    let deliver = |host: &mut LocalPlugins, id: &str, when| {
+        host.deliver_selection(id.to_owned(), when, text.to_owned());
+    };
+    assert_eq!(host.selection_owner(), None);
+    deliver(&mut host, id, Instant::now());
+    assert!(!host.interactions.has_call(id));
+    assert!(!host.queue_host_event(id, EventName::SelectionTriggered, json!({"text": text})));
+    host.set_selection_shortcut(id, Some(Shortcut::CtrlAltT))?;
+    assert!(host.set_selection_shortcut(other, Some(Shortcut::CtrlTab)).is_err());
+    assert_eq!(LocalPlugins::open(installed).selection_owner(), Some((id.into(), Shortcut::CtrlAltT)));
+    deliver(&mut host, other, Instant::now());
+    deliver(&mut host, id, Instant::now() - MAX_AGE);
+    assert!(!host.interactions.has_call(other));
+    assert!(!host.interactions.has_call(id));
+    deliver(&mut host, id, Instant::now());
+    settle(&mut host, "2026-12-04");
+    assert_eq!(host.status_page(id).and_then(|(_, page, _)| page?.summary.as_deref()), Some(text));
+    assert_eq!(host.status_page(other).and_then(|(_, page, _)| page?.summary.as_deref()), None);
+    assert!(!host.interactions.has_call(id));
+
+    deliver(&mut host, id, Instant::now());
+    host.poll_selection(&eframe::egui::Context::default(), false);
+    assert!(!host.interactions.has_call(id));
+    deliver(&mut host, id, Instant::now());
+    host.enable(id, false)?;
+    assert!(!host.interactions.has_call(id));
+    assert_eq!(host.selection_owner(), None);
+    host.enable(id, true)?;
+    deliver(&mut host, id, Instant::now());
+    host.set_selection_shortcut(id, None)?;
+    assert!(!host.interactions.has_call(id));
+    assert_eq!(host.selection_owner(), None);
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
 fn settle(host: &mut LocalPlugins, today: &str) {
     let end = Instant::now() + Duration::from_secs(5);
     loop {
@@ -9,73 +87,6 @@ fn settle(host: &mut LocalPlugins, today: &str) {
         assert!(Instant::now() < end);
         std::thread::sleep(Duration::from_millis(1));
     }
-}
-
-#[test]
-fn plugin_localization_changes_only_display_text() -> Result<()> {
-    let mut doc: Value = serde_json::from_str(include_str!("examples/countdown/plugin.json"))?;
-    doc["name"] = json!("倒计时");
-    doc["author"] = json!("岛仔");
-    doc["settings"][0]["label"] = json!("名称");
-    doc["settings"][2]["label"] = json!("方向");
-    doc["settings"][2]["choices"][0]["label"] = json!("还有几天");
-    doc["settings"][2]["choices"][1]["label"] = json!("已经几天");
-    doc["settings"].as_array_mut().unwrap().push(json!({
-        "key": "minutes", "label": "等待分钟", "type": "number", "default": "5",
-        "min": 1, "max": 60, "step": 1, "unit": "分钟"
-    }));
-    let manifest = Manifest::decode(&doc.to_string())?;
-    assert_eq!(manifest.name, "倒計時");
-    assert_eq!(manifest.author, "島仔");
-    assert_eq!(manifest.settings[0].label, "名稱");
-    assert_eq!(manifest.settings[2].label, "方向");
-    assert_eq!(manifest.settings[2].choices.as_ref().unwrap()[0].label, "還有幾天");
-    assert_eq!(manifest.settings[2].choices.as_ref().unwrap()[1].label, "已經幾天");
-    let added = manifest.settings.len() - 1;
-    assert_eq!(manifest.settings[added].label, "等待分鐘");
-    assert_eq!(manifest.settings[added].unit.as_deref(), Some("分鐘"));
-    // 顯示文字以外一律保持作者原樣。
-    assert_eq!(manifest.settings[2].key, "mode");
-    assert_eq!(manifest.settings[2].default, "until");
-    assert_eq!(manifest.settings[2].choices.as_ref().unwrap()[0].value, "until");
-    assert_eq!(manifest.settings[added].default, "5");
-    assert_eq!(manifest.settings[added].min, Some(1.0));
-    assert_eq!(manifest.settings[added].max, Some(60.0));
-
-    // 巢狀欄位只轉標籤，清單預設值與鍵值仍是作者原文。
-    let mut clock: Value = serde_json::from_str(include_str!("examples/world-clock/plugin.json"))?;
-    clock["settings"][0]["item"][0]["label"] = json!("显示名称");
-    let clock = Manifest::decode(&clock.to_string())?;
-    let nested = clock.settings[0].item.as_ref().unwrap();
-    assert_eq!(nested[0].label, "顯示名稱");
-    assert_eq!(nested[0].key, "label");
-    assert_eq!(nested[0].default, "北京時間");
-    Ok(())
-}
-
-#[cfg(windows)]
-#[test]
-fn plugin_localization_keeps_the_author_source_and_credentials() -> Result<()> {
-    let mut doc: Value = serde_json::from_str(include_str!("examples/https-repository/plugin.json"))?;
-    doc["name"] = json!("Rust 仓库动态");
-    doc["author"] = json!("岛仔");
-    doc["network"]["credential"] = json!({
-        "label": "访问令牌", "header": "Authorization", "prefix": "Bearer"
-    });
-    doc["attribution"] = json!({"label":"资料来源","url":"https://api.github.com"});
-    let manifest = Manifest::decode(&doc.to_string())?;
-    assert_eq!(manifest.name, "Rust 倉庫動態");
-    assert_eq!(manifest.author, "島仔");
-    let network = manifest.network.as_ref().unwrap();
-    assert_eq!(network.url.as_deref(), Some("https://api.github.com/repos/rust-lang/rust"));
-    assert_eq!(network.credential.as_ref().unwrap().label, "訪問令牌");
-    let network = serde_json::to_value(network)?;
-    assert_eq!(network["url"], "https://api.github.com/repos/rust-lang/rust");
-    assert_eq!(network["credential"]["header"], "Authorization");
-    assert_eq!(network["credential"]["prefix"], "Bearer");
-    assert_eq!(manifest.attribution.as_ref().unwrap().label, "資料來源");
-    assert_eq!(manifest.attribution.as_ref().unwrap().url.as_deref(), Some("https://api.github.com"));
-    Ok(())
 }
 
 fn write_shortcut_package(dir: &Path, id: &str, version: &str, colors: Value) -> Result<PathBuf> {
@@ -89,7 +100,7 @@ fn write_shortcut_package(dir: &Path, id: &str, version: &str, colors: Value) ->
     fs::write(
         &path,
         serde_json::to_vec(&json!({
-            "id": id, "name": "快捷切換", "author": "示例", "version": version,
+            "id": id, "name": "快捷切换", "author": "示例", "version": version,
             "api": 1, "runtime": "assets", "entry": PAGE_SHORTCUT_ENTRY,
             "cover": COVER_FILE, "owner": "pages", "capabilities": ["navigation.shortcuts"],
             "dataVersion": 1, "permissions": {}, "settings": [],
@@ -114,10 +125,10 @@ fn one_plugin_fills_a_tasks_card_and_a_calendar_marker_under_separate_switches()
     fs::write(dir.join(COVER_FILE), include_bytes!("examples/payday/cover.png"))?;
     fs::write(
         dir.join("main.js"),
-        "function refresh(i){return {card:'發薪 '+i.today, marker:i.today==='2026-11-23'?'發薪日':''}}",
+        "function refresh(i){return {card:'发薪 '+i.today, marker:i.today==='2026-11-23'?'发薪日':''}}",
     )?;
     let manifest = json!({
-        "id": "example.payday-marker", "name": "發薪日", "author": "示例", "version": "1.0.0",
+        "id": "example.payday-marker", "name": "发薪日", "author": "示例", "version": "1.0.0",
         "api": 1, "runtime": "js", "entry": "main.js", "cover": COVER_FILE, "owner": "tasks",
         "capabilities": ["card", "calendar.marker", "timer"], "dataVersion": 1,
         "permissions": {}, "settings": [],
@@ -141,10 +152,10 @@ fn one_plugin_fills_a_tasks_card_and_a_calendar_marker_under_separate_switches()
     host.enable(id, true)?;
     assert!(host.calendar_annotation_enabled());
     settle(&mut host, DAY);
-    assert_eq!(host.cards.get(id).map(String::as_str), Some("發薪 2026-11-23"));
-    assert_eq!(host.calendar_annotation(DAY), Some("發薪日"));
+    assert_eq!(host.cards.get(id).map(String::as_str), Some("发薪 2026-11-23"));
+    assert_eq!(host.calendar_annotation(DAY), Some("发薪日"));
 
-    // 關日程只撤下日曆標註，待辦卡片照常更新。
+    // 关日程只撤下日历标注，待办卡片照常更新。
     host.tick(true, false, DAY);
     assert_eq!(host.calendar_annotation(DAY), None);
     assert!(host.has_card());
@@ -160,18 +171,18 @@ fn one_plugin_fills_a_tasks_card_and_a_calendar_marker_under_separate_switches()
     }
     assert!(host.markers.is_empty() && host.has_card());
 
-    // 再開日程，不用等定時刷新就補回標註。
+    // 再开日程，不用等定时刷新就补回标注。
     settle(&mut host, DAY);
-    assert_eq!(host.calendar_annotation(DAY), Some("發薪日"));
+    assert_eq!(host.calendar_annotation(DAY), Some("发薪日"));
 
-    // 換日後舊標註作廢，新的一天沒有標註時也不殘留。
+    // 换日后旧标注作废，新的一天没有标注时也不残留。
     host.tick(true, true, NEXT);
     assert_eq!(host.calendar_annotation(NEXT), None);
     settle(&mut host, NEXT);
     assert_eq!(host.calendar_annotation(NEXT), None);
-    assert_eq!(host.cards.get(id).map(String::as_str), Some("發薪 2026-11-24"));
+    assert_eq!(host.cards.get(id).map(String::as_str), Some("发薪 2026-11-24"));
 
-    // 關掉所屬的待辦模塊，整個插件暫停，兩處輸出都撤下。
+    // 关掉所属的待办模块，整个插件暂停，两处输出都撤下。
     host.tick(false, true, NEXT);
     assert!(!host.has_card());
     assert!(host.next.get(id).is_none() && host.jobs.is_empty());
@@ -382,7 +393,7 @@ mod test_market {
         assert!(host.is_favorite(ID));
         assert_eq!(host.favorites().len(), 1);
 
-        // 刪除在線目錄後，收藏仍可顯示名稱並取消。
+        // 删除在线目录后，收藏仍可显示名称并取消。
         fs::remove_file(&fixture.index)?;
         let mut host = LocalPlugins::open(storage.clone());
         assert_eq!(host.favorites().get(ID), Some(&entry.name));
@@ -400,7 +411,7 @@ mod test_market {
         let previous_index = fs::read(&fixture.index)?;
         host.enable(ID, true)?;
         let mut values = host.records[ID].values.clone();
-        values.insert("title".into(), "我的發薪日".into());
+        values.insert("title".into(), "我的发薪日".into());
         host.save(ID, values.clone())?;
         settle(&mut host, "2026-12-01");
         let saved = host.records[ID].storage.clone();
@@ -408,7 +419,7 @@ mod test_market {
         host.tick(false, true, "2026-12-02");
         assert!(host.records[ID].enabled && !host.has_card());
 
-        // 無封面的舊快照從磁盤恢復，在線更新後隨包保存封面。
+        // 无封面的旧快照从磁盘恢复，在线更新后随包保存封面。
         let mut old: Value = serde_json::from_slice(&fs::read(host.path(ID))?)?;
         let snapshot = old["package"].as_object_mut().unwrap();
         snapshot.remove("cover");
@@ -435,7 +446,7 @@ mod test_market {
         host.tick(true, true, "2026-12-02");
         host.market_action(false, ID)?;
         settle_market(&mut host);
-        assert!(host.jobs[ID].cancelled.load(Ordering::Acquire), "上個版本的遲到結果應作廢");
+        assert!(host.jobs[ID].cancelled.load(Ordering::Acquire), "上个版本的迟到结果应作废");
         assert_eq!(host.records[ID].storage, saved);
         assert_eq!(status(&host), MarketStatus::Installed);
         assert!(host.records[ID].enabled);
@@ -480,7 +491,7 @@ mod test_market {
         let mut host = LocalPlugins::open(installed.clone());
         let mut manifest: Value = serde_json::from_slice(&fs::read(&fixture.manifest_path)?)?;
         manifest["id"] = json!(LUNAR);
-        manifest["name"] = json!("今日農曆");
+        manifest["name"] = json!("今日农历");
         fs::write(&fixture.manifest_path, serde_json::to_vec(&manifest)?)?;
         fs::write(
             fixture.manifest_path.with_file_name("main.js"),
@@ -492,7 +503,7 @@ mod test_market {
         settle_market(&mut host);
         host.enable(LUNAR, true)?;
         let mut record = host.installed(LUNAR)?;
-        record.values.insert("title".into(), "自定義標題".into());
+        record.values.insert("title".into(), "自定义标题".into());
         record.storage = json!({"saved": true});
         host.put(LUNAR, record.clone())?;
         host.tick(true, true, TODAY);
@@ -567,21 +578,21 @@ mod test_market {
         host.refresh_market_catalog()?;
         host.market_action(false, ID)?;
         settle_market(&mut host);
-        assert!(host.notice.contains("更新失敗"));
+        assert!(host.notice.contains("更新失败"));
         assert_eq!(fs::read(host.path(ID))?, previous);
 
         fixture.publish("1.2.0", true)?;
         host.refresh_market_catalog()?;
         host.market_action(false, ID)?;
         settle_market(&mut host);
-        assert!(host.notice.contains("字段類型"));
+        assert!(host.notice.contains("字段类型"));
         assert_eq!(fs::read(host.path(ID))?, previous);
 
         host.market_action(false, ID)?;
         host.enable(ID, false)?;
         let disabled = fs::read(host.path(ID))?;
         settle_market(&mut host);
-        assert!(host.notice.contains("插件狀態已變化"));
+        assert!(host.notice.contains("插件状态已变化"));
         assert_eq!(fs::read(host.path(ID))?, disabled);
         assert!(!host.records[ID].enabled);
 
@@ -592,7 +603,7 @@ mod test_market {
         host.refresh_market_catalog()?;
         host.market_action(false, ID)?;
         settle_market(&mut host);
-        assert!(host.notice.contains("更新失敗"));
+        assert!(host.notice.contains("更新失败"));
         assert_eq!(fs::read(host.path(ID))?, disabled);
         Ok(())
     }
@@ -608,7 +619,12 @@ mod test_market {
         let fixture = Fixture::new()?;
         fixture.publish("1.0.0", false)?;
         let mut first: Value = serde_json::from_slice(&fs::read(&fixture.index)?)?;
-        let avatar_name = "avatar-author.png";
+        let mut avatar = Cursor::new(Vec::new());
+        image::RgbaImage::new(1, 1).write_to(&mut avatar, image::ImageFormat::Png)?;
+        let avatar = avatar.into_inner();
+        let digest = ring::digest::digest(&ring::digest::SHA256, &avatar);
+        let hash: String = digest.as_ref().iter().map(|byte| format!("{byte:02x}")).collect();
+        let avatar_name = format!("avatar-{hash}.png");
         first["plugins"][0]["presentation"] = json!({
             "official": true,
             "sample": true,
@@ -616,9 +632,6 @@ mod test_market {
             "author_avatar": avatar_name
         });
         let first = serde_json::to_vec(&first)?;
-        let mut avatar = Cursor::new(Vec::new());
-        image::RgbaImage::new(1, 1).write_to(&mut avatar, image::ImageFormat::Png)?;
-        let avatar = avatar.into_inner();
         let first_name = format!("plugin-{ID}-1.0.0.zip");
         let first_zip = fs::read(fixture.index.with_file_name(&first_name))?;
         fixture.publish("1.1.0", false)?;
@@ -635,7 +648,7 @@ mod test_market {
         ))?;
         let replies = [
             ("catalog.json", first, false),
-            (avatar_name, avatar.clone(), false),
+            (avatar_name.as_str(), avatar.clone(), false),
             (first_name.as_str(), first_zip.clone(), false),
             (first_name.as_str(), first_zip, false),
             ("catalog.json", second.clone(), false),
@@ -696,6 +709,7 @@ mod test_market {
         settle_market(&mut host);
         let remote = host.market_catalog(true).unwrap();
         assert_eq!(remote.entries[0].version, "1.0.0");
+        assert!(host.unread_market_listings().next().is_none());
         assert_eq!(
             host.market_catalog(false).unwrap().entries[0].version,
             "1.1.0"
@@ -720,6 +734,26 @@ mod test_market {
             Some(Ok(_))
         ));
         assert_eq!(host.official_cover_is_material(&remote.entries[0]), Some(false));
+        // Freshly reopened client must not send a second request for the index,
+        // avatar or cover. The mock server's next request is reserved for install.
+        let mut reopened = LocalPlugins::open(storage.clone());
+        reopened.set_official_test_index(index_url.clone());
+        reopened.ensure_official_catalog();
+        assert!(!reopened.market_view_syncing(market_state::MarketView::Online));
+        let cached = reopened.market_catalog(true).unwrap();
+        assert!(reopened.official_avatar(&cached, &cached.entries[0]).is_none());
+        settle_market(&mut reopened);
+        assert_eq!(
+            reopened.official_avatar(&cached, &cached.entries[0]).unwrap().unwrap().bytes(),
+            avatar.as_slice()
+        );
+        assert!(reopened.official_cover(&cached, &cached.entries[0]).is_none());
+        settle_market(&mut reopened);
+        assert!(matches!(
+            reopened.official_cover(&cached, &cached.entries[0]),
+            Some(Ok(_))
+        ));
+        assert_eq!(reopened.official_cover_is_material(&cached.entries[0]), Some(false));
         host.market_action(true, ID)?;
         settle_market(&mut host);
         assert!(host.records[ID].official_market);
@@ -728,13 +762,14 @@ mod test_market {
         assert_eq!(status(&host), MarketStatus::OtherSource);
         host.enable(ID, true)?;
         let mut values = host.records[ID].values.clone();
-        values.insert("title".into(), "我的發薪日".into());
+        values.insert("title".into(), "我的发薪日".into());
         host.save(ID, values.clone())?;
         let installed = fs::read(host.path(ID))?;
 
-        host.refresh_official_catalog();
+        host.load_market_view(market_state::MarketView::Online, true)?;
         settle_market(&mut host);
         let remote = host.market_catalog(true).unwrap();
+        assert!(host.unread_market_listings().next().is_none());
         assert_eq!(
             host.market_status(&remote, &remote.entries[0]),
             MarketStatus::Update
@@ -755,19 +790,19 @@ mod test_market {
         let mut host = LocalPlugins::open(storage);
         host.set_official_test_index(index_url);
         host.ensure_official_catalog();
-        assert!(!host.official_catalog_busy());
-        assert!(host.official_catalog_error().is_none());
+        assert!(!host.market_view_syncing(market_state::MarketView::Online));
+        assert!(host.market_view_error(market_state::MarketView::Online).is_none());
         assert_eq!(
             host.market_catalog(true).unwrap().entries[0].version,
             "1.1.0"
         );
-        host.refresh_official_catalog();
+        host.load_market_view(market_state::MarketView::Online, true)?;
         settle_market(&mut host);
         let remote = host.market_catalog(true).unwrap();
         assert!(host
-            .official_catalog_error()
+            .market_view_error(market_state::MarketView::Online)
             .unwrap()
-            .contains("非預期跳轉"));
+            .contains("非预期跳转"));
         assert_eq!(remote.entries[0].version, "1.1.0");
         assert_eq!(fs::read(&remote.path)?, second);
         server.join().unwrap();
@@ -867,7 +902,7 @@ fn two_packages_survive_disable_restart_and_both_uninstall_choices() -> Result<(
     v.insert("target".into(), "2026-12-03".into());
     host.save(a, v)?;
     settle(&mut host, "2026-12-01");
-    assert_eq!(host.cards[a], "距離發薪還有 2 天");
+    assert_eq!(host.cards[a], "距离发薪还有 2 天");
     assert_eq!(host.cards[b], "旅行");
     host.enable(b, false)?;
     host.tick(false, false, "");
@@ -877,7 +912,7 @@ fn two_packages_survive_disable_restart_and_both_uninstall_choices() -> Result<(
     host.tick(false, false, "");
     assert!(host.cards.is_empty());
     settle(&mut host, "2026-12-02");
-    assert_eq!(host.cards[a], "距離發薪還有 1 天");
+    assert_eq!(host.cards[a], "距离发薪还有 1 天");
     assert!(!host.cards.contains_key(b));
     assert_eq!(host.records[b].storage, 1);
     host.enable(b, true)?;
@@ -918,15 +953,15 @@ fn deadline_work_never_blocks_frames_or_starts_twice() -> Result<()> {
     host.enable(id, true)?;
     let start = Instant::now();
     host.tick(true, true, "2026-11-19");
-    let worker = host.jobs[id].result.thread().id();
+    let worker = host.jobs[id].worker.thread().id();
     assert_ne!(worker, std::thread::current().id());
     for _ in 0..10 {
         host.tick(true, true, "2026-11-19");
-        assert_eq!(host.jobs[id].result.thread().id(), worker);
+        assert_eq!(host.jobs[id].worker.thread().id(), worker);
     }
     assert!(
         start.elapsed() < Duration::from_millis(25),
-        "十次界面更新不應等待 30 毫秒的插件"
+        "十次界面更新不应等待 30 毫秒的插件"
     );
     settle(&mut host, "2026-11-19");
     assert!(host.errors.contains_key(id));
@@ -1020,14 +1055,14 @@ mod material_tests {
 
     fn manifest(id: &str) -> Value {
         json!({
-            "id": id, "name": "測試材質", "author": "測試", "version": "1.0.0", "api": 1,
+            "id": id, "name": "测试材质", "author": "测试", "version": "1.0.0", "api": 1,
             "runtime": "material", "entry": "shaders/material.wgsl", "cover": COVER_FILE,
             "owner": "appearance",
             "capabilities": ["appearance.material", "settings"], "dataVersion": 1,
             "permissions": {"screen.backdrop": true},
             "material": {"controls": true, "spring": {"stiffness": 1.0, "damping": 0.5}},
             "settings": [
-                {"key": "strength", "label": "強度", "type": "number", "min": 0, "max": 120, "step": 1, "default": "48"},
+                {"key": "strength", "label": "强度", "type": "number", "min": 0, "max": 120, "step": 1, "default": "48"},
                 {"key": "blur", "label": "模糊", "type": "number", "min": 0, "max": 10, "step": 0.5, "default": "1.5"}
             ]
         })
@@ -1042,7 +1077,7 @@ mod material_tests {
             include_bytes!("examples/liquid-glass/cover.png"),
         )?;
         fs::create_dir_all(dir.join("docs"))?;
-        fs::write(dir.join("docs/README.md"), "材質說明")?;
+        fs::write(dir.join("docs/README.md"), "材质说明")?;
         let path = dir.join("plugin.json");
         fs::write(&path, serde_json::to_vec(&manifest(id))?)?;
         Ok(path)
@@ -1105,7 +1140,7 @@ mod material_tests {
         }
         let mut too_many = valid;
         too_many["settings"] = Value::Array((0..33).map(|index| {
-            json!({"key":format!("param{index}"),"label":"參數","type":"number","min":0,"max":1,"step":0.1,"default":"0"})
+            json!({"key":format!("param{index}"),"label":"参数","type":"number","min":0,"max":1,"step":0.1,"default":"0"})
         }).collect());
         assert!(serde_json::from_value::<Manifest>(too_many.clone())?
             .validate()
@@ -1119,13 +1154,13 @@ mod material_tests {
     fn material_manifest_accepts_optional_units_and_display_precision() -> Result<()> {
         let mut valid = manifest("example.material");
         serde_json::from_value::<Manifest>(valid.clone())?.validate()?;
-        for (unit, precision) in [("px", 0), ("毫秒單位", 3)] {
+        for (unit, precision) in [("px", 0), ("毫秒单位", 3)] {
             valid["settings"][0]["unit"] = json!(unit);
             valid["settings"][0]["precision"] = json!(precision);
             serde_json::from_value::<Manifest>(valid.clone())?.validate()?;
         }
         for (key, value) in [
-            ("unit", json!("毫秒單位符")),
+            ("unit", json!("毫秒单位符")),
             ("unit", json!(3)),
             ("unit", Value::Null),
             ("precision", json!(-1)),
@@ -1157,15 +1192,15 @@ mod material_tests {
             .install(&path)
             .unwrap_err()
             .to_string()
-            .contains("需要更新島仔"));
+            .contains("需要更新岛仔"));
 
-        future["api"] = json!(2);
+        future["api"] = json!(API_VERSION + 1);
         fs::write(&path, serde_json::to_vec(&future)?)?;
         assert!(host
             .install(&path)
             .unwrap_err()
             .to_string()
-            .contains("需要更新島仔"));
+            .contains("需要更新岛仔"));
         assert!(!host.records.contains_key("example.material"));
         fs::remove_dir_all(root)?;
         Ok(())
@@ -1218,7 +1253,7 @@ mod material_tests {
             "docs/plugin.json",
         ] {
             let extra = root.join(name);
-            fs::write(&extra, "多餘文件")?;
+            fs::write(&extra, "多余文件")?;
             assert!(Package::read(&path).is_err(), "{name}");
             fs::remove_file(extra)?;
         }
@@ -1332,4 +1367,69 @@ mod material_tests {
         fs::remove_dir_all(root)?;
         Ok(())
     }
+}
+
+#[test]
+fn mail_view_is_code_free_scoped_and_follows_activation() -> Result<()> {
+    let root = std::env::temp_dir().join(format!("daozai-mail-view-{}-{}",
+        std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()));
+    fs::create_dir_all(&root)?;
+    let mut host = LocalPlugins::open(root.join("installed"));
+    let make = |id: &str| -> Result<PathBuf> {
+        let dir = root.join(id);
+        fs::create_dir(&dir)?;
+        fs::write(dir.join(COVER_FILE), include_bytes!("examples/payday/cover.png"))?;
+        fs::write(dir.join("mail-view.json"), r#"{"version":1,"showUnread":true,"startDateSetting":"since"}"#)?;
+        let path = dir.join("plugin.json");
+        fs::write(&path, json!({
+            "id":id, "name":"邮箱视图", "author":"测试", "version":"1.0.0",
+            "api":1, "runtime":"assets", "entry":"mail-view.json", "cover":COVER_FILE,
+            "owner":"mail", "capabilities":["mail.view","settings"], "dataVersion":1,
+            "permissions":{}, "settings":[{
+                "key":"since","label":"日期","type":"date","default":"0001-01-01"
+            }]
+        }).to_string())?;
+        Ok(path)
+    };
+    let first = make("example.mail-first")?;
+    let second = make("example.mail-second")?;
+    let manifest: Value = serde_json::from_slice(&fs::read(&first)?)?;
+    for (key, val) in [
+        ("permissions", json!({"source.read":"https"})),
+        ("owner", json!("status")),
+        ("capabilities", json!(["mail.view","action"])),
+        ("runtime", json!("js")),
+    ] {
+        let mut test = manifest.clone();
+        test[key] = val;
+        assert!(Manifest::decode(&test.to_string()).is_err());
+    }
+    let pkg = Package::read(&first)?;
+    assert!(pkg.mail_view(&Values::new())?.start_date.is_none());
+    let view = pkg.mail_view(&Values::from([("since".into(), "2026-11-28".into())]))?;
+    assert_eq!(view.start_date, chrono::NaiveDate::from_ymd_opt(2026, 11, 28));
+    let entry = first.with_file_name("mail-view.json");
+    let original = fs::read(&entry)?;
+    for raw in [
+        r#"{"version":1,"showUnread":true,"command":"readAll"}"#,
+        r#"{"version":1,"showUnread":true,"startDateSetting":"not-declared"}"#,
+        r#"{"version":2,"showUnread":true}"#,
+    ] {
+        fs::write(&entry, raw)?;
+        assert!(Package::read(&first).is_err());
+    }
+    fs::write(&entry, original)?;
+    host.install(&first)?;
+    host.install(&second)?;
+    host.enable("example.mail-first", true)?;
+    assert_eq!(host.active_mail_view().unwrap().0, "example.mail-first");
+    assert!(host.enable("example.mail-second", true).is_err());
+    host.enable("example.mail-first", false)?;
+    assert!(host.active_mail_view().is_none());
+    host.enable("example.mail-second", true)?;
+    assert_eq!(host.active_mail_view().unwrap().0, "example.mail-second");
+    host.uninstall("example.mail-second", false)?;
+    assert!(host.active_mail_view().is_none());
+    fs::remove_dir_all(root)?;
+    Ok(())
 }

@@ -1,91 +1,109 @@
-param([Parameter(Mandatory=$true)][string]$WorkPath, [Parameter(Mandatory=$true)][string]$TargetExe, [int]$ParentProcessId)
+param([Parameter(Mandatory=$true)][string]$WorkPath, [Parameter(Mandatory=$true)][string]$TargetExe, [int]$ParentProcessId, [switch]$NoRestart)
 $ErrorActionPreference = 'Stop'
-# 更新只使用目前 PowerShell 自帶模組，避免繼承其他終端版本的模組路徑。
+# 更新只使用当前 PowerShell 自带模块，避免继承其他终端版本的模块路径。
 $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
-$cacheRoot = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Kuidao\Updates')).TrimEnd('\')
+$cacheAlias = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Daozai\Updates')).TrimEnd('\')
 $workRoot = [IO.Path]::GetFullPath($WorkPath).TrimEnd('\')
 $target = [IO.Path]::GetFullPath($TargetExe)
 $targetDir = Split-Path $target -Parent
-$tag = [Guid]::NewGuid().ToString('N')
-$staged = Join-Path $targetDir ('kuidao-update-' + $tag + '.exe')
-$backup = Join-Path $workRoot 'previous.exe'
-$assetsStaged = Join-Path $targetDir ('assets-update-' + $tag)
-$assetsBackup = Join-Path $workRoot 'assets-previous'
-$assetsDir = Join-Path $targetDir 'assets'
+$staged = $null
+$workChecked = $false
 $replaced = $false
-$assetsSwapped = $false
 $exited = $false
-function Assert-PlainPath([string]$PathToCheck) {
+function Test-LinkedPath([string]$PathToCheck) {
     $ancestor = [IO.Path]::GetFullPath($PathToCheck)
     while ($ancestor) {
-        if ((Test-Path -LiteralPath $ancestor) -and ((Get-Item -LiteralPath $ancestor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw '更新目錄不能包含目錄連結。' }
+        if ((Test-Path -LiteralPath $ancestor) -and ((Get-Item -LiteralPath $ancestor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $true }
         $ancestor = Split-Path $ancestor -Parent
     }
+    return $false
 }
-function Assert-ZipEntryPath([string]$EntryPath) {
-    $normalized = $EntryPath.Replace('\','/')
-    if ($normalized.StartsWith('/') -or $normalized -match '^[A-Za-z]:' -or (($normalized -split '/') -contains '..')) { throw '更新包內含無效路徑。' }
+function Assert-PlainPath([string]$PathToCheck) {
+    if (Test-LinkedPath $PathToCheck) { throw '更新目录不能包含目录链接。' }
+}
+function Resolve-UpdateRoot([string]$Directory) {
+    $path = [IO.Path]::GetFullPath($Directory)
+    if ($path.Length -gt [IO.Path]::GetPathRoot($path).Length) { $path = $path.TrimEnd('\') }
+    if (-not (Test-LinkedPath $path)) { return $path }
+    # Windows PowerShell 5.1 的 Resolve-Path 不会展开父目录联接，按目录句柄取得最终路径。
+    if (-not ('DaozaiUpdatePath' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+public static class DaozaiUpdatePath {
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    private static extern SafeFileHandle CreateFile(string path, uint access, uint share, IntPtr security,
+        uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    private static extern uint GetFinalPathNameByHandle(SafeFileHandle handle, StringBuilder name, uint size, uint flags);
+    public static string Directory(string path) {
+        using (var file = CreateFile(path, 0, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero)) {
+            if (file.IsInvalid) throw new Win32Exception();
+            var name = new StringBuilder(32768);
+            uint size = GetFinalPathNameByHandle(file, name, (uint)name.Capacity, 0);
+            if (size == 0) throw new Win32Exception();
+            if (size >= name.Capacity) throw new System.IO.PathTooLongException();
+            string result = name.ToString();
+            if (result.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) return @"\\" + result.Substring(8);
+            if (result.StartsWith(@"\\?\", StringComparison.Ordinal) && result.Length > 5 && result[5] == ':') return result.Substring(4);
+            return result;
+        }
+    }
+}
+'@
+    }
+    return [DaozaiUpdatePath]::Directory($path)
 }
 try {
-    if (-not $workRoot.StartsWith($cacheRoot + '\', [StringComparison]::OrdinalIgnoreCase)) { throw '更新快取目錄無效。' }
+    if (-not $workRoot.StartsWith($cacheAlias + '\', [StringComparison]::OrdinalIgnoreCase)) { throw '更新缓存目录无效。' }
+    # 仅解析系统配置根和当前程序所在目录；专用缓存内的目录与目标文件继续逐项检查。
+    $cacheRoot = Join-Path (Resolve-UpdateRoot $env:LOCALAPPDATA) 'Daozai\Updates'
+    $workRoot = Join-Path $cacheRoot $workRoot.Substring($cacheAlias.Length + 1)
     Assert-PlainPath $workRoot
+    $workChecked = $true
+    $targetDir = Resolve-UpdateRoot $targetDir
+    $target = Join-Path $targetDir ([IO.Path]::GetFileName($target))
     Assert-PlainPath $target
-    if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw '找不到目前程式。' }
-    # version.txt 可能是 `0.6.67` 或帶台灣後綴的 `0.6.67-tw`，只取前面的數字段。
-    $raw = (Get-Content -LiteralPath (Join-Path $workRoot 'version.txt') -Raw).Trim()
-    if ($raw -notmatch '^v?(\d+\.\d+\.\d+)') { throw '更新版本號無效。' }
-    $version = $Matches[1]
+    if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw '找不到当前程序。' }
+    $staged = Join-Path $targetDir ('daozai-update-' + [Guid]::NewGuid().ToString('N') + '.exe')
+    $backup = Join-Path $workRoot 'previous.exe'
+    $version = (Get-Content -LiteralPath (Join-Path $workRoot 'version.txt') -Raw).Trim()
+    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw '更新版本号无效。' }
     $archive = Join-Path $workRoot 'update.zip'
     $expectedHash = (Get-Content -LiteralPath (Join-Path $workRoot 'hash.txt') -Raw).Trim()
-    if ($expectedHash -notmatch '^[a-fA-F0-9]{64}$' -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expectedHash) { throw '更新包校驗失敗。' }
+    if ($expectedHash -notmatch '^[a-fA-F0-9]{64}$' -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expectedHash) { throw '更新包校验失败。' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($archive)
     try {
-        # 台灣版發佈包：程式在壓縮檔根目錄或單一資料夾裡，檔名固定為 kuidao.exe。
-        $entries = @($zip.Entries | Where-Object { ($_.FullName.Replace('\','/') -split '/')[-1] -ceq 'kuidao.exe' })
-        if ($entries.Count -ne 1 -or $entries[0].Length -gt 200MB) { throw '更新包中缺少唯一的鬼島程式。' }
-        $entry = $entries[0]
-        $entryPath = $entry.FullName.Replace('\','/')
-        Assert-ZipEntryPath $entryPath
-        $prefix = $entryPath.Substring(0, $entryPath.Length - 'kuidao.exe'.Length)
-        [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $staged, $true)
-        $actual = [Diagnostics.FileVersionInfo]::GetVersionInfo($staged).FileVersion
-        if ($actual -ne $version -and $actual -ne "$version.0") { throw '更新包版本與發佈版本不符。' }
-        # 吉祥物圖集等資產跟著程式一起換，否則只更新 exe 會留著舊圖。
-        $assetEntries = @($zip.Entries | Where-Object { $_.Name -and $_.FullName.Replace('\','/').StartsWith($prefix + 'assets/', [StringComparison]::OrdinalIgnoreCase) })
-        if ($assetEntries.Count -gt 0) {
-            New-Item -ItemType Directory -Force -Path $assetsStaged | Out-Null
-            foreach ($item in $assetEntries) {
-                $relative = $item.FullName.Replace('\','/').Substring(($prefix + 'assets/').Length)
-                Assert-ZipEntryPath $relative
-                $destination = Join-Path $assetsStaged ($relative.Replace('/','\'))
-                $parent = Split-Path $destination -Parent
-                if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
-                [IO.Compression.ZipFileExtensions]::ExtractToFile($item, $destination, $true)
-            }
-        }
+        $name = 'Daozai-v' + $version + '-windows-x64/daozai.exe'
+        $entries = @($zip.Entries | Where-Object {$_.FullName.Replace('\','/') -ceq $name})
+        if ($entries.Count -ne 1 -or $entries[0].Length -gt 200MB) { throw '更新包中缺少唯一的岛仔程序。' }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $staged)
     } finally { $zip.Dispose() }
+    $actual = [Diagnostics.FileVersionInfo]::GetVersionInfo($staged).FileVersion
+    if ($actual -ne $version -and $actual -ne "$version.0") { throw '安装包版本不匹配。' }
     Set-Content -LiteralPath (Join-Path $workRoot 'ready') -Value 'ok'
     if ($ParentProcessId -gt 0) {
         $parent = Get-Process -Id $ParentProcessId -ErrorAction SilentlyContinue
-        if ($parent -and -not $parent.WaitForExit(60000)) { throw '鬼島尚未退出，請稍後再試。' }
+        if ($parent -and -not $parent.WaitForExit(60000)) { throw '岛仔尚未退出，请稍后重试。' }
     }
     $exited = $true
-    # 快取可能啟用 EFS；先複製備份，避免原子替換時跨加密邊界移動舊程式。
+    # 缓存可能启用 EFS；先复制备份，避免原子替换时跨加密边界移动旧程序。
     [IO.File]::Copy($target, $backup, $true)
     [IO.File]::Replace($staged, $target, [NullString]::Value)
     $replaced = $true
-    if (Test-Path -LiteralPath $assetsStaged) {
-        if (Test-Path -LiteralPath $assetsDir) { Move-Item -LiteralPath $assetsDir -Destination $assetsBackup -Force }
-        Move-Item -LiteralPath $assetsStaged -Destination $assetsDir -Force
-        $assetsSwapped = $true
-    }
-    Start-Process -FilePath $target -WorkingDirectory $targetDir -WindowStyle Hidden
-    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Kuidao'
+    if (-not $NoRestart) { Start-Process -FilePath $target -WorkingDirectory $targetDir -WindowStyle Hidden }
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Daozai'
     $registered = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
-    if ($registered -and [string]::Equals($registered.InstallLocation.TrimEnd('\'), $targetDir, [StringComparison]::OrdinalIgnoreCase)) {
+    $registeredDir = $null
+    if ($registered -and $registered.InstallLocation) { try { $registeredDir = Resolve-UpdateRoot $registered.InstallLocation } catch { } }
+    if ([string]::Equals($registeredDir, $targetDir, [StringComparison]::OrdinalIgnoreCase)) {
         Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $version -ErrorAction SilentlyContinue
-        $own = @('kuidao.exe','Uninstall.exe','LICENSE') | ForEach-Object { Join-Path $targetDir $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
+        # 只统计岛仔自己的文件，软件管家不会把共享安装文件夹的大小算到岛仔头上。
+        $own = @('daozai.exe','Uninstall.exe','LICENSE','THIRD_PARTY_NOTICES.txt') | ForEach-Object { Join-Path $targetDir $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
         $sizeKb = [int][Math]::Ceiling((($own | ForEach-Object { (Get-Item -LiteralPath $_).Length }) | Measure-Object -Sum).Sum / 1KB)
         if ($sizeKb -gt 0) { Set-ItemProperty -LiteralPath $key -Name EstimatedSize -Value $sizeKb -Type DWord -ErrorAction SilentlyContinue }
         # 将旧版诊断快捷方式统一指向程序的诊断入口。失败不影响更新。
@@ -100,26 +118,31 @@ try {
         }
         try { $scripts = Join-Path $targetDir 'scripts'; if ((Test-Path -LiteralPath $scripts) -and -not (Get-ChildItem -LiteralPath $scripts -Force)) { Remove-Item -LiteralPath $scripts -Force } } catch { }
     }
-    # 只清理已經確認位於專用快取內的本次更新目錄。
+    # 只清理已经确认位于专用缓存内的本次更新目录。
     if ($workRoot.StartsWith($cacheRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
         try { Assert-PlainPath $workRoot; Remove-Item -LiteralPath $workRoot -Recurse -Force } catch { }
     }
 } catch {
     $message = $_.Exception.Message
-    if ($assetsSwapped -and (Test-Path -LiteralPath $assetsBackup)) {
-        try { Remove-Item -LiteralPath $assetsDir -Recurse -Force; Move-Item -LiteralPath $assetsBackup -Destination $assetsDir -Force } catch { }
-    }
     if ($replaced -and (Test-Path -LiteralPath $backup)) { [IO.File]::Copy($backup, $target, $true) }
-    if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Force }
-    if (Test-Path -LiteralPath $assetsStaged) { Remove-Item -LiteralPath $assetsStaged -Recurse -Force }
-    if (-not $exited) {
-        if ($workRoot.StartsWith($cacheRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
-            [IO.File]::WriteAllText((Join-Path $workRoot 'error.txt'), $message)
+    if ($staged -and (Test-Path -LiteralPath $staged)) { Remove-Item -LiteralPath $staged -Force }
+    if (-not $exited -or $NoRestart) {
+        if ($workChecked) {
+            $errorPath = Join-Path $workRoot 'error.txt'
+            Assert-PlainPath $errorPath
+            [IO.File]::WriteAllText($errorPath, $message)
+            if ($NoRestart) {
+                try {
+                    $archive = Join-Path $workRoot 'update.zip'
+                    Assert-PlainPath $archive
+                    Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+                } catch { }
+            }
         }
         exit 1
     }
     if ($exited) { Start-Process -FilePath $target -WorkingDirectory $targetDir -WindowStyle Hidden }
     Add-Type -AssemblyName System.Windows.Forms
-    [System.Windows.Forms.MessageBox]::Show("更新未完成：$message`r`n原版本已保留，可稍後重試或透過瀏覽器下載。", '鬼島更新') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("更新未完成：$message`r`n原版本已保留，可稍后重试或通过浏览器下载。", '岛仔更新') | Out-Null
     exit 1
 }

@@ -1,4 +1,4 @@
-//! 外觀資源包的校驗、選擇和宿主讀取接口。
+//! 外观资源包的校验、选择和宿主读取接口。
 use super::{bounded, fail, font_assets, LocalPlugins, Manifest, Result};
 use crate::model::Skin;
 use crate::skin_paint::{Palette, CLASSIC, CREAM, GLASS_DARK, GLASS_LIGHT};
@@ -13,11 +13,13 @@ pub(crate) enum Kind {
     Skin,
     Icon,
     Pet,
+    PetBody,
     Font,
+    Lyrics,
 }
 
 impl Kind {
-    const SELECTABLE: [Self; 3] = [Self::Skin, Self::Icon, Self::Pet];
+    const SELECTABLE: [Self; 5] = [Self::Skin, Self::Icon, Self::Pet, Self::PetBody, Self::Lyrics];
 
     pub(super) fn of(manifest: &Manifest) -> Option<Self> {
         if manifest.runtime != "assets" {
@@ -34,7 +36,9 @@ impl Kind {
             Self::Skin => "appearance.skin",
             Self::Icon => "appearance.icon",
             Self::Pet => "appearance.pet",
+            Self::PetBody => "appearance.pet-body",
             Self::Font => "appearance.font",
+            Self::Lyrics => "appearance.lyrics",
         }
     }
 
@@ -43,16 +47,20 @@ impl Kind {
             Self::Skin => "theme.json",
             Self::Icon => "icons.json",
             Self::Pet => "expressions.json",
+            Self::PetBody => "body.json",
             Self::Font => "fonts.json",
+            Self::Lyrics => "lyrics.json",
         }
     }
 
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Skin => "皮膚",
-            Self::Icon => "功能圖標",
+            Self::Skin => "皮肤",
+            Self::Icon => "功能图标",
             Self::Pet => "吉祥物表情",
-            Self::Font => "畫布字體",
+            Self::PetBody => crate::tr!("吉祥物角色", "Mascot Character"),
+            Self::Font => "画布字体",
+            Self::Lyrics => crate::tr!("歌词样式","Lyrics Style"),
         }
     }
 
@@ -61,7 +69,9 @@ impl Kind {
             Self::Skin => 4096,
             Self::Icon => 128 * 1024,
             Self::Pet => 768 * 1024,
+            Self::PetBody => super::pet_body::SOURCE_LIMIT,
             Self::Font => 4096,
+            Self::Lyrics => 8192,
         }
     }
 }
@@ -71,19 +81,23 @@ pub(super) enum Pack {
     Skin(SkinPack),
     Icon(BTreeMap<String, Icon>),
     Pet(Arc<crate::pet_expressions::ExpressionSheets>),
+    PetBody(Arc<super::pet_body::Body>),
     Font(font_assets::Entry),
+    Lyrics(crate::lyrics_style::StylePack),
 }
 
 impl Pack {
     pub(super) fn decode(kind: Kind, source: &str) -> Result<Self> {
         if source.len() as u64 > kind.limit() {
-            return Err(fail("外觀資源入口文件過大"));
+            return Err(fail("外观资源入口文件过大"));
         }
         Ok(match kind {
             Kind::Skin => Self::Skin(SkinPack::decode(source)?),
             Kind::Icon => Self::Icon(parse_icons(source)?),
             Kind::Pet => Self::Pet(Arc::new(parse_expressions(source)?)),
+            Kind::PetBody => return Err(fail("吉祥物角色包需要加载 PNG 图片")),
             Kind::Font => Self::Font(font_assets::Entry::decode(source)?),
+            Kind::Lyrics => Self::Lyrics(crate::lyrics_style::StylePack::decode(source)?),
         })
     }
 }
@@ -134,10 +148,10 @@ impl SkinPack {
         };
         let SkinColors { paper, ink, accent } = entry.colors;
         if paper.is_none() && ink.is_none() && accent.is_none() {
-            return Err(fail("皮膚包至少需要一個顏色令牌"));
+            return Err(fail("皮肤包至少需要一个颜色令牌"));
         }
         if !matches!(base, Skin::Classic | Skin::Cream) && (paper.is_some() || ink.is_some()) {
-            return Err(fail("毛玻璃和懸浮雲皮膚只開放 accent 配色"));
+            return Err(fail("毛玻璃和悬浮云皮肤只开放 accent 配色"));
         }
         if let Some(paper) = paper {
             palette.paper = rgb(&paper)?;
@@ -156,7 +170,7 @@ fn rgb(value: &str) -> Result<[u8; 3]> {
     let hex = value
         .strip_prefix('#')
         .filter(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        .ok_or_else(|| fail("皮膚顏色須為 #RRGGBB"))?;
+        .ok_or_else(|| fail("颜色须为 #RRGGBB"))?;
     let [_, red, green, blue] = u32::from_str_radix(hex, 16)?.to_be_bytes();
     Ok([red, green, blue])
 }
@@ -179,7 +193,7 @@ fn parse_icons(source: &str) -> Result<BTreeMap<String, Icon>> {
             .keys()
             .all(|key| crate::app::PAGE_SHORTCUT_KEYS.contains(&key.as_str()))
     {
-        return Err(fail("圖標包需要至少一個已開放的功能頁圖標"));
+        return Err(fail("图标包需要至少一个已开放的功能页图标"));
     }
     icons
         .into_iter()
@@ -210,7 +224,7 @@ fn validate_svg(svg: &str) -> Result<()> {
 pub(super) fn load_static_svg(svg: &str, bytes: usize, side: u32) -> Result<eframe::egui::ColorImage> {
     const SVG_NS: &str = "http://www.w3.org/2000/svg";
     if svg.len() > bytes {
-        return Err(fail("SVG 超過大小限制"));
+        return Err(fail("SVG 超过大小限制"));
     }
     let doc = roxmltree::Document::parse(svg)?;
     let root = doc.root_element();
@@ -228,11 +242,11 @@ pub(super) fn load_static_svg(svg: &str, bytes: usize, side: u32) -> Result<efra
         || view_box[2] < 1.0
         || view_box[3] < 1.0
     {
-        return Err(fail("SVG 功能圖標需要有效的 viewBox"));
+        return Err(fail("SVG 功能图标需要有效的 viewBox"));
     }
     for node in doc.descendants() {
         if node.is_pi() || node.is_text() && !node.text().unwrap_or_default().trim().is_empty() {
-            return Err(fail("SVG 功能圖標只接受靜態矢量圖形"));
+            return Err(fail("SVG 功能图标只接受静态矢量图形"));
         }
         if !node.is_element() {
             continue;
@@ -244,7 +258,7 @@ pub(super) fn load_static_svg(svg: &str, bytes: usize, side: u32) -> Result<efra
                     "g" | "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon"
                 )
         {
-            return Err(fail("SVG 功能圖標只接受靜態矢量圖形"));
+            return Err(fail("SVG 功能图标只接受静态矢量图形"));
         }
         for attr in node.attributes() {
             let value = attr.value();
@@ -272,11 +286,11 @@ pub(super) fn load_static_svg(svg: &str, bytes: usize, side: u32) -> Result<efra
                 _ => false,
             };
             if attr.namespace().is_some() || !allowed {
-                return Err(fail("SVG 功能圖標包含不支持的屬性或資源引用"));
+                return Err(fail("SVG 功能图标包含不支持的属性或资源引用"));
             }
         }
     }
-    // 用宿主實際的 SVG 解碼器驗證作者提供的尺寸和畫布。
+    // 用宿主实际的 SVG 解码器验证作者提供的尺寸和画布。
     egui_extras::image::load_svg_bytes(svg.as_bytes()).map_err(|e| fail(&e))
 }
 
@@ -293,21 +307,21 @@ fn parse_expressions(source: &str) -> Result<crate::pet_expressions::ExpressionS
     }
     let Entry { mut expressions } = serde_json::from_str(source)?;
     if expressions.is_empty() {
-        return Err(fail("表情包需要至少一個表情序列"));
+        return Err(fail("表情包需要至少一个表情序列"));
     }
     let mut sheets = crate::pet_expressions::ExpressionSheets::default();
     for expression in Expression::ALL {
         if let Some(encoded) = expressions.remove(expression.key()) {
-            let limit: usize = 128 * 1024;
+            let limit: usize = 64 * 1024;
             if encoded.len() > limit.div_ceil(3) * 4 {
-                return Err(fail("每個表情的 PNG 序列圖最多 128 KiB"));
+                return Err(fail("每个表情的 PNG 序列图最多 64 KiB"));
             }
             let bytes = STANDARD.decode(encoded)?;
             if bytes.len() > limit {
-                return Err(fail("每個表情的 PNG 序列圖最多 128 KiB"));
+                return Err(fail("每个表情的 PNG 序列图最多 64 KiB"));
             }
             if !bytes.ends_with(b"\0\0\0\0IEND\xaeB`\x82") {
-                return Err(fail("表情序列必須是完整的 PNG 圖片"));
+                return Err(fail("表情序列必须是完整的 PNG 图片"));
             }
             let mut limits = image::Limits::default();
             limits.max_image_width = Some(144);
@@ -315,14 +329,14 @@ fn parse_expressions(source: &str) -> Result<crate::pet_expressions::ExpressionS
             limits.max_alloc = Some(4 * 1024 * 1024);
             let decoder = image::codecs::png::PngDecoder::with_limits(Cursor::new(&bytes), limits)?;
             if decoder.is_apng()? || decoder.dimensions() != (144, 1440) {
-                return Err(fail("表情須為 144×1440 的單張 PNG 序列圖"));
+                return Err(fail("表情须为 144×1440 的单张 PNG 序列图"));
             }
             image::DynamicImage::from_decoder(decoder)?;
             sheets[expression as usize] = Some(bytes);
         }
     }
     if !expressions.is_empty() {
-        return Err(fail("表情包包含未知的表情名稱"));
+        return Err(fail("表情包包含未知的表情名称"));
     }
     Ok(sheets)
 }
@@ -333,6 +347,10 @@ pub(super) struct Selection {
     skin: Option<String>,
     icon: Option<String>,
     pet: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pet_body: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lyrics: Option<String>,
 }
 
 impl Selection {
@@ -350,6 +368,8 @@ impl Selection {
             Kind::Skin => Some(&mut self.skin),
             Kind::Icon => Some(&mut self.icon),
             Kind::Pet => Some(&mut self.pet),
+            Kind::PetBody => Some(&mut self.pet_body),
+            Kind::Lyrics => Some(&mut self.lyrics),
             Kind::Font => None,
         }
     }
@@ -404,6 +424,8 @@ impl LocalPlugins {
             Kind::Skin => &self.appearance.skin,
             Kind::Icon => &self.appearance.icon,
             Kind::Pet => &self.appearance.pet,
+            Kind::PetBody => &self.appearance.pet_body,
+            Kind::Lyrics => &self.appearance.lyrics,
             Kind::Font => return None,
         }
         .as_deref()?;
@@ -419,10 +441,10 @@ impl LocalPlugins {
 
     pub(crate) fn select_appearance(&mut self, kind: Kind, id: Option<&str>) -> Result<()> {
         if id.is_some_and(|id| self.appearance_package(id, kind).is_none()) {
-            return Err(fail("所選外觀資源包未安裝或未啟用"));
+            return Err(fail("所选外观资源包未安装或未启用"));
         }
         let mut selection = self.appearance.clone();
-        let slot = selection.get(kind).ok_or_else(|| fail("畫布字體隨字體包啟用"))?;
+        let slot = selection.get(kind).ok_or_else(|| fail("画布字体随字体包启用"))?;
         if slot.as_deref() == id {
             return Ok(());
         }
@@ -466,6 +488,25 @@ impl LocalPlugins {
         }
     }
 
+    pub(crate) fn appearance_lyrics(&self) -> (Option<egui::Color32>, Option<egui::Color32>) {
+        match self.active_appearance(Kind::Lyrics) {
+            Some(Pack::Lyrics(pack)) => (pack.active, pack.inactive),
+            _ => (None, None),
+        }
+    }
+
+    pub(crate) fn lyrics_surface(&self,island:bool) -> Option<&crate::lyrics_style::Surface> {
+        let Pack::Lyrics(pack)=self.active_appearance(Kind::Lyrics)? else {return None;};
+        if island {pack.island.as_ref()} else {pack.expanded.as_ref()}
+    }
+
+    pub(crate) fn appearance_pet_body(&self) -> Option<Arc<super::pet_body::Body>> {
+        match self.active_appearance(Kind::PetBody)? {
+            Pack::PetBody(body) => Some(body.clone()),
+            _ => None,
+        }
+    }
+
     pub(crate) fn appearance_picker(
         &mut self,
         ui: &mut egui::Ui,
@@ -487,14 +528,28 @@ impl LocalPlugins {
         let title = current
             .and_then(|id| self.appearance_package(id, kind))
             .map_or_else(
-                || built_in.map_or("內置", Skin::label),
+                || built_in.map_or(crate::tr!("内置", "Built-in"), Skin::label),
                 |pkg| pkg.manifest.name.as_str(),
             );
         let initial = current.map_or(Choice::BuiltIn(built_in), |id| Choice::Plugin(id.into()));
         let mut selection = initial.clone();
         let label = kind.label();
+        let body = if kind == Kind::PetBody { self.appearance_pet_body() } else { None };
         crate::extras::settings_control_row(ui, label, 68.0, |ui| {
             ui.horizontal(|ui| {
+                if let Some(body) = &body {
+                    let (_, rect) = ui.allocate_space(egui::vec2(40.0, 28.0));
+                    let id = ui.make_persistent_id("pet-body-preview");
+                    let mut player = ui.data_mut(|data| {
+                        data.get_temp::<super::pet_body::Player>(id).unwrap_or_default()
+                    });
+                    player.draw(body, ui.painter(), rect, crate::pet::PetState::Awake, 0.0);
+                    ui.data_mut(|data| data.insert_temp(id, player));
+                } else if kind == Kind::PetBody {
+                    ui.data_mut(|data| data.remove::<super::pet_body::Player>(
+                        ui.make_persistent_id("pet-body-preview"),
+                    ));
+                }
                 egui::ComboBox::from_id_salt(label)
                     .selected_text(title)
                     .width((ui.available_width() - 40.0).clamp(90.0, 220.0))
@@ -509,7 +564,7 @@ impl LocalPlugins {
                                 );
                             }
                         } else {
-                            ui.selectable_value(&mut selection, Choice::BuiltIn(None), "內置");
+                            ui.selectable_value(&mut selection, Choice::BuiltIn(None), crate::tr!("内置", "Built-in"));
                         }
                         ui.separator();
                         for (id, name) in choices {
