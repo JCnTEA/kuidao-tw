@@ -289,7 +289,7 @@ impl State {
                             ui.vertical(|ui| {
                                 ui.label(egui::RichText::new("鬼島有新版本了").font(theme::font(21.0,W::Semibold)));
                                 ui.horizontal(|ui| {
-                                    ui.label(egui::RichText::new(option_env!("KUIDAO_BUILD_LABEL").unwrap_or(crate::APP_VERSION)).color(theme::DIM));
+                                    ui.label(egui::RichText::new(option_env!("KUIDAO_BUILD_LABEL").unwrap_or(crate::display_version())).color(theme::DIM));
                                     ui.label(egui::RichText::new("→").color(theme::DIM));
                                     egui::Frame::new().fill(theme::alpha_blue(0.12)).corner_radius(6.0)
                                         .inner_margin(egui::Margin::symmetric(8,3)).show(ui, |ui| {

@@ -9,6 +9,17 @@
 /// 例如 `0.8.5.1`，讓小修正不用硬跳成 `0.8.6`。
 pub const APP_VERSION: &str = include_str!("../VERSION");
 
+/// 正式版對外只報三段版號（例如 `0.8.5`）；四段補丁號（`0.8.5.18`）只屬於開發版建置。
+pub fn display_version() -> &'static str {
+    if matches!(option_env!("KUIDAO_CHANNEL"), Some("dev")) {
+        return APP_VERSION.trim();
+    }
+    static STABLE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    STABLE
+        .get_or_init(|| APP_VERSION.trim().split('.').take(3).collect::<Vec<_>>().join("."))
+        .as_str()
+}
+
 #[cfg(any(feature="sdk-js",feature="sdk-wasm"))]
 #[path="../spike/mod.rs"]
 pub mod sdk_spike;

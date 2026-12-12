@@ -4,12 +4,13 @@ $projectRoot = Split-Path $PSScriptRoot -Parent
 Push-Location $projectRoot
 try {
     $cargoVersion = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
-    # Cargo 套件版號只能三段；補丁版號（例如 0.8.5.1）以根目錄 VERSION 為準。
-    $version = if (Test-Path -LiteralPath (Join-Path $projectRoot 'VERSION')) {
+    # Cargo 套件版號只能三段；四段補丁號（例如 0.8.5.18）只屬於開發版，正式版對外一律三段。
+    $rawVersion = if (Test-Path -LiteralPath (Join-Path $projectRoot 'VERSION')) {
         (Get-Content -LiteralPath (Join-Path $projectRoot 'VERSION') -Raw).Trim()
     } else {
         $cargoVersion
     }
+    $version = (($rawVersion -split '\.') | Select-Object -First 3) -join '.'
     # 发布版不嵌入构建机器的用户目录和项目路径：依赖源码路径换成中性前缀，PDB 只记文件名。
     # 用 CARGO_ENCODED_RUSTFLAGS（\x1f 分隔）避免路径里的空格被拆开；它会覆盖 .cargo/config.toml 的 rustflags，所以带上 crt-static。
     $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
