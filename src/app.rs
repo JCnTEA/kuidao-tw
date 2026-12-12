@@ -2885,6 +2885,16 @@ impl App {
             self.fluid.advance(env.t,dt);
         }
         if !self.glassy() { self.paint_body(&painter, body, flare, flare_h, radius, feather); }
+        let skin=self.effective_skin();
+        let animated_surface=!self.glassy() && skin.has_animated_surface()
+            && !minimal_pill && body.width()>=12.0 && body.height()>=12.0;
+        let surface_motion=animated_surface && !env.screen_locked && !env.fullscreen_hidden
+            && bar::animations_enabled();
+        if animated_surface {
+            let brightness=lerp(if inside {1.0} else {0.78},0.64,pc);
+            crate::animated_skin::draw(&painter, body, radius, (!pill).then_some((dock,flare,flare_h)),
+                skin, if surface_motion {self.t} else {0.0}, brightness, feather);
+        }
         #[cfg(all(windows, feature = "sdk-material"))]
         let material_layer = env.material_active.then(|| {
             let radius=if pill {radius.min(body.width().min(body.height())*0.5)} else {radius};
@@ -3139,7 +3149,9 @@ impl App {
         let ambient=!self.glassy() && self.effective_skin()==model::Skin::Fluid && self.fluid.animating() || self.pomo.running && (self.open && self.page==1 || !self.open && !minimal_pill && self.notice.is_none() && bar::animations_enabled())
             || self.media.playing && (self.open && self.page==0 || !self.open && !minimal_pill && self.notice.is_none() && self.media.is_music())
             || self.notice.as_ref().is_some_and(|notice|notice.meeting.is_some())
-            || self.wireless_animating();
+            || self.wireless_animating()
+            || (!self.glassy() && self.effective_skin().has_animated_surface()
+                && !env.screen_locked && !env.fullscreen_hidden && bar::animations_enabled());
         #[cfg(feature="sdk-js")]
         let (canvas_animating, canvas_scroll, canvas_repaint) = self.plugin_canvas_frame.as_ref().map_or(
             (false,None,None),
@@ -3585,7 +3597,7 @@ impl App {
     pub(crate) fn skin_palette(&self)->Option<crate::skin_paint::Palette> {
         #[cfg(feature="sdk-js")]
         if let Some(skin)=self.plugins.active_skin() {return Some(skin.palette);}
-        match self.settings.skin {model::Skin::Cream=>Some(crate::skin_paint::CREAM),model::Skin::GlassLight=>Some(crate::skin_paint::GLASS_LIGHT),model::Skin::GlassDark=>Some(crate::skin_paint::GLASS_DARK),model::Skin::Classic|model::Skin::Fluid|model::Skin::GradAurora|model::Skin::GradAbyss|model::Skin::GradNeon|model::Skin::GradSunset|model::Skin::GradPink|model::Skin::GradViolet|model::Skin::GradMeadow=>None}
+        match self.settings.skin {model::Skin::Cream=>Some(crate::skin_paint::CREAM),model::Skin::GlassLight=>Some(crate::skin_paint::GLASS_LIGHT),model::Skin::GlassDark=>Some(crate::skin_paint::GLASS_DARK),model::Skin::Classic|model::Skin::Fluid|model::Skin::GradAurora|model::Skin::GradAbyss|model::Skin::GradNeon|model::Skin::GradSunset|model::Skin::GradPink|model::Skin::GradViolet|model::Skin::GradMeadow|model::Skin::StarRain|model::Skin::DeepSea=>None}
     }
 
     /// 設定頁預覽用的島體底色：沒有真實模糊，毛玻璃按較實的玻璃表現。
@@ -3612,6 +3624,7 @@ impl App {
             model::Skin::Cream=>{let [r,g,b]=crate::skin_paint::CREAM.paper;Color32::from_rgb(r,g,b)}
             model::Skin::GradAurora|model::Skin::GradAbyss|model::Skin::GradNeon|model::Skin::GradSunset|model::Skin::GradPink|model::Skin::GradViolet|model::Skin::GradMeadow=>crate::skin_paint::gradient_with_brightness(self.settings.skin,self.settings.gradient_percent()).map_or(Color32::BLACK,|g|g.mid()),
             model::Skin::Classic=>Color32::BLACK,
+            model::Skin::StarRain|model::Skin::DeepSea=>crate::animated_skin::BASE,
             model::Skin::Fluid=>self.fluid.compose(0.5,0.5,1.0,1.0,0.0),
         }
     }

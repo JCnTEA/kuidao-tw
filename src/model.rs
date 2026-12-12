@@ -127,18 +127,22 @@ pub enum Skin {
     GradPink,
     GradViolet,
     GradMeadow,
+    /// 上游 v0.6.76 的動態皮膚：墨黑底落微光星塵。
+    StarRain,
+    /// 上游 v0.6.76：藍紫薄霧與氣泡緩慢浮動。
+    DeepSea,
 }
 
 impl Skin {
-    pub const ALL: [Skin; 12] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow];
+    pub const ALL: [Skin; 14] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow, Skin::StarRain, Skin::DeepSea];
     pub fn key(self) -> &'static str {
-        match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::GradAurora => "grad_aurora", Self::GradAbyss => "grad_abyss", Self::GradNeon => "grad_neon", Self::GradSunset => "grad_sunset", Self::GradPink => "grad_pink", Self::GradViolet => "grad_violet", Self::GradMeadow => "grad_meadow" }
+        match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::GradAurora => "grad_aurora", Self::GradAbyss => "grad_abyss", Self::GradNeon => "grad_neon", Self::GradSunset => "grad_sunset", Self::GradPink => "grad_pink", Self::GradViolet => "grad_violet", Self::GradMeadow => "grad_meadow", Self::StarRain => "star_rain", Self::DeepSea => "deep_sea" }
     }
     pub fn parse(value: &str) -> Self {
-        match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "grad_aurora" => Self::GradAurora, "grad_abyss" => Self::GradAbyss, "grad_neon" => Self::GradNeon, "grad_sunset" => Self::GradSunset, "grad_pink" => Self::GradPink, "grad_violet" => Self::GradViolet, "grad_meadow" => Self::GradMeadow, _ => Self::Classic }
+        match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "grad_aurora" => Self::GradAurora, "grad_abyss" => Self::GradAbyss, "grad_neon" => Self::GradNeon, "grad_sunset" => Self::GradSunset, "grad_pink" => Self::GradPink, "grad_violet" => Self::GradViolet, "grad_meadow" => Self::GradMeadow, "star_rain" => Self::StarRain, "deep_sea" => Self::DeepSea, _ => Self::Classic }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Classic => "經典", Self::Fluid => "懸浮雲", Self::Cream => "奶油", Self::GlassLight => "毛玻璃·淺", Self::GlassDark => "毛玻璃·深", Self::GradAurora => "懸浮·紫霞", Self::GradAbyss => "懸浮·深海", Self::GradNeon => "懸浮·霓虹", Self::GradSunset => "懸浮·夕陽", Self::GradPink => "懸浮·糖粉", Self::GradViolet => "懸浮·藍紫", Self::GradMeadow => "懸浮·碧野" }
+        match self { Self::Classic => "經典", Self::Fluid => "懸浮雲", Self::Cream => "奶油", Self::GlassLight => "毛玻璃·淺", Self::GlassDark => "毛玻璃·深", Self::GradAurora => "懸浮·紫霞", Self::GradAbyss => "懸浮·深海", Self::GradNeon => "懸浮·霓虹", Self::GradSunset => "懸浮·夕陽", Self::GradPink => "懸浮·糖粉", Self::GradViolet => "懸浮·藍紫", Self::GradMeadow => "懸浮·碧野", Self::StarRain => "星雨", Self::DeepSea => "深海" }
     }
     pub fn description(self) -> &'static str {
         match self {
@@ -154,9 +158,13 @@ impl Skin {
             Self::GradPink => "紫轉粉再轉洋紅，柔和的糖霜感，白字依然清楚。",
             Self::GradViolet => "藍轉紫再轉洋紅，冷色轉暖色的斜向感，界於霓虹與深海之間。",
             Self::GradMeadow => "藍轉綠再轉黃，像晴天草原的遠景，清爽不刺眼。",
+            Self::StarRain => "墨黑底上微光星塵由上往下落，安靜但會動。",
+            Self::DeepSea => "藍紫薄霧中，遠處微光與近處氣泡緩慢浮動。",
         }
     }
     pub fn is_glass(self) -> bool { matches!(self, Self::GlassLight | Self::GlassDark) }
+    /// 會自己動的皮膚：繪製後要持續排程重繪。
+    pub(crate) fn has_animated_surface(self) -> bool { matches!(self, Self::StarRain | Self::DeepSea) }
     /// 懸浮漸層系列：底色由色停鋪滿，文字固定白色。
     pub fn is_gradient(self) -> bool { matches!(self, Self::GradAurora | Self::GradAbyss | Self::GradNeon | Self::GradSunset | Self::GradPink | Self::GradViolet | Self::GradMeadow) }
     /// 純色底（非玻璃、非動態）主題，底色直接取調色盤的紙色。

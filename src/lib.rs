@@ -126,6 +126,7 @@ pub mod layered;
 pub mod system;
 pub mod paint;
 pub mod shape;
+mod animated_skin;
 mod fluid;
 pub mod smtc;
 pub mod browser_media;
