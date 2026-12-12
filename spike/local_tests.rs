@@ -18,14 +18,14 @@ fn plugin_localization_changes_only_display_text() -> Result<()> {
     doc["author"] = json!("岛仔");
     doc["settings"][0]["label"] = json!("名称");
     doc["settings"][2]["label"] = json!("方向");
-    doc["settings"][2]["choices"][0]["label"] = json!("还有几天");
+    doc["settings"][2]["choices"][0]["label"] = json!("還有幾天");
     doc["settings"][2]["choices"][1]["label"] = json!("已经几天");
     doc["settings"].as_array_mut().unwrap().push(json!({
         "key": "minutes", "label": "等待分钟", "type": "number", "default": "5",
         "min": 1, "max": 60, "step": 1, "unit": "分钟"
     }));
     let manifest = Manifest::decode(&doc.to_string())?;
-    assert_eq!(manifest.name, "倒計時");
+    assert_eq!(manifest.name, "倒數計時");
     assert_eq!(manifest.author, "島仔");
     assert_eq!(manifest.settings[0].label, "名稱");
     assert_eq!(manifest.settings[2].label, "方向");

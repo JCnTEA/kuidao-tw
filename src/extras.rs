@@ -4180,7 +4180,7 @@ impl App {
                     if tab==4 {crate::sdk_spike::live_settings(ui);}
                     match tab {
                     15=>{
-                        let on=self.settings_feature_header(ui,crate::app::PERFORMANCE_PAGE,"查看硬體負載和實時吞吐量",|_,_|{});
+                        let on=self.settings_feature_header(ui,crate::app::PERFORMANCE_PAGE,"查看硬體負載和即時吞吐量",|_,_|{});
                         ui.add_enabled_ui(on,|ui|self.performance_settings(ui));
                     }
                     SETTINGS_TAB_WIRELESS=>{
@@ -4842,7 +4842,7 @@ impl App {
                                 setting_choices(ui,"驗證碼隱藏",&mut self.settings.mail_code_hide_seconds,[30,60,300],"秒");
                                 settings_hint(ui,"明確有效時長更短時提前隱藏；隱藏不代表失效，主動檢視後 15 秒再次隱藏。");
                                 setting_choices(ui,"檢查間隔",&mut self.settings.mail_interval,[60,120,300],"秒");
-                                settings_hint(ui,"支援推送的信箱實時收信；間隔只用於不支援推送的信箱。");
+                                settings_hint(ui,"支援推送的信箱即時收信；間隔只用於不支援推送的信箱。");
                             });
                         });
                         ui.horizontal(|ui|{

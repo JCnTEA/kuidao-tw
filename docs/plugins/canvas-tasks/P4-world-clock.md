@@ -7,7 +7,7 @@
 - `cities`：`list`，最多 10 項。每項包含：
   - `name`：text，顯示名，預設取城市表裡的中文名；
   - `zone`：C 新增的 `timezone` 類型。
-- `pinned_city`：choice，從已添加的城市裡選一個常駐。
+- `pinned_city`：choice，從已新增的城市裡選一個常駐。
 - 清單聲明 `timezones: true`。
 
 ## 界面

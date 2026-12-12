@@ -317,7 +317,7 @@ impl Record {
     fn read_source(&self, grant: &SourceGrant, cancelled: &AtomicBool) -> std::io::Result<String> {
         #[cfg(windows)]
         if let SourceGrant::Https { url } = grant {
-            let network = self.network().ok_or_else(|| std::io::Error::other("缺少 HTTPS 網絡配置"))?;
+            let network = self.network().ok_or_else(|| std::io::Error::other("缺少 HTTPS 網路配置"))?;
             let id = &self.package.as_ref().unwrap().manifest.id;
             return network.read(id, url, cancelled);
         }
@@ -496,7 +496,7 @@ impl Manifest {
         let ApiHeader { api } = serde_json::from_str(contents)?;
         if api > u64::from(API_VERSION) {
             return Err(fail(&format!(
-                "需要更新島仔。此插件需要 API v{api}，當前支持 v{API_VERSION}"
+                "需要更新島仔。此插件需要 API v{api}，當前支援 v{API_VERSION}"
             )));
         }
         let mut manifest: Self = serde_json::from_str(contents)?;
@@ -641,7 +641,7 @@ impl Manifest {
                     (field.key.clone(), field.default.clone())
                 }).collect();
                 if (!https && !(action && network.only_hosts())) || !network.valid(&defaults) {
-                    return Err(fail("HTTPS 數據源或宿主打開鏈接需要有效的域名白名單和地址"));
+                    return Err(fail("HTTPS 數據源或宿主打開連結需要有效的域名白名單和地址"));
                 }
             } else if https {
                 return Err(fail("HTTPS 數據源需要聲明 network"));
@@ -701,7 +701,7 @@ impl Manifest {
                 })
             {
                 return Err(fail(
-                    "請核對材質歸屬、屏幕底片權限、能力、彈簧參數和投影強度",
+                    "請核對材質歸屬、螢幕底片權限、能力、彈簧參數和投影強度",
                 ));
             }
         } else if m.material.is_some()
@@ -713,7 +713,7 @@ impl Manifest {
             || (!m.settings.is_empty() && !m.capabilities.iter().any(|c| c == "settings"))
             || !valid_fields(&m.settings, material)
         {
-            return Err(fail("設置項名稱、類型、默認值或顯示格式無效"));
+            return Err(fail("設定項名稱、類型、預設值或顯示格式無效"));
         }
         let entry = Path::new(&m.entry);
         let allowed_name = |s: &str| {
@@ -756,7 +756,7 @@ fn validate_code_free_files(
             let path = item.path();
             let kind = item.file_type()?;
             if kind.is_symlink() || path.canonicalize()? != path {
-                return Err(fail(&format!("{package_type}內不能包含鏈接或重定向路徑")));
+                return Err(fail(&format!("{package_type}內不能包含連結或重定向路徑")));
             }
             if kind.is_dir() {
                 folders.push(path);
@@ -901,7 +901,7 @@ impl Package {
         let ShortcutEntry { colors } = serde_json::from_str(&self.source)
             .map_err(|_| fail("快捷切換入口應包含 colors 對象"))?;
         if colors.is_empty() {
-            return Err(fail("請為至少一個功能頁提供選中顏色"));
+            return Err(fail("請為至少一個功能頁提供選取顏色"));
         }
         let palette = colors
             .into_iter()
@@ -912,7 +912,7 @@ impl Package {
                 let hex = color
                     .strip_prefix('#')
                     .filter(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
-                    .ok_or_else(|| fail(&format!("{page} 的選中顏色須為 #RRGGBB")))?;
+                    .ok_or_else(|| fail(&format!("{page} 的選取顏色須為 #RRGGBB")))?;
                 let [_, red, green, blue] = u32::from_str_radix(hex, 16)?.to_be_bytes();
                 Ok((page, [red, green, blue]))
             })
@@ -1363,7 +1363,7 @@ impl LocalPlugins {
             }
             if !record.material_granted {
                 if !grant {
-                    return Err(fail("請先確認讀取島體背後屏幕畫面的權限"));
+                    return Err(fail("請先確認讀取島體背後螢幕畫面的權限"));
                 }
                 record.material_granted = true;
                 self.put(id, record)?;
@@ -1447,7 +1447,7 @@ impl LocalPlugins {
             return Err(fail("請從插件集市安裝無線設備兼容包"));
         }
         if !cfg!(all(windows, feature = "sdk-material")) && pkg.manifest.is_material() {
-            return Err(fail("當前版本未啟用 Windows GPU 材質支持"));
+            return Err(fail("當前版本未啟用 Windows GPU 材質支援"));
         }
         let id = pkg.manifest.id.clone();
         let mut record = Record {
@@ -1539,7 +1539,7 @@ impl LocalPlugins {
                 return Ok(());
             }
             #[cfg(not(feature = "sdk-material"))]
-            return Err(fail("當前版本未啟用 GPU 材質支持"));
+            return Err(fail("當前版本未啟用 GPU 材質支援"));
         }
         r.enabled = on;
         self.put(id, r)?;
@@ -1626,7 +1626,7 @@ impl LocalPlugins {
             let mut values = v;
             if let Some(seconds) = values.remove(source_https::REFRESH_FIELD) {
                 let min = r.network().and_then(|network| network.min_refresh_seconds)
-                    .ok_or_else(|| fail("此插件未開放刷新間隔設置"))?;
+                    .ok_or_else(|| fail("此插件未開放刷新間隔設定"))?;
                 let seconds = seconds.parse::<u32>().ok()
                     .filter(|value| (min..=source_https::MAX_REFRESH_SECONDS).contains(value))
                     .ok_or_else(|| fail("刷新間隔超出允許範圍"))?;
@@ -1643,7 +1643,7 @@ impl LocalPlugins {
             .iter()
             .all(|f| v.get(&f.key).is_some_and(|s| valid_field(f, s)))
         {
-            return Err(fail("請檢查設置格式和取值範圍"));
+            return Err(fail("請檢查設定格式和取值範圍"));
         }
         // 重新儲存置頂輪播時，解除便籤內臨時選擇的單張常駐。
         if id == "daozai.notes" && v.get("pin_mode").is_some_and(|mode| mode == "rotate") {

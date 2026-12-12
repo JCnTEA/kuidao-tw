@@ -33,7 +33,7 @@
         {
           "observed": "Err(Exception)",
           "pass": true,
-          "probe": "內存上限",
+          "probe": "記憶體上限",
           "us": 245.6
         },
         {
@@ -123,7 +123,7 @@
         {
           "observed": "Err(Error { kind: TrapCode(GrowthOperationLimited) })",
           "pass": true,
-          "probe": "內存上限",
+          "probe": "記憶體上限",
           "us": 8.8
         },
         {

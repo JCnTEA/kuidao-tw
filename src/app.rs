@@ -2562,7 +2562,7 @@ impl App {
 
         self.tick(env, dt, elapsed);
         #[cfg(feature="sdk-js")]
-        if self.plugins.watch_files_enabled() { ctx.request_repaint_after(std::time::Duration::from_millis(200)); }
+        if self.plugins.watch_files_enabled() { ctx.request_repaint_after(std::time::Duration::from_millis(500)); }
         self.sync_device(env);
         self.update_mail_code_alerts(env);
         self.tick_alerts();

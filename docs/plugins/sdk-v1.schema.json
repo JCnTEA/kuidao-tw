@@ -34,10 +34,10 @@
         "background": {
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$",
-          "description": "設置側欄圖標的背景色。"
+          "description": "設定側欄圖標的背景色。"
         }
       },
-      "description": "獨立插件功能在設置側欄和島上快捷導航使用的圖標。"
+      "description": "獨立插件功能在設定側欄和島上快捷導航使用的圖標。"
     },
     "author": {
       "type": "string",
@@ -50,7 +50,7 @@
     },
     "api": {
       "const": 1,
-      "description": "插件要求的接口主版本。高於宿主支持版本時，安裝提示需要更新島仔。"
+      "description": "插件要求的接口主版本。高於宿主支援版本時，安裝提示需要更新島仔。"
     },
     "runtime": {
       "enum": [
@@ -160,7 +160,7 @@
       "additionalProperties": false
     },
     "attribution": {
-      "description": "實驗。HTTPS 數據來源標註，鏈接域名須在 network.hosts 內。",
+      "description": "實驗。HTTPS 數據來源標註，連結域名須在 network.hosts 內。",
       "type": "object",
       "properties": {
         "label": {"type": "string", "minLength": 1, "maxLength": 80},
@@ -171,7 +171,7 @@
     },
     "statusLayout": {
       "type": "object",
-      "description": "狀態詳情頁的組件順序與樣式。缺省時使用默認模板。",
+      "description": "狀態詳情頁的組件順序與樣式。缺省時使用預設模板。",
       "properties": {
         "components": {
           "type": "array",
@@ -269,7 +269,7 @@
       "const": ["focus.finished"]
     },
     "actions": {
-      "description": "待宿主實現。列出可供用戶點擊或提交的動作名稱。",
+      "description": "待宿主實現。列出可供使用者點擊或提交的動作名稱。",
       "type": "array", "uniqueItems": true, "maxItems": 32,
       "items": {"type":"string","pattern":"^[a-z][a-z0-9_-]{0,39}$"}
     },
@@ -282,7 +282,7 @@
       "properties": {
         "source.read": {
           "enum": ["file", "loopback", "https"],
-          "description": "Windows 試用版 JS 插件的單一隻讀來源，由用戶在安裝後授權本地文件、本機 HTTP 或白名單內的 HTTPS 地址。"
+          "description": "Windows 試用版 JS 插件的單一隻讀來源，由使用者在安裝後授權本地文件、本機 HTTP 或白名單內的 HTTPS 地址。"
         },
         "hosts": {
           "type": "array",
@@ -344,7 +344,7 @@
     },
     "timezones": {
       "type": "boolean",
-      "description": "實驗。為設置中的 IANA 時區名提供當前偏移和夏令時狀態。"
+      "description": "實驗。為設定中的 IANA 時區名提供當前偏移和夏令時狀態。"
     },
     "assets": {
       "type": "array",

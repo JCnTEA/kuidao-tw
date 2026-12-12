@@ -12,7 +12,7 @@
 ## 原則
 
 - 畫布是數據，不是代碼。插件每次刷新返回一份圖形描述，不能每幀運行腳本。
-- 會動的內容（時間、跳動的金額、倒計時、指針）用「綁定」交給島仔按秒或按分鐘計算。
+- 會動的內容（時間、跳動的金額、倒數計時、指針）用「綁定」交給島仔按秒或按分鐘計算。
 - 標準組件全部保留。畫布可以作為狀態頁裡的一個組件，也可以佔滿整頁。
 - 不強制打碼。隱私交給使用者，使用者可以用島仔已有的「截圖和錄屏中隱藏」等設定。
 - 字體預設用島仔自帶的。使用者安裝字體包後，畫布可以按名字引用這個字體，缺字時回退到島仔字體。
@@ -29,12 +29,12 @@
 | 任務 | 倉庫 | 分支 | 什麼時候開工 |
 | --- | --- | --- | --- |
 | [A：畫布核心](A-canvas-core.md) | 島仔 | `feat/plugin-canvas` | 立即 |
-| [B：實時綁定、動畫與交互](B-canvas-live.md) | 島仔 | `feat/plugin-canvas-live` | A 之後 |
+| [B：即時綁定、動畫與交互](B-canvas-live.md) | 島仔 | `feat/plugin-canvas-live` | A 之後 |
 | [C：常駐小畫布、字體包與設定補項](C-canvas-extras.md) | 島仔 | `feat/plugin-canvas-extras` | A 之後，與 B 並行 |
 | [P0：投稿校驗支援新插件](P0-submission.md) | 插件倉 | `feat/submission-status-canvas` | 立即 |
-| [P1：便籤本](P1-notes.md) | 插件倉 | `feat/official-notes` | 邏輯層立即；畫面層 A 之後 |
+| [P1：便條本](P1-notes.md) | 插件倉 | `feat/official-notes` | 邏輯層立即；畫面層 A 之後 |
 | [P2：現貨金價](P2-gold.md) | 插件倉 | `feat/official-gold` | 同上 |
-| [P3：實時工資](P3-live-pay.md) | 插件倉 | `feat/official-live-pay` | 同上 |
+| [P3：即時工資](P3-live-pay.md) | 插件倉 | `feat/official-live-pay` | 同上 |
 | [P4：世界時鐘](P4-world-clock.md) | 插件倉 | `feat/official-world-clock` | 同上 |
 | [P5：日子](P5-days.md) | 插件倉 | `feat/official-days` | 同上 |
 
@@ -42,7 +42,7 @@
 
 - 島仔任務從本地 `main` 開分支。工作樹放在 `D:\A-TangHao\REA\Windows小工具\01-專項工程\<功能中文名>`，例如 `插件自繪畫布`。
 - B 和 C 從 A 的分支開出。
-- 插件任務在插件倉 `D:\A-TangHao\REA\Windows小工具\01-專項工程\島仔插件倉` 開分支，工作樹放在同級目錄，例如 `官方插件-便籤本`。
+- 插件任務在插件倉 `D:\A-TangHao\REA\Windows小工具\01-專項工程\島仔插件倉` 開分支，工作樹放在同級目錄，例如 `官方插件-便條本`。
 - 編譯和測試按倉庫根目錄 AGENTS.md 的「本機編譯」規則排隊執行。命令統一用 `spike/cargo-serial.ps1`。
 - 做完後提交到自己的分支，不合進 `main` 或 `test/acceptance`，也不推送。由小唐轉交驗收。
 

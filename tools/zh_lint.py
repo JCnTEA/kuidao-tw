@@ -16,9 +16,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCAN_DIRS = ("src", "docs", "hist", "installer", ".github/workflows")
+SCAN_DIRS = ("src", "spike", "docs", "hist", "installer", ".github/workflows")
 SCAN_FILES = ("README.md",)
-EXTS = {".rs", ".html", ".md", ".nsi", ".yml", ".yaml"}
+EXTS = {".rs", ".js", ".json", ".html", ".md", ".nsi", ".yml", ".yaml"}
 SKIP_DIRS = {"vendor", "target", ".git", "assets", "lyrics", "tools", "node_modules"}
 SKIP_FILES = {"docs/TW-TERMS.md"}
 
@@ -39,6 +39,7 @@ TERMS: tuple[tuple[str, str], ...] = (
     ("網絡", "網路"),
     ("屏幕", "螢幕"),
     ("鼠標", "滑鼠"),
+    ("打印機", "印表機"),
     ("打印", "列印"),
     ("菜單", "選單"),
     ("視頻", "影片"),
@@ -64,6 +65,12 @@ TERMS: tuple[tuple[str, str], ...] = (
     ("彈窗", "彈出視窗"),
     ("選中", "選取"),
     ("分辨率", "解析度"),
+    ("倒計時", "倒數計時"),
+    ("實時", "即時"),
+    ("便籤", "便條"),
+    ("圖元", "像素"),
+    ("調休", "補班"),
+    ("添加", "新增"),
 )
 
 # 只修重複字，不會碰到「看看」「想想」這類正常的疊字。

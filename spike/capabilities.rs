@@ -100,7 +100,7 @@ pub(super) fn check(runtime: &str, owner: &str, names: &[String]) -> Result<Vec<
     let mut exclusive = None;
     for name in names {
         let Some(capability) = find(name) else {
-            return Err(format!("當前版本不支持能力「{name}」"));
+            return Err(format!("當前版本不支援能力「{name}」"));
         };
         if !seen.insert(name.as_str()) {
             return Err(format!("能力「{name}」重複聲明"));

@@ -122,7 +122,7 @@ fn entry_description<'a>(entry: &'a market::Entry) -> &'a str {
         .and_then(|details| details.description.as_deref())
         .unwrap_or(match entry.owner() {
             Some("wireless") => "擴展 2.4G USB 接收器型號。",
-            _ => "在島上顯示信息。",
+            _ => "在島上顯示訊息。",
         })
 }
 
@@ -411,7 +411,7 @@ impl LocalPlugins {
                         settings_hint(ui, "正在同步插件集市…");
                     });
                 } else {
-                    ui.strong("暫時無法加載集市，請刷新重試");
+                    ui.strong("暫時無法載入集市，請刷新重試");
                 }
             });
         }
@@ -874,7 +874,7 @@ impl LocalPlugins {
         });
         let permissions = is_material.map(|is_material| {
             if is_material {
-                "首次啟用時授權讀取島體背後的屏幕畫面"
+                "首次啟用時授權讀取島體背後的螢幕畫面"
             } else {
                 "無需外部權限"
             }
@@ -890,11 +890,11 @@ impl LocalPlugins {
                 let place = owner
                     .as_deref()
                     .and_then(owner_label)
-                    .map(|label| format!("設置 › {label}"));
+                    .map(|label| format!("設定 › {label}"));
                 let management = (owner.as_deref() == Some("wireless"))
-                    .then_some("設置 › 插件 › 已安裝");
+                    .then_some("設定 › 插件 › 已安裝");
                 for (label, value) in [
-                    ("設置在", place.as_deref()),
+                    ("設定在", place.as_deref()),
                     ("管理在", management),
                     ("新增頁面", Some("不會")),
                     ("權限", permissions),
@@ -927,8 +927,8 @@ impl LocalPlugins {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if entry.id == WIRELESS_PLUGIN_ID {
-                    ui.hyperlink_to("反饋設備適配", WIRELESS_FEEDBACK_URL);
-                } else if catalog.is_official() && ui.add(egui::Button::new("反饋問題").frame(false)).clicked() {
+                    ui.hyperlink_to("回饋設備適配", WIRELESS_FEEDBACK_URL);
+                } else if catalog.is_official() && ui.add(egui::Button::new("回饋問題").frame(false)).clicked() {
                     request_plugin_feedback(ui, &entry.id, &entry.name, &entry.version);
                 }
             });

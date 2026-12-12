@@ -9,7 +9,7 @@ fn market_localization_keeps_download_identity() -> Result<()> {
         "version": "1.2.3",
         "size": 1234,
         "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-        "presentation": {"description": "这是一个测试插件"}
+        "presentation": {"description": "這是一個測試插件"}
     }))?;
     entry.localize_display();
     assert_eq!(entry.id, "example.localized");
@@ -253,17 +253,17 @@ impl Drop for Fixture {
 #[test]
 fn market_author_template_is_valid_and_preserves_existing_files() -> Result<()> {
     let fixture = Fixture::new()?;
-    assert!(create_template(&fixture.0, "../escape", "發薪倒計時", "小明").is_err());
+    assert!(create_template(&fixture.0, "../escape", "發薪倒數計時", "小明").is_err());
     assert!(create_template(&fixture.0, "xiaoming.payday", " ", "小明").is_err());
-    assert!(create_template(&fixture.0, "xiaoming.payday", "發薪倒計時", " ").is_err());
+    assert!(create_template(&fixture.0, "xiaoming.payday", "發薪倒數計時", " ").is_err());
     assert_eq!(fs::read_dir(&fixture.0)?.count(), 0);
 
-    let path = create_template(&fixture.0, "xiaoming.payday", "自定義倒計時", "小明")?;
+    let path = create_template(&fixture.0, "xiaoming.payday", "自定義倒數計時", "小明")?;
     assert_eq!(path, fixture.0.join("xiaoming.payday/plugin.json"));
     assert_eq!(validate_project(&path)?, "xiaoming.payday v1.0.0 校驗通過");
     let original = fs::read_to_string(&path)?;
     let manifest = Manifest::decode(&original)?;
-    assert_eq!(manifest.name, "自定義倒計時");
+    assert_eq!(manifest.name, "自定義倒數計時");
     assert_eq!(manifest.author, "小明");
     assert_eq!(
         fs::read(path.with_file_name("LICENSE"))?.as_slice(),

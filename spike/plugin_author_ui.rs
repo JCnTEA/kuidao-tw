@@ -61,8 +61,8 @@ impl AuthorTools {
     ) -> Option<Action> {
         if option_card(
             ui,
-            "從模板創建",
-            "生成可編輯的發薪倒計時插件、封面和許可證",
+            "從模板建立",
+            "生成可編輯的發薪倒數計時插件、封面和許可證",
             false,
         ) {
             self.draft = Some(TemplateDraft::default());
@@ -105,7 +105,7 @@ impl AuthorTools {
         let draft = self.draft.as_mut()?;
         for (label, value, hint, limit) in [
             ("插件 ID", &mut draft.id, "例如 xiaoming.payday", 64),
-            ("插件名稱", &mut draft.name, "例如 我的發薪倒計時", 80),
+            ("插件名稱", &mut draft.name, "例如 我的發薪倒數計時", 80),
             ("作者名稱", &mut draft.author, "你的名字或暱稱", 80),
         ] {
             settings_control_row(ui, label, 90.0, |ui| {
@@ -125,7 +125,7 @@ impl AuthorTools {
             .horizontal_wrapped(|ui| {
                 let back = ui.button("返回").clicked();
                 let create = ui
-                    .add_enabled(ready, egui::Button::new("選擇位置並創建…"))
+                    .add_enabled(ready, egui::Button::new("選擇位置並建立…"))
                     .clicked();
                 (back, create)
             })
@@ -150,7 +150,7 @@ impl AuthorTools {
                     ));
                     return;
                 }
-                match crate::system::pick_folder_for("選擇插件模板的保存位置") {
+                match crate::system::pick_folder_for("選擇插件模板的儲存位置") {
                     Ok(Some(parent)) => match market::create_template(
                         &parent,
                         draft.id.trim(),
@@ -186,7 +186,7 @@ impl AuthorTools {
     fn show_notice(&mut self, ui: &mut egui::Ui) {
         match self.notice.as_ref() {
             Some(Notice::Created(manifest)) => {
-                ui.label("已創建插件模板");
+                ui.label("已建立插件模板");
                 settings_hint(ui, &manifest.display().to_string());
                 if let Some(directory) = manifest.parent() {
                     if ui.button("打開目錄").clicked() {

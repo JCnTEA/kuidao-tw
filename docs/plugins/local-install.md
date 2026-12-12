@@ -8,7 +8,7 @@ $env:DAOZAI_DATA_DIR = Join-Path (Get-Location) 'target/local-trial'
 & './target/x86_64-pc-windows-msvc/debug/daozai.exe'
 ```
 
-1. 在「已安裝」底部點「開發者工具」，再點「安裝本地插件…」，選擇[發薪倒計時清單](../../spike/examples/payday/plugin.json)。安裝後打開它的開關。用相同步驟裝上[旅行倒計時](../../spike/examples/trip/plugin.json)。
+1. 在「已安裝」底部點「開發者工具」，再點「安裝本地插件…」，選擇[發薪倒數計時清單](../../spike/examples/payday/plugin.json)。安裝後打開它的開關。用相同步驟裝上[旅行倒數計時](../../spike/examples/trip/plugin.json)。
 2. 點發薪插件下方的路徑「設定 › 待辦與置物 ›」，在「待辦與置物」修改標題和目標日期並儲存。展開島上的待辦頁，在原有待辦列表下方看卡片。有兩張卡時，點卡片可切換。
 3. 停用旅行插件，只留下發薪卡。重啟同一試用版，旅行仍為停用。關閉「頁面管理 → 待辦」停止所屬插件的刷新，重開待辦後僅發薪卡恢復。
 4. 卸載發薪插件並選「保留數據」。從原目錄重裝並啟用，核對上次儲存的日期。再卸載並選「刪除數據」，重裝後應顯示樣例預設日期。旅行插件獨立儲存自己的設定和狀態。
@@ -45,7 +45,7 @@ $env:DAOZAI_DATA_DIR = Join-Path (Get-Location) 'target/local-trial'
 
 ### 作者校驗、打包和提交
 
-複製[發薪倒計時樣例](../../spike/examples/payday)到可編輯目錄。用島仔試用版執行三條命令。下面的示例從工作樹根目錄運行，以已編譯的 Debug 程序為例。
+複製[發薪倒數計時樣例](../../spike/examples/payday)到可編輯目錄。用島仔試用版執行三條命令。下面的示例從工作樹根目錄運行，以已編譯的 Debug 程序為例。
 
 ```powershell
 $island = (Resolve-Path './target/x86_64-pc-windows-msvc/debug/daozai.exe').Path

@@ -230,7 +230,7 @@ impl Catalog {
         let mut file: CatalogFile = serde_json::from_slice(bytes)
             .map_err(|error| fail(&format!("集市目錄格式無效：{error}")))?;
         if file.format != CATALOG_FORMAT {
-            return Err(fail("當前島仔不支持此集市目錄版本"));
+            return Err(fail("當前島仔不支援此集市目錄版本"));
         }
         // 上游目錄的中文是簡體：只在記憶體裡轉繁體，原檔案照原樣快取，雜湊與下載都不受影響。
         for entry in &mut file.plugins {
@@ -372,7 +372,7 @@ fn download(url: &Url, limit: u64) -> Result<Vec<u8>> {
             }
             return Err(fail(&format!("集市服務返回 HTTP {status}")));
         }
-        Err(_) => return Err(fail("無法連接集市，請檢查網絡後重試")),
+        Err(_) => return Err(fail("無法連接集市，請檢查網路後重試")),
     };
     if response.status() != 200 {
         return Err(fail("集市下載地址發生非預期跳轉"));
@@ -423,7 +423,7 @@ fn github_avatar_url(profile: &[u8], username: &str) -> Result<Url> {
         avatar_url: String,
     }
     let Profile { login, avatar_url } = serde_json::from_slice(profile)
-        .map_err(|_| fail("GitHub 未返回有效的作者頭像信息"))?;
+        .map_err(|_| fail("GitHub 未返回有效的作者頭像訊息"))?;
     let mut avatar_url = Url::parse(&avatar_url)
         .map_err(|_| fail("GitHub 返回的頭像地址無效"))?;
     if !login.eq_ignore_ascii_case(username)
@@ -446,7 +446,7 @@ fn github_file(agent: &ureq::Agent, url: &Url, accept: &str, limit: u64) -> Resu
             }
             return Err(fail(&format!("GitHub 返回 HTTP {status}")));
         }
-        Err(_) => return Err(fail("無法連接 GitHub，請檢查網絡後重試")),
+        Err(_) => return Err(fail("無法連接 GitHub，請檢查網路後重試")),
     };
     if response.status() != 200 {
         return Err(fail("GitHub 頭像請求發生非預期跳轉"));
@@ -456,7 +456,7 @@ fn github_file(agent: &ureq::Agent, url: &Url, accept: &str, limit: u64) -> Resu
 
 fn sync_author_avatar(path: &Path, id: &str, username: &str) -> Result<()> {
     if !valid_id(id) || !valid_github_login(username) {
-        return Err(fail("請填寫有效的插件 ID 和 GitHub 用戶名"));
+        return Err(fail("請填寫有效的插件 ID 和 GitHub 使用者名稱"));
     }
     let agent = ureq::AgentBuilder::new()
         .try_proxy_from_env(true)
@@ -521,7 +521,7 @@ fn download_gitee_raw(agent: &ureq::Agent, raw: &Url, limit: u64) -> Result<Vec<
             .call()
             .map_err(|error| match error {
                 ureq::Error::Status(status, _) => fail(&format!("集市鏡像返回 HTTP {status}")),
-                _ => fail("無法連接集市，請檢查網絡後重試"),
+                _ => fail("無法連接集市，請檢查網路後重試"),
             })
     };
     let response = request(raw)?;
@@ -552,7 +552,7 @@ fn decode_gitee_file(body: &[u8], expected_path: &str, limit: u64) -> Result<Vec
     }
     let file: Content = serde_json::from_slice(body).map_err(|_| fail("集市接口未返回有效文件"))?;
     if file.kind != "file" || file.encoding != "base64" || file.path != expected_path {
-        return Err(fail("集市返回的文件信息與請求不一致"));
+        return Err(fail("集市返回的文件訊息與請求不一致"));
     }
     if file.size > limit {
         return Err(fail("集市文件超過大小限制"));
@@ -589,7 +589,7 @@ fn supported(manifest: &Manifest, allow_material: bool) -> Result<()> {
         && manifest.appearance_kind().is_none() && !material)
         || manifest.entry.contains('/')
     {
-        return Err(fail("集市支持入口在包根目錄的腳本插件、外觀資源包、快捷切換插件和無線設備兼容包"));
+        return Err(fail("集市支援入口在包根目錄的腳本插件、外觀資源包、快捷切換插件和無線設備兼容包"));
     }
     Ok(())
 }
@@ -659,7 +659,7 @@ fn validate_material(package: &Package) -> Result<()> {
         #[cfg(all(windows, feature = "sdk-material"))]
         crate::material::validate_plugin_shader(&package.source).map_err(|error| fail(&error))?;
         #[cfg(not(all(windows, feature = "sdk-material")))]
-        return Err(fail("當前版本未啟用 GPU 材質支持"));
+        return Err(fail("當前版本未啟用 GPU 材質支援"));
     }
     Ok(())
 }
@@ -807,7 +807,7 @@ pub(super) fn create_template(
     let project = parent.join(id);
     let path = target_path(&project)?;
     if fs::symlink_metadata(&path).is_ok() {
-        return Err(fail("同名文件或目錄已存在，請更換插件 ID 或保存位置"));
+        return Err(fail("同名文件或目錄已存在，請更換插件 ID 或儲存位置"));
     }
     let tmp = loop {
         let tmp = temporary_sibling(&path);
@@ -828,7 +828,7 @@ pub(super) fn create_template(
         }
         let _ = fs::remove_dir(&tmp);
         return Err(fail(&format!(
-            "無法創建插件目錄 {}：{error}",
+            "無法建立插件目錄 {}：{error}",
             project.display()
         )));
     }
@@ -952,7 +952,7 @@ fn set_author_avatar(path: &Path, id: &str, raw: &[u8]) -> Result<()> {
         {
             false
         }
-        Err(error) => return Err(fail(&format!("無法保存作者頭像：{error}"))),
+        Err(error) => return Err(fail(&format!("無法儲存作者頭像：{error}"))),
     };
     if let Err(error) = crate::model::atomic_write(&path, &updated) {
         if created {
@@ -991,7 +991,7 @@ pub(super) fn pack(manifest_path: &Path, output: &Path) -> Result<()> {
     let raw = zip.finish()?.into_inner();
     decode_zip(&raw, true)?;
     write_new(output, &raw)
-        .map_err(|error| fail(&format!("無法創建 ZIP {}：{error}", output.display())))?;
+        .map_err(|error| fail(&format!("無法建立 ZIP {}：{error}", output.display())))?;
     Ok(())
 }
 
@@ -1058,7 +1058,7 @@ pub(super) fn submit(input: &Path, path: &Path) -> Result<()> {
             // 上次在寫入目錄前退出，可繼續提交字節完全相同的版本包。
             false
         }
-        Err(error) => return Err(fail(&format!("無法保存不可覆蓋的版本 ZIP：{error}"))),
+        Err(error) => return Err(fail(&format!("無法儲存不可覆蓋的版本 ZIP：{error}"))),
     };
     if let Err(error) = crate::model::atomic_write(&path, &catalog) {
         if created {
@@ -1102,7 +1102,7 @@ pub(in crate::sdk_spike) fn author_command(args: &[OsString]) -> Option<ExitCode
         _ => Err(fail(match operation {
             "--plugin-test" => "用法：--plugin-test <plugin.json> [--input <mock.json>]",
             "--plugin-pack" => "用法：--plugin-pack <plugin.json> <輸出 ZIP>",
-            "--plugin-avatar" => "用法：--plugin-avatar <catalog.json> <插件 ID> <GitHub 用戶名>",
+            "--plugin-avatar" => "用法：--plugin-avatar <catalog.json> <插件 ID> <GitHub 使用者名稱>",
             _ => "用法：--plugin-submit <插件 ZIP> <catalog.json>",
         })),
     };

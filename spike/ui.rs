@@ -46,7 +46,7 @@ impl View {
         c.text(
             28.,
             57.,
-            &format!("倒計時 · {}", self.kind),
+            &format!("倒數計時 · {}", self.kind),
             13.,
             W::Semibold,
             theme::CYAN,
@@ -83,7 +83,7 @@ impl View {
             crate::extras::settings_control_row(ui, "目標日期", 64., |ui| {
                 ui.text_edit_singleline(&mut self.date)
             });
-            if ui.button("保存設置").clicked() {
+            if ui.button("儲存設定").clicked() {
                 self.error = self
                     .session
                     .save(self.title.clone(), self.date.clone())
@@ -136,7 +136,7 @@ impl eframe::App for Preview {
             ui.painter().rect_filled(rect, 15., egui::Color32::BLACK);
             let card = Card::new(ui, rect.min, rect);
             self.view.draw(&card);
-            ui.label("倒計時設置");
+            ui.label("倒數計時設定");
             self.view.settings(ui);
         });
         self.drawn += 1;
@@ -177,7 +177,7 @@ impl eframe::App for Preview {
                     image.size[1] as u32,
                     image::ColorType::Rgba8,
                 )
-                .expect("保存驗證截圖");
+                .expect("儲存驗證截圖");
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             ctx.request_repaint_after(Duration::from_millis(60));

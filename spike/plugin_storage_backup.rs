@@ -68,7 +68,7 @@ mod tests {
                 assert!(host.import_storage(id, &path).is_err());
                 assert!(host.records[id].storage.is_null());
             }
-            let storage = json!({"items":[{"text":"兩行\n便籤"}]});
+            let storage = json!({"items":[{"text":"兩行\n便條"}]});
             fs::write(&path, json!({"id":id,"dataVersion":1,"storage":storage}).to_string())?;
             host.import_storage(id, &path)?;
             assert_eq!(host.records[id].storage, storage);

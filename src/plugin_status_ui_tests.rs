@@ -76,7 +76,7 @@ fn plugin_settings_pages_gear_routes_by_id_and_sidebar_fits() {
     let mut h = H::new();
     let profile = crate::model::config_dir();
     let standalone = [
-        ("test.settings-alpha", "便籤測試"),
+        ("test.settings-alpha", "便條測試"),
         ("test.settings-beta", "金價測試"),
         ("test.settings-gamma", "工資測試"),
         ("test.settings-delta", "時鐘測試"),
@@ -171,7 +171,7 @@ fn plugin_settings_pages_gear_routes_by_id_and_sidebar_fits() {
         assert!(visible(&output, "啟用金價測試", false));
         assert!(visible(&output, "金價測試專用參數", false));
         assert!(visible(&output, "在島上常駐顯示", false));
-        assert!(!visible(&output, "便籤測試專用參數", false));
+        assert!(!visible(&output, "便條測試專用參數", false));
     }
     h.app.plugins.set_status_page_enabled(standalone[1].0, false).unwrap();
     let output = render_settings(&mut h, size);
@@ -344,13 +344,13 @@ fn plugin_canvas_demo_renders_with_mixed_layout() {
     if let Some(dir) = std::env::var_os("DAOZAI_CANVAS_SCREENSHOT_DIR") {
         let dir = std::path::PathBuf::from(dir);
         fs::create_dir_all(&dir).unwrap();
-        shoot_feature(&mut h, &mut feature_raster(), &dir, "A-畫布圖元", 30, Some(cursor), "2026-11-24");
+        shoot_feature(&mut h, &mut feature_raster(), &dir, "A-畫布像素", 30, Some(cursor), "2026-11-24");
     }
     h.hover(cursor, 0.8);
     assert!(has_text(&h, "這行是與畫布混排的標準狀態組件。"));
     assert!(has_text(&h, "畫布"));
     assert!(h.shapes.iter().any(|shape| matches!(&shape.shape,
-        egui::Shape::Text(text) if text.galley.text() == "圖元"
+        egui::Shape::Text(text) if text.galley.text() == "像素"
             && text.fallback_color == egui::Color32::from_rgb(0x34, 0x7f, 0x69))));
 }
 

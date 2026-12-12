@@ -2,7 +2,7 @@ function refresh() {
     return {
         status: {
             state: "succeeded",
-            label: "畫布圖元",
+            label: "畫布像素",
             summary: "這行是與畫布混排的標準狀態組件。"
         },
         canvas: {

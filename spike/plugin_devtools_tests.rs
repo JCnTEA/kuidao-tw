@@ -52,7 +52,7 @@ fn detects_two_saves_after_debounce_preserves_state_and_skips_market() -> Result
     let initial = Instant::now();
     assert!(plugins.devtools.watches.contains_key(ID));
 
-    fs::write(&script, "function refresh() { return {card: '保存一次'}; }")?;
+    fs::write(&script, "function refresh() { return {card: '儲存一次'}; }")?;
     plugins.poll_local_reloads(initial + POLL);
     assert!(plugins.records[ID]
         .package
@@ -178,15 +178,15 @@ fn installed_data_changes_refresh_the_plugin_and_keep_its_state() -> Result<()> 
 
     host.set_watch_files(true);
     let start = Instant::now();
-    fs::write(&data, json!({"day": "中間保存"}).to_string())?;
+    fs::write(&data, json!({"day": "中間儲存"}).to_string())?;
     host.poll_local_reloads(start + POLL);
     assert_eq!(host.cards[ID], "自定義/5/初版");
-    fs::write(&data, json!({"day": "最後一次保存"}).to_string())?;
+    fs::write(&data, json!({"day": "最後一次儲存"}).to_string())?;
     host.poll_local_reloads(start + POLL * 2);
     assert_eq!(host.cards[ID], "自定義/5/初版");
     host.poll_local_reloads(start + POLL * 3);
     settle(&mut host);
-    assert_eq!(host.cards[ID], "自定義/5/最後一次保存");
+    assert_eq!(host.cards[ID], "自定義/5/最後一次儲存");
 
     let host = LocalPlugins::open(dir);
     let record = host.installed(ID)?;
@@ -194,7 +194,7 @@ fn installed_data_changes_refresh_the_plugin_and_keep_its_state() -> Result<()> 
     assert_eq!(record.storage, json!({"count": 5}));
     assert!(record.enabled);
     let card = record.package.unwrap().render(&record.values, &record.storage, "2026-11-23")?;
-    assert_eq!(card.card, "自定義/5/最後一次保存");
+    assert_eq!(card.card, "自定義/5/最後一次儲存");
     Ok(())
 }
 
@@ -349,7 +349,7 @@ function refresh(i) {
     let error = market::test_project(&manifest, Some(&path))
         .unwrap_err()
         .to_string();
-    assert!(error.contains("unknown.test · 未支持"), "{error}");
+    assert!(error.contains("unknown.test · 未支援"), "{error}");
     assert!(
         capability_report(&json!({"runtime":"js","capabilities":["status.page"]}))
             .contains("status.page · 實驗")

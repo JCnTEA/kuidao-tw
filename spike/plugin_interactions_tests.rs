@@ -181,10 +181,10 @@ fn stale_buttons_and_late_results_are_discarded() -> Result<()> {
     let fixture = Fixture::new()?;
     let mut host = fixture.host()?;
     let old = revision(&host);
-    assert!(queue_note(&mut host, old, "初始便籤"));
+    assert!(queue_note(&mut host, old, "初始便條"));
     assert!(!queue_note(&mut host, old, "重複點擊"));
     settle(&mut host);
-    assert_eq!(shown(&host), "便籤 1 / 8");
+    assert_eq!(shown(&host), "便條 1 / 8");
     assert!(!queue_note(&mut host, old, "舊輸出"));
 
     let current = revision(&host);
@@ -203,7 +203,7 @@ fn stale_buttons_and_late_results_are_discarded() -> Result<()> {
     assert!(!queue_note(&mut host, current, "停用前輸出"));
 
     let current = revision(&host);
-    assert!(queue_note(&mut host, current, "設置修改前點擊"));
+    assert!(queue_note(&mut host, current, "設定修改前點擊"));
     host.tick(true, true, TODAY);
     host.save(ID, Values::new())?;
     settle(&mut host);
@@ -211,7 +211,7 @@ fn stale_buttons_and_late_results_are_discarded() -> Result<()> {
         host.records[ID].storage["items"].as_array().unwrap().len(),
         1
     );
-    assert!(!queue_note(&mut host, current, "設置修改前輸出"));
+    assert!(!queue_note(&mut host, current, "設定修改前輸出"));
     Ok(())
 }
 
@@ -225,7 +225,7 @@ fn duplicate_focus_event_is_discarded_and_disabled_plugins_do_not_replay_it() ->
     settle(&mut host);
     host.queue_event(finished, true, true, false);
     settle(&mut host);
-    assert_eq!(shown(&host), "便籤 1 / 8");
+    assert_eq!(shown(&host), "便條 1 / 8");
     assert_eq!(host.records[ID].storage["items"][0]["text"], "完成一次專注");
 
     host.set_status_page_enabled(ID, false)?;
@@ -234,14 +234,14 @@ fn duplicate_focus_event_is_discarded_and_disabled_plugins_do_not_replay_it() ->
     host.set_status_page_enabled(ID, true)?;
     host.queue_event(paused, true, true, false);
     settle(&mut host);
-    assert_eq!(shown(&host), "便籤 1 / 8");
+    assert_eq!(shown(&host), "便條 1 / 8");
 
     let current = revision(&host);
-    assert!(queue_note(&mut host, current, "測試便籤"));
+    assert!(queue_note(&mut host, current, "測試便條"));
     host.tick(true, true, TODAY);
     host.queue_event(FocusFinished::new(1_700_003_000, 25), true, true, false);
     settle(&mut host);
-    assert_eq!(shown(&host), "便籤 3 / 8");
+    assert_eq!(shown(&host), "便條 3 / 8");
     Ok(())
 }
 
@@ -255,7 +255,7 @@ fn notices_respect_disable_deduplication_cooldown_and_restart() -> Result<()> {
         host.interactions.notices.insert(
             ID.into(),
             serde_json::from_value(json!({
-                "id": id, "title": "便籤已滿", "body": "已記錄 8 條便籤。",
+                "id": id, "title": "便條已滿", "body": "已記錄 8 條便條。",
             }))?,
         );
         Ok(())
@@ -264,12 +264,12 @@ fn notices_respect_disable_deduplication_cooldown_and_restart() -> Result<()> {
     assert!(host.take_script_notices(false, 0).is_empty());
     for index in 1..=8 {
         let current = revision(&host);
-        assert!(queue_note(&mut host, current, &format!("便籤 {index}")));
+        assert!(queue_note(&mut host, current, &format!("便條 {index}")));
         settle(&mut host);
     }
     let first = host.take_script_notices(true, 0);
     assert!(
-        matches!(&first[..], [Event::Completed(notice)] if notice.title.as_deref() == Some("便籤已滿"))
+        matches!(&first[..], [Event::Completed(notice)] if notice.title.as_deref() == Some("便條已滿"))
     );
     give(&mut host, "next")?;
     assert!(host.take_script_notices(true, 59_999).is_empty());
@@ -304,7 +304,7 @@ fn status_page_egui_button_submits_form_and_updates_output() -> Result<()> {
         );
     };
     let before = frame(&ctx, vec![], &mut draw);
-    assert!(has_text(&before, "便籤 0 / 8"));
+    assert!(has_text(&before, "便條 0 / 8"));
     let note_id = egui::Id::new(("plugin-field", ID, current, "note", true)).with("value");
     let pos = ctx.read_response(note_id).unwrap().rect.center();
     click_at(&ctx, pos, &mut draw);
@@ -314,7 +314,7 @@ fn status_page_egui_button_submits_form_and_updates_output() -> Result<()> {
         vec![egui::Event::Text("今天整理素材".into())],
         &mut draw,
     );
-    click(&ctx, "添加", draw);
+    click(&ctx, "新增", draw);
     settle(&mut host);
 
     let after = frame(&ctx, vec![], |ui| {
@@ -326,7 +326,7 @@ fn status_page_egui_button_submits_form_and_updates_output() -> Result<()> {
             false,
         );
     });
-    assert!(has_text(&after, "便籤 1 / 8"));
+    assert!(has_text(&after, "便條 1 / 8"));
     assert!(has_text(&after, "今天整理素材"));
     assert!(has_text(&after, "複製"));
     assert_eq!(host.records[ID].storage["items"][0]["text"], "今天整理素材");
@@ -342,7 +342,7 @@ fn status_page_egui_button_submits_form_and_updates_output() -> Result<()> {
         );
     });
     settle(&mut host);
-    assert_eq!(shown(&host), "便籤 0 / 8");
+    assert_eq!(shown(&host), "便條 0 / 8");
     assert_eq!(host.records[ID].storage["items"], json!([]));
     Ok(())
 }
@@ -360,7 +360,7 @@ fn canvas_fields_stay_in_the_canvas_and_submit_the_focused_draft() -> Result<()>
         "style": {"surface": "plain"},
         "canvasFields": [
             {"key": "note", "rect": [4, 207, 130, 22], "placeholder": "記一筆…", "action": "add"},
-            {"key": "search", "rect": [202, 7, 182, 24], "placeholder": "搜索便籤", "action": "search"}
+            {"key": "search", "rect": [202, 7, 182, 24], "placeholder": "搜索便條", "action": "search"}
         ]
     });
     fs::write(&fixture.manifest, manifest.to_string())?;
@@ -392,7 +392,7 @@ function action({action}) {
         );
     };
     let page = frame(&ctx, vec![], &mut draw);
-    for label in ["新便籤", "添加", "搜索"] {
+    for label in ["新便條", "新增", "搜索"] {
         assert!(!has_text(&page, label), "{label} 不應在畫布以外重複顯示");
     }
     let rect = |key| {
@@ -430,7 +430,7 @@ fn host_actions_validate_links_and_dispatch_without_running_script() -> Result<(
     let status: PluginStatus = serde_json::from_value(json!({
         "state": "idle", "label": "就緒",
         "actions": [{"id": "web", "label": "打開", "open": "https://example.com/help#tips"}],
-        "items": [{"label": "便籤", "action": "note-1", "copy": "記得整理素材"}]
+        "items": [{"label": "便條", "action": "note-1", "copy": "記得整理素材"}]
     }))?;
     assert!(status.valid());
     let mut manifest: Value = serde_json::from_str(MANIFEST)?;

@@ -2514,7 +2514,7 @@ fn island_lyrics_pause_returns_to_resident_and_resume_follows_current_position()
         if !minimal {
             assert!(visible(&h,"21°"),"普通常駐仍應顯示天氣");
             let secs=h.app.pomo.remaining.ceil() as u32;
-            assert!(visible(&h,&format!("{:02}:{:02}",secs/60,secs%60)),"暫停音樂不能隱藏專注倒計時");
+            assert!(visible(&h,&format!("{:02}:{:02}",secs/60,secs%60)),"暫停音樂不能隱藏專注倒數計時");
         }
         assert!(h.app.settings.island_lyrics && h.app.ly.lyrics.is_some(),"暫停只切換顯示形態，應保留開關和歌詞緩存");
         assert_eq!(h.app.media_poll_interval(),crate::smtc::POLL_BACKGROUND);
@@ -5469,7 +5469,7 @@ fn timer_keeps_the_existing_lyric_segments_and_content_bounds(){
             assert_eq!(rows,1);assert!(!elided);
             let secs=h.app.pomo.remaining.ceil() as u32;let countdown=format!("{:02}:{:02}",secs/60,secs%60);
             let timer=h.shapes.iter().find_map(|s|match &s.shape {egui::Shape::Text(t) if t.galley.text()==countdown=>Some(t.visual_bounding_rect()),_=>None}).unwrap();
-            assert!(bounds.right()+20.0<timer.left(),"歌詞與倒計時之間應留出波形和圖標的位置");
+            assert!(bounds.right()+20.0<timer.left(),"歌詞與倒數計時之間應留出波形和圖標的位置");
             assert!(timer.right()<h.hit.right() && bounds.top()>=h.hit.top() && bounds.bottom()<h.hit.bottom());
             assert!((h.app.current_width()-if pet{418.0}else{370.0}).abs()<0.1);
         }
@@ -5509,7 +5509,7 @@ fn collapsed_focus_uses_tomato_and_rest_uses_a_white_cup(){
         for _ in 0..120 {h.frame(vec![]);}
         let secs=h.app.pomo.remaining.ceil() as u32;let text=format!("{:02}:{:02}",secs/60,secs%60);
         let color=if phase==Phase::Focus{crate::theme::RED_TOP}else{crate::theme::SOFT_GREEN};
-        assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==text && t.fallback_color==color)),"常駐倒計時顏色應跟隨階段");
+        assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==text && t.fallback_color==color)),"常駐倒數計時顏色應跟隨階段");
         let tomato=h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Mesh(m) if m.vertices.iter().any(|v|v.color==crate::theme::RED_TOP)));
         if phase==Phase::Focus {assert!(tomato,"專注時應顯示紅色番茄水位");}
         else {
@@ -7575,9 +7575,9 @@ fn meeting_notice_prioritizes_the_start_time_and_keeps_actions_aligned(){
         assert!(!h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text().starts_with("郵件 · "))),"軟體名稱僅用於識別圖標，不佔用提醒正文");
         let clock=h.shapes.iter().find_map(|s|match &s.shape{egui::Shape::Text(t) if t.galley.text()==start.format("%H:%M").to_string()=>Some((t.visual_bounding_rect(),s.clip_rect,t.pos.x,t.galley.job.sections[0].format.font_id.size)),_=>None}).unwrap();
         let countdown=h.shapes.iter().find_map(|s|match &s.shape{egui::Shape::Text(t) if t.galley.text().ends_with("分鐘後")=>Some((t.visual_bounding_rect(),t.galley.job.sections[0].format.color)),_=>None}).unwrap();
-        assert!(clock.0.right()+12.0<=countdown.0.left(),"縮放 {ppp}：開始時刻與倒計時應保持間距");
+        assert!(clock.0.right()+12.0<=countdown.0.left(),"縮放 {ppp}：開始時刻與倒數計時應保持間距");
         assert!(clock.1.contains_rect(clock.0),"大號時刻不能被提醒條裁切");
-        assert_eq!(countdown.1,egui::Color32::WHITE,"倒計時使用白色，強調色保留給來源 Logo");
+        assert_eq!(countdown.1,egui::Color32::WHITE,"倒數計時使用白色，強調色保留給來源 Logo");
         let title=h.shapes.iter().find_map(|s|match &s.shape{egui::Shape::Text(t) if t.galley.text()=="產品評審"=>Some((t.pos.x,t.galley.job.sections[0].format.font_id.size)),_=>None}).unwrap();
         assert!(clock.3>=28.0 && clock.3>title.1,"開始時刻應比事項名稱更醒目");
         assert!((title.0-clock.2).abs()<0.5,"開始時刻與標題應沿同一列對齊");
@@ -11629,7 +11629,7 @@ fn local_plugin_island_card_shares_todo_page_and_obeys_module_switch(){
     if let Some(dest)=std::env::var_os("DAOZAI_LOCAL_PREVIEW"){
         let dest=std::path::PathBuf::from(dest);std::fs::create_dir_all(&dest).unwrap();
         let mut raster=feature_raster();crate::theme::load_fonts(&h.ctx);
-        shoot_feature(&mut h,&mut raster,&dest,"島上倒計時",5,Some(H::local(250.,65.)),"2026-10-28");
+        shoot_feature(&mut h,&mut raster,&dest,"島上倒數計時",5,Some(H::local(250.,65.)),"2026-10-28");
     }
     h.app.set_page_visible(crate::app::TODO_PAGE,false);h.frame(vec![]);assert!(!h.app.plugins.has_card());
     h.app.set_page_visible(crate::app::TODO_PAGE,true);

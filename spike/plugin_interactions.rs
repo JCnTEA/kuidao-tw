@@ -192,7 +192,7 @@ impl Manifest {
             .chain(status.items.iter().filter_map(|item| item.open.as_deref()));
         for link in links {
             if self.open_action_url(link).is_none() {
-                return Err(fail("動作鏈接須為清單 network.hosts 中的 HTTPS 地址"));
+                return Err(fail("動作連結須為清單 network.hosts 中的 HTTPS 地址"));
             }
         }
         Ok(())
@@ -206,7 +206,7 @@ impl Manifest {
                 }
                 if let Hit::Open(url) = hit {
                     if self.open_action_url(url).is_none() {
-                        return Err(fail("動作鏈接須為清單 network.hosts 中的 HTTPS 地址"));
+                        return Err(fail("動作連結須為清單 network.hosts 中的 HTTPS 地址"));
                     }
                 }
             }

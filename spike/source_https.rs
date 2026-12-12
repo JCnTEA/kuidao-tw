@@ -376,7 +376,7 @@ impl Credential {
             || secret.trim() != secret
             || !secret.bytes().all(|b| matches!(b, b' '..=b'~'))
         {
-            return Err(io::Error::other("密鑰須為 1–2048 個可打印 ASCII 字符"));
+            return Err(io::Error::other("密鑰須為 1–2048 個可列印 ASCII 字符"));
         }
         Ok(format!(
             "{}{secret}",
@@ -545,7 +545,7 @@ pub(super) fn load_secret(id: &str) -> io::Result<Option<String>> {
 pub(super) fn save_secret(id: &str, secret: &str) -> io::Result<()> {
     keyring_entry(id)?
         .set_password(secret)
-        .map_err(|_| io::Error::other("無法保存數據源密鑰"))
+        .map_err(|_| io::Error::other("無法儲存數據源密鑰"))
 }
 
 pub(super) fn delete_secret(id: &str) -> io::Result<()> {

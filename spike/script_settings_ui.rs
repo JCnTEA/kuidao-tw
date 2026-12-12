@@ -63,10 +63,10 @@ fn editor(ui: &mut egui::Ui, plugin: &str, field: &Field, value: &mut String) {
                 .map(|choice| {
                     let label = match (plugin, field.key.as_str(), choice.value.as_str()) {
                         ("daozai.live-pay", "pinned_show", "amount") => "今日金額",
-                        ("daozai.live-pay", "pinned_show", "countdown") => "倒計時",
+                        ("daozai.live-pay", "pinned_show", "countdown") => "倒數計時",
                         ("daozai.live-pay", "pinned_show", "alternate") => "輪換",
                         ("daozai.world-clock", "pinned_city", "first") => "列表第一城",
-                        ("daozai.world-clock", "pinned_city", "selected") => "頁面選中",
+                        ("daozai.world-clock", "pinned_city", "selected") => "頁面選取",
                         _ => choice.label.as_str(),
                     };
                     (choice.value.as_str(), label)
@@ -323,9 +323,9 @@ fn multiline_text(ui: &mut egui::Ui, value: &mut String) -> bool {
 
 fn list_add_label(plugin: &str, key: &str) -> Option<&'static str> {
     match (plugin, key) {
-        ("daozai.live-pay", "breaks") => Some("添加休息時段"),
-        ("daozai.world-clock", "cities") => Some("添加城市"),
-        ("daozai.days", "days") => Some("添加日子"),
+        ("daozai.live-pay", "breaks") => Some("新增休息時段"),
+        ("daozai.world-clock", "cities") => Some("新增城市"),
+        ("daozai.days", "days") => Some("新增日子"),
         _ => None,
     }
 }
@@ -338,7 +338,7 @@ fn timezone_default_name(zone: &str) -> Option<&'static str> {
 
 fn world_clock_name<'a>(name: &'a str, zone: &str) -> &'a str {
     match name {
-        "" | "时区默认名" | "時區默認名" => timezone_default_name(zone).unwrap_or("時區預設名稱"),
+        "" | "时区默认名" | "時區預設名" => timezone_default_name(zone).unwrap_or("時區預設名稱"),
         _ => name,
     }
 }
@@ -377,7 +377,7 @@ fn list_field(ui: &mut egui::Ui, plugin: &str, field: &Field, value: &mut String
     ui.horizontal_wrapped(|ui| {
         if add_label.is_none() { ui.label(&field.label); }
         if ui
-            .add_enabled(rows.len() < max_items, egui::Button::new(add_label.unwrap_or("添加一行")))
+            .add_enabled(rows.len() < max_items, egui::Button::new(add_label.unwrap_or("新增一行")))
             .clicked()
         {
             open = Some(rows.len());

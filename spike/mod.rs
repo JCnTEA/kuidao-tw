@@ -126,7 +126,7 @@ fn fault_report(s: &mut Session, kind: &str) -> Result<serde_json::Value> {
     for (id, name) in [
         (1, "死循環"),
         (2, "異常"),
-        (3, "內存上限"),
+        (3, "記憶體上限"),
         (4, "未聲明聯網"),
         (6, "已聲明模擬傳輸"),
     ] {

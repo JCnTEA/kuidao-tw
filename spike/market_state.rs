@@ -98,7 +98,7 @@ impl LocalPlugins {
                 self.cancel_market(&entry.id);
                 self.refresh_page_shortcuts();
                 self.sync_wireless();
-                self.notice = format!("插件已停用，無法保存撤回狀態：{error}");
+                self.notice = format!("插件已停用，無法儲存撤回狀態：{error}");
             }
         }
     }
@@ -367,7 +367,7 @@ impl LocalPlugins {
         }
         let catalog = self
             .market_catalog(official)
-            .ok_or_else(|| fail("集市目錄尚未加載"))?;
+            .ok_or_else(|| fail("集市目錄尚未載入"))?;
         let entry = catalog
             .entries
             .iter()
@@ -499,7 +499,7 @@ impl LocalPlugins {
             Ok(())
         });
         self.notice = match result {
-            Ok(()) if job.update => "已更新，設置和數據已保留".into(),
+            Ok(()) if job.update => "已更新，設定和數據已保留".into(),
             Ok(()) => "已安裝。啟用後開始運行".into(),
             Err(error) if job.update => format!("更新失敗，原版本仍可用。{error}"),
             Err(error) => format!("安裝失敗。{error}"),
@@ -575,7 +575,7 @@ fn prepare_record(mut record: Record, package: Package) -> Result<Record> {
                 .iter()
                 .any(|field| field.key == previous.key && field.kind == previous.kind)
         }) {
-            return Err(fail("新版本刪除或更改了已設置的字段類型"));
+            return Err(fail("新版本刪除或更改了已設定的字段類型"));
         }
     }
     let values = package.settings_values(&record.values);
@@ -584,7 +584,7 @@ fn prepare_record(mut record: Record, package: Package) -> Result<Record> {
         .iter()
         .any(|(key, value)| values.get(key) != Some(value))
     {
-        return Err(fail("新版本與已保存的設置不兼容"));
+        return Err(fail("新版本與已儲存的設定不兼容"));
     }
     if manifest.runtime == "js" {
         package.render(

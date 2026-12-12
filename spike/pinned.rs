@@ -1083,7 +1083,7 @@ mod tests {
         assert!(shown, "收起的島顯示常駐內容");
         app.notice = Some(crate::extras::Alert {
             source: crate::extras::AlertSource::Internal,
-            title: "測試彈窗".into(),
+            title: "測試彈出視窗".into(),
             body: String::new(),
             page: TODO_PAGE,
             at: 1.0,
@@ -1092,11 +1092,11 @@ mod tests {
             meeting: None,
             unread: None,
         });
-        assert!(!has_pinned(frame(&mut app, 1.1)), "通知彈窗優先顯示");
+        assert!(!has_pinned(frame(&mut app, 1.1)), "通知彈出視窗優先顯示");
         assert!(app.notice.is_some());
         app.notice = None;
         let restored = (1..90).any(|index| has_pinned(frame(&mut app, 1.1 + index as f64 / 60.0)));
-        assert!(restored, "彈窗退場後恢復常駐");
+        assert!(restored, "彈出視窗退場後恢復常駐");
         app.settings.visible_pages[TODO_PAGE] = false;
         assert!(!has_pinned(frame(&mut app, 3.0)));
         Ok(())

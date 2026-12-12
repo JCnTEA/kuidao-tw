@@ -159,7 +159,7 @@ fn plugin_cover(
             rect.center(),
             egui::Align2::CENTER_CENTER,
             if pending {
-                "正在加載封面…"
+                "正在載入封面…"
             } else {
                 placeholder
             },
@@ -633,7 +633,7 @@ fn settings_section(id: &str, key: &str) -> (u8, &'static str) {
         | ("daozai.live-pay", "pinned_show")
         | ("daozai.world-clock", "pinned_city")
         | ("daozai.days", "pinned_day") => (3, "常駐內容"),
-        _ => (0, "設置"),
+        _ => (0, "設定"),
     }
 }
 
@@ -672,7 +672,7 @@ fn row_separator(ui: &mut egui::Ui) {
 }
 
 #[cfg(all(windows, feature = "sdk-material"))]
-const CAPTURE_PERMISSION: &str = "讀取島體背後一小塊屏幕畫面，只在本機用於繪製材質，不保存、不上傳；插件本身沒有網絡和文件權限。";
+const CAPTURE_PERMISSION: &str = "讀取島體背後一小塊螢幕畫面，只在本機用於繪製材質，不儲存、不上傳；插件本身沒有網路和文件權限。";
 
 #[cfg(all(windows, feature = "sdk-material"))]
 fn material_name(ui: &egui::Ui, name: &str, selected: bool, active: bool) -> egui::RichText {
@@ -786,7 +786,7 @@ impl LocalPlugins {
                 }
                 ui.data_mut(|data| data.insert_temp(error_id, error));
             }
-            ui.hyperlink_to("反饋設備適配", WIRELESS_FEEDBACK_URL);
+            ui.hyperlink_to("回饋設備適配", WIRELESS_FEEDBACK_URL);
             if let Some(error) = ui.data(|data| data.get_temp::<Option<String>>(error_id).flatten()) {
                 settings_hint(ui, &error);
             }
@@ -853,7 +853,7 @@ impl LocalPlugins {
         if has_settings {
             let response = c
                 .hit(349., 130., 28., 40., "local-plugin-settings")
-                .on_hover_text("打開插件設置");
+                .on_hover_text("打開插件設定");
             let (hover, press) = c.hover_t(&response);
             c.circle(
                 363.,
@@ -1080,7 +1080,7 @@ impl LocalPlugins {
                     ui.data_mut(|data| data.insert_temp(egui::Id::new("plugin-developer-tools"), true));
                 }
                 ui.label(
-                    egui::RichText::new("創建、校驗與試裝插件")
+                    egui::RichText::new("建立、校驗與試裝插件")
                         .size(11.5)
                         .color(muted_color(ui)),
                 );
@@ -1175,11 +1175,11 @@ impl LocalPlugins {
         let owner_key = owner_key.as_str();
         let place = owner_label(owner_key).unwrap_or(owner_key);
         let (path, tip) = if material {
-            ("設置 › 外觀 › 材質 ›".to_owned(), "前往外觀設置".to_owned())
+            ("設定 › 外觀 › 材質 ›".to_owned(), "前往外觀設定".to_owned())
         } else if let Some(kind) = appearance {
-            (format!("設置 › 外觀 › {} ›", kind.label()), "前往外觀設置".to_owned())
+            (format!("設定 › 外觀 › {} ›", kind.label()), "前往外觀設定".to_owned())
         } else if standalone {
-            (format!("設置 › {name} ›"), "前往插件設置".to_owned())
+            (format!("設定 › {name} ›"), "前往插件設定".to_owned())
         } else if owner_key == "status" {
             (
                 format!("頁面管理 › {place} ›"),
@@ -1191,7 +1191,7 @@ impl LocalPlugins {
                 format!("「{place}」在頁面管理裡關著，打開後插件才會運行"),
             )
         } else {
-            (format!("設置 › {place} ›"), "前往設置".to_owned())
+            (format!("設定 › {place} ›"), "前往設定".to_owned())
         };
         let row_h = if runtime_error.is_some() { 58.0 } else { 42.0 };
         let row_w = ui.available_width();
@@ -1245,9 +1245,9 @@ impl LocalPlugins {
                     if retired && !revoked {
                         settings_hint(ui, "已撤回 · 等待更新");
                     } else if !revoked && owner_key == "pages" && !on {
-                        settings_hint(ui, "啟用後可在頁面管理設置");
+                        settings_hint(ui, "啟用後可在頁面管理設定");
                     } else if !revoked && appearance.is_some() && !on {
-                        settings_hint(ui, "啟用後可在外觀設置中選用");
+                        settings_hint(ui, "啟用後可在外觀設定中選用");
                     } else if !revoked {
                         let show_path = |ui: &mut egui::Ui| {
                             if owner_key == "status" && !on {
@@ -1309,13 +1309,13 @@ impl LocalPlugins {
                     let storage = self.records.get(id).and_then(|record| record.package.as_ref())
                         .is_some_and(|package| package.manifest.has_capability("storage"));
                     if storage && ui.button("導出數據").clicked() {
-                        match crate::system::pick_folder_for("選擇插件備份文件夾") {
+                        match crate::system::pick_folder_for("選擇插件備份資料夾") {
                             Ok(Some(folder)) => self.notice = match self.export_storage(id, &folder) {
                                 Ok(path) => format!("數據已導出到 {}", path.display()),
                                 Err(error) => error.to_string(),
                             },
                             Ok(None) => {}
-                            Err(_) => self.notice = "無法選擇備份文件夾".into(),
+                            Err(_) => self.notice = "無法選擇備份資料夾".into(),
                         }
                         ui.close_menu();
                     }
@@ -1337,7 +1337,7 @@ impl LocalPlugins {
                         market_browse_ui::select_detail(ui, id);
                         ui.close_menu();
                     }
-                    if ui.button("反饋問題").clicked() {
+                    if ui.button("回饋問題").clicked() {
                         request_plugin_feedback(ui, id, &name, &version);
                         ui.close_menu();
                     }
@@ -1371,7 +1371,7 @@ impl LocalPlugins {
                 if let Some((official, latest)) = &update {
                     let response = ui
                         .add_enabled(!self.market_busy(), market_button(ui, "更新"))
-                        .on_hover_text(format!("更新到 v{latest}，設置和開關保持原樣"));
+                        .on_hover_text(format!("更新到 v{latest}，設定和開關保持原樣"));
                     if response.clicked() {
                         self.notice = self
                             .market_action(*official, id)
@@ -1439,7 +1439,7 @@ impl LocalPlugins {
                 match kind {
                     SourceKind::File => {
                         pick = ui.button("選擇並授權讀取文件…").clicked();
-                        settings_hint(ui, "只讀你選中的一個本地 UTF-8 文件。");
+                        settings_hint(ui, "只讀你選取的一個本地 UTF-8 文件。");
                     }
                     SourceKind::Loopback => {
                         ui.add(egui::TextEdit::singleline(&mut dialog.url)
@@ -1565,7 +1565,7 @@ impl LocalPlugins {
                     if listed
                         && ui
                             .add_enabled(!self.market_busy(), market_button(ui, "重新安裝"))
-                            .on_hover_text("從插件集市重新安裝，原來的設置不會保留")
+                            .on_hover_text("從插件集市重新安裝，原來的設定不會保留")
                             .clicked()
                     {
                         self.notice = self
@@ -1605,12 +1605,12 @@ impl LocalPlugins {
                 ui.set_width(360.0);
                 settings_apply_style(ui);
                 close = settings_modal_title(ui, &format!("卸載「{name}」"));
-                settings_hint(ui, "停止運行並移除插件文件。你的設置和數據怎麼處理？");
+                settings_hint(ui, "停止運行並移除插件文件。你的設定和數據怎麼處理？");
                 ui.add_space(4.0);
-                if option_card(ui, "保留數據", "以後重新安裝，設置和數據都還在", false) {
+                if option_card(ui, "保留數據", "以後重新安裝，設定和數據都還在", false) {
                     choice = Some(true);
                 }
-                if option_card(ui, "刪除數據", "一併刪除插件保存的設置和數據，不能恢復", true) {
+                if option_card(ui, "刪除數據", "一併刪除插件儲存的設定和數據，不能恢復", true) {
                     choice = Some(false);
                 }
                 ui.add_space(4.0);
@@ -1661,7 +1661,7 @@ impl LocalPlugins {
                 ui.set_width(360.0);
                 settings_apply_style(ui);
                 if author.creating() {
-                    close = settings_modal_title(ui, "從模板創建");
+                    close = settings_modal_title(ui, "從模板建立");
                     author_action = author.form(ui);
                     return;
                 }
@@ -1774,7 +1774,7 @@ impl LocalPlugins {
             .show(ctx, |ui| {
                 ui.set_width(360.0);
                 settings_apply_style(ui);
-                close = settings_modal_title(ui, "允許材質讀取屏幕畫面？");
+                close = settings_modal_title(ui, "允許材質讀取螢幕畫面？");
                 ui.add(
                     egui::Label::new(egui::RichText::new(&package.manifest.name).strong()).wrap(),
                 );
@@ -2027,7 +2027,7 @@ impl LocalPlugins {
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let switched = plugin_switch(ui, id, page_on, name);
-                            let settings = configurable && ui.button("設置").clicked();
+                            let settings = configurable && ui.button("設定").clicked();
                             let jumped = page_on && ui.button("打開").clicked();
                             (switched, jumped, settings)
                         })
@@ -2156,7 +2156,7 @@ impl LocalPlugins {
                 }
                 match (id, heading) {
                     ("daozai.gold", "價格提醒") => settings_hint(ui, "提醒價填 0 時關閉該提醒"),
-                    ("daozai.live-pay", "薪資與班次") => settings_hint(ui, "月薪填 0 表示未設置"),
+                    ("daozai.live-pay", "薪資與班次") => settings_hint(ui, "月薪填 0 表示未設定"),
                     _ => {}
                 }
             });
@@ -2209,7 +2209,7 @@ impl LocalPlugins {
             let notice_id = ui.make_persistent_id("plugin-save-result");
             let save = ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let save = ui.add(egui::Button::new(egui::RichText::new("保存設置").color(Color32::WHITE))
+                    let save = ui.add(egui::Button::new(egui::RichText::new("儲存設定").color(Color32::WHITE))
                         .fill(plugin_accent(ui)).min_size(egui::vec2(86.0, 30.0)));
                     if let Some(notice) = ui.data(|data| data.get_temp::<String>(notice_id)) {
                         settings_hint(ui, &notice);
@@ -2222,7 +2222,7 @@ impl LocalPlugins {
                 let notice = match self.save(id, values) {
                     Ok(()) => {
                         ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
-                        "設置已保存".to_owned()
+                        "設定已儲存".to_owned()
                     }
                     Err(error) => error.to_string(),
                 };

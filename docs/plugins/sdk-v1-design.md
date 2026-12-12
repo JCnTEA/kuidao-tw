@@ -8,7 +8,7 @@ SDK 是島仔提供給插件作者的一組公開約定。宿主指運行插件�
 
 ## 2. 我能寫哪些功能
 
-先試[發薪倒計時](../../spike/examples/payday/plugin.json)和它的[完整入口腳本](../../spike/examples/payday/main.js)。複製整個目錄，修改清單中的 ID（識別插件的固定名稱）和顯示名稱，就能安裝第二份。`plugin.json` 是插件的清單。JSON 用字段名和值來記錄設定、刷新間隔和權限。
+先試[發薪倒數計時](../../spike/examples/payday/plugin.json)和它的[完整入口腳本](../../spike/examples/payday/main.js)。複製整個目錄，修改清單中的 ID（識別插件的固定名稱）和顯示名稱，就能安裝第二份。`plugin.json` 是插件的清單。JSON 用字段名和值來記錄設定、刷新間隔和權限。
 
 當前宿主按全局函數名調用 `refresh(input)`。輸入是 `{settings, today, storage}`，日期格式為 YYYY-MM-DD，首次調用的存儲值為 `null`。待辦卡片返回 `{card, storage}`，其中 card 為文字，storage 為本次完整的私有數據。下面這段可以直接替換樣例的 main.js。
 
@@ -22,7 +22,7 @@ function refresh({ settings, today }) {
 | 能力與進度 | 作者怎麼寫 | 使用者在哪裡用 |
 | --- | --- | --- |
 | 文本、日期設定 · 已實現 | 清單的 settings 列出字段，在上例讀取 settings.title 和 settings.target | 歸屬模塊的插件設定 |
-| 材質數字參數 · 已實現 | 清單聲明 `type: "number"`、`min`、`max`、`step` 和字符串形式的 `default`，可選 `unit` 和 `precision`。著色器按清單順序用 `param(index)` 取值，最多 32 項 | 「設定 → 外觀 → 材質」，拖動滑塊實時應用 |
+| 材質數字參數 · 已實現 | 清單聲明 `type: "number"`、`min`、`max`、`step` 和字符串形式的 `default`，可選 `unit` 和 `precision`。著色器按清單順序用 `param(index)` 取值，最多 32 項 | 「設定 → 外觀 → 材質」，拖動滑塊即時應用 |
 | 腳本插件設定 · 實驗 | text、date、switch、choice、number、time、weekdays、timezone、list。預設值和儲存值均為字符串 | 所屬設定頁 |
 | 文字卡、私有存儲 · 已實現 | 上例返回 card 和 storage。首次的 storage 為 null，之後可用 `storage?.lastDays` 讀迴天數 | `owner: "tasks"` 顯示在待辦頁 |
 | 日期標註 · 已實現 | 聲明 `calendar.marker`，`refresh` 返回 `marker`，空字表示當天不標註。舊版 `owner: "calendar"` 加 `card` 的寫法繼續有效，`card` 即標註 | 展開「日程 → 日曆」查看電腦當天日期下方的標註 |
@@ -30,9 +30,9 @@ function refresh({ settings, today }) {
 | 週期刷新 · 已實現 | 兩個樣例在清單聲明 `"refreshSeconds":60` 和 timer 能力。到期由島仔調用 refresh | 卡片按期更新 |
 | 島上常駐位 · 實驗 | 聲明 `island.pinned`，通過 `refresh` 返回 `pinned:{text:"今日金價",value:"850 元/克",icon:"coin"}` | 收起時各插件一起顯示，使用者可調整順序 |
 | 結構化狀態卡和獨立詳情頁 · 測試版 | 清單使用 `"owner":"status"` 和 `"capabilities":["status.page","timer"]`，`refresh` 返回 `status`。可用 `statusLayout` 選擇組件、排序和樣式。 | 在島上翻頁查看，在「設定 → 頁面管理 → 狀態詳情」單獨啟停 |
-| 狀態頁組件與主題令牌 · 實驗 | 在狀態頁佈局中添加列表、迷你折線、多行說明和標籤，可設強調色、強調程度及島仔內置圖標 | 在狀態詳情頁查看 |
-| 自繪畫布 · 實驗 | 同時聲明 `status.page` 和 `status.canvas`，腳本返回畫布的圖元與樣式 | 可填滿狀態詳情頁或與標準組件混排 |
-| 實時狀態組件與敏感值 · 實驗 | 佈局選擇 `counter`、`clock`、`countdown`、`timer`，由島仔計算實時讀數。金額等數據須標記 `sensitive:true`。 | 在狀態詳情頁查看，點擊暫時顯示敏感值 |
+| 狀態頁組件與主題令牌 · 實驗 | 在狀態頁佈局中新增列表、迷你折線、多行說明和標籤，可設強調色、強調程度及島仔內置圖標 | 在狀態詳情頁查看 |
+| 自繪畫布 · 實驗 | 同時聲明 `status.page` 和 `status.canvas`，腳本返回畫布的像素與樣式 | 可填滿狀態詳情頁或與標準組件混排 |
+| 即時狀態組件與敏感值 · 實驗 | 佈局選擇 `counter`、`clock`、`countdown`、`timer`，由島仔計算即時讀數。金額等數據須標記 `sensitive:true`。 | 在狀態詳情頁查看，點擊暫時顯示敏感值 |
 | 狀態詳情交互 · 實驗 | 同時聲明 `action` 和 `status.page`。可使用按鈕、文本表單、可點的列表項，以及宿主的打開連結和複製動作 | 在狀態詳情輸入內容或點擊操作 |
 | 可編輯獨立模塊 · 待宿主實現 | 清單聲明 module 與按鈕 `actions:["save"]`。示意 `function action(i){return {page:{kind:"detail",text:i.form.text},storage:{note:i.form.text}}}` | 島上功能欄查看、編輯，側欄調偏好，頁面管理啟停 |
 | 日程來源 · 待宿主實現 | `function refresh(i){return {calendar:[{id:"anniversary",title:i.settings.title,date:i.settings.target}]}}` | 日程裡的來源，按來源和條目 ID 更新 |
@@ -64,7 +64,7 @@ action 接收按鈕 ID 和表單值，event 接收事件名和事件數據。兩
 
 使用者習慣去原功能完成的事，可以往原設定頁加一項。皮膚進入外觀選擇器，歌詞來源進入音樂設定。只需要看一眼的內容可以做卡片，少量參數仍放在所屬頁。
 
-使用者要反覆編輯便籤、管理紀念日，或專門查看列印進度、溫度和告警時，可以新增獨立模塊。作者選擇展示內容與樣式，島仔負責字體、縮放和點擊。正文和一次性輸入在功能頁編輯，預設排序等偏好在模塊設定頁修改。
+使用者要反覆編輯便條、管理紀念日，或專門查看列印進度、溫度和告警時，可以新增獨立模塊。作者選擇展示內容與樣式，島仔負責字體、縮放和點擊。正文和一次性輸入在功能頁編輯，預設排序等偏好在模塊設定頁修改。
 
 狀態詳情頁通過 `owner: "status"` 和 `status.page` 接入，按照插件 ID 找到頁面和獨立開關。島上的齒輪與「已安裝」裡的頁面路徑都進入頁面管理。可編輯獨立模塊的設計使用 `owner: "self"` 和 `module`。
 
@@ -74,7 +74,7 @@ action 接收按鈕 ID 和表單值，event 接收事件名和事件數據。兩
 
 ### 島上常駐位（實驗）
 
-插件保留原有歸屬和對應輸出能力，並在清單增加 `island.pinned`。`pinned.text` 最長 12 字，`value` 可用數字、最多 24 字的文字、`{counter:{…}}`、`{countdown:{…}}` 或 `{timer:{…}}`。實時參數與狀態頁共用，由宿主按需重繪。`icon` 可選 `clock`、`chart`、`coin`、`calendar`、`cup`、`cloud`。通過 `pinned.sensitive:true` 隱藏值，計數器自身的 `sensitive:true` 也會生效。
+插件保留原有歸屬和對應輸出能力，並在清單增加 `island.pinned`。`pinned.text` 最長 12 字，`value` 可用數字、最多 24 字的文字、`{counter:{…}}`、`{countdown:{…}}` 或 `{timer:{…}}`。即時參數與狀態頁共用，由宿主按需重繪。`icon` 可選 `clock`、`chart`、`coin`、`calendar`、`cup`、`cloud`。通過 `pinned.sensitive:true` 隱藏值，計數器自身的 `sensitive:true` 也會生效。
 
 同時聲明 `status.canvas` 後，也可返回 `pinned.canvas` 對象或對象數組。同一插件有多張常駐畫布時，每八秒切換一張。
 
@@ -209,13 +209,13 @@ JS 清單使用 `"owner":"status"`，能力列出 `status.page`。可選的 `tim
 | `tags` | 可選，最多 4 個標籤，每個 1 至 8 字 |
 | `counter` | 跳動數字，每項填 `start_value`、`per_second`、`start_at`（Unix 秒）及 `decimals`（0 至 4）。可用 `until`（Unix 秒）在終點停住，可加 `prefix`、`suffix`（各最多 12 字）及 `sensitive:true` |
 | `clock` | 時鐘，每項填 `label`、`utc_offset_minutes`（–840 至 +840）及 `format`（`HH:mm` 或 `HH:mm:ss`） |
-| `countdown` | 倒計時，每項填 `label`、`target_at`（Unix 秒）及 `format`（`d天 HH:mm` 或 `HH:mm:ss`）。分鐘格式向上取整，到時顯示 `done_label`，省略時顯示「已結束」 |
+| `countdown` | 倒數計時，每項填 `label`、`target_at`（Unix 秒）及 `format`（`d天 HH:mm` 或 `HH:mm:ss`）。分鐘格式向上取整，到時顯示 `done_label`，省略時顯示「已結束」 |
 | `timer` | 正計時（碼錶），每項填 `label`、`started_at`（Unix 秒）及可選的 `stopped_at`（停止那一刻，寫了就定住不動）。`format` 選 `MM:SS`（不滿一小時只顯示分秒，預設）或 `HH:MM:SS` |
 | `observed_at`、`expires_at` | 可選的 Unix 秒，分別表示觀察和過期時間。觀察時間須早於或等於過期時間，到了過期時間會撤下舊讀數 |
 
 #### 自定義詳情頁佈局
 
-在 `owner: "status"` 的插件清單中添加 `statusLayout`。缺省時使用原有預設模板。佈局從清單讀取，`refresh` 仍按上表返回 `status`。下例在狀態標題後顯示橫向進度條、摘要、指標和告警。
+在 `owner: "status"` 的插件清單中新增 `statusLayout`。缺省時使用原有預設模板。佈局從清單讀取，`refresh` 仍按上表返回 `status`。下例在狀態標題後顯示橫向進度條、摘要、指標和告警。
 
 ```json
 {
@@ -232,7 +232,7 @@ JS 清單使用 `"owner":"status"`，能力列出 `status.page`。可選的 `tim
 }
 ```
 
-選擇 1 至 10 個組件，數組順序就是展示順序。普通組件每種最多一個，三種實時組件各可重複 4 次，每次計入佈局上限。實時數據接受單個對象或數組，佈局中第幾個同類組件對應數組的第幾項。有數據的組件按順序顯示，卡片內容溢出時可以在卡片內滾動。
+選擇 1 至 10 個組件，數組順序就是展示順序。普通組件每種最多一個，三種即時組件各可重複 4 次，每次計入佈局上限。即時數據接受單個對象或數組，佈局中第幾個同類組件對應數組的第幾項。有數據的組件按順序顯示，卡片內容溢出時可以在卡片內滾動。
 
 有 `canvas` 組件和 `action` 能力時，可用 `statusLayout.canvasFields` 把最多三個單行輸入框放到畫布內。例如 `[{"key":"note","rect":[4,207,130,22],"placeholder":"記一筆…","action":"add"}]`。座標從畫布左上角起算，使用邏輯像素整數。返回同名 `status.fields` 和對應的 `status.actions` 後，使用者可直接在畫布內錄入，按回車提交。畫布內的底色和邊框由插件設定。錨點不可用時，仍可用佈局中的標準輸入框和按鈕操作。
 
@@ -255,7 +255,7 @@ JS 清單使用 `"owner":"status"`，能力列出 `status.page`。可選的 `tim
 
 `style` 可以省略。強調色 `accent` 使用六位 `#RRGGBB`，島仔按實際底色校正到至少 3:1，省略時沿用島仔預設狀態色。間距 `density` 可選 `comfortable`（預設）或 `compact`。緊湊模式最多顯示 3 項列表、2 行說明、3 個標籤。背景 `surface` 可選 `card`（預設）或 `plain`。強調程度 `emphasis` 可選 `normal`（預設）或 `strong`，作用於狀態標題和折線。`icon` 可將島仔內置的 `battery`、`cup`、`clock`、`chart`、`cloud` 或 `calendar` 圖標放到狀態標題旁。
 
-[列印機狀態樣例](../../spike/examples/printer-status/plugin.json) 通過模擬腳本演示列表、折線、說明、標籤和主題令牌。[實時工資](../../spike/examples/live-pay/plugin.json) 和 [世界時鐘](../../spike/examples/world-clock/plugin.json) 分別演示敏感實時金額、常駐上下班倒計時，以及最多四個可配置的城市時鐘。世界時鐘由宿主換算所選 IANA 時區。
+[列印機狀態樣例](../../spike/examples/printer-status/plugin.json) 通過模擬腳本演示列表、折線、說明、標籤和主題令牌。[即時工資](../../spike/examples/live-pay/plugin.json) 和 [世界時鐘](../../spike/examples/world-clock/plugin.json) 分別演示敏感即時金額、常駐上下班倒數計時，以及最多四個可配置的城市時鐘。世界時鐘由宿主換算所選 IANA 時區。
 
 敏感值預設打碼，點擊後顯示 30 秒，再次點擊可立即蓋上。敏感計數參數更新後重新打碼。鎖屏、島仔演示錄製及開啟「截圖和錄屏中隱藏島仔」時始終打碼。使用第三方錄屏前可開啟此設定。
 
@@ -265,7 +265,7 @@ JS 清單使用 `"owner":"status"`，能力列出 `status.page`。可選的 `tim
 
 #### 自繪畫布
 
-JavaScript 插件在清單中同時聲明 `status.page` 和 `status.canvas`。`refresh`、`action`、`event` 都可以返回 `canvas`。返回畫布時，省略佈局或只配置 `{"type":"canvas"}` 會讓畫布佔滿頁內內容區。與標準組件混排時，在 `statusLayout` 中添加一次 `{"type":"canvas"}` 指定畫布位置，並通過同一份結果的 `status` 為標準組件提供數據。
+JavaScript 插件在清單中同時聲明 `status.page` 和 `status.canvas`。`refresh`、`action`、`event` 都可以返回 `canvas`。返回畫布時，省略佈局或只配置 `{"type":"canvas"}` 會讓畫布佔滿頁內內容區。與標準組件混排時，在 `statusLayout` 中新增一次 `{"type":"canvas"}` 指定畫布位置，並通過同一份結果的 `status` 為標準組件提供數據。
 
 ```js
 function refresh() {
@@ -283,7 +283,7 @@ function refresh() {
 
 座標單位為邏輯像素，原點在標題行下方的內容區左上角，寬 387。畫布高度 `height` 為 40 至 360。宿主隨渲染縮放繪製，靜止畫面複用緩存。
 
-| 圖元 | 字段 |
+| 像素 | 字段 |
 | --- | --- |
 | 矩形 | `rect:[x,y,w,h]`，可用 `r` 指定統一圓角或按左上、右上、右下、左下給出四個圓角 |
 | 圓 | `circle:[cx,cy,r]` |
@@ -295,9 +295,9 @@ function refresh() {
 | 圖片 | `image:"badge.svg",rect:[x,y,w,h]`，用 `fit` 選擇 cover（裁切鋪滿）或 contain（完整顯示） |
 | 分組 | `group:[…]`，可加 `clip:[x,y,w,h]`、`translate:[x,y]`、`rotate`（度）、`scale` |
 
-`fill` 和 `stroke` 可以用 `#RRGGBB`、`#RRGGBBAA` 或跟隨皮膚的 `$accent`、`$text`、`$muted`、`$dim`、`$card`、`$track`、`$bg`。文字顏色也可以用 `color`。線性漸變寫作 `{linear:[[x1,y1],[x2,y2]],stops:[[0,"#FFE58A"],[1,"#FFE58A00"]]}`，徑向漸變將軸換成 `radial:[[cx,cy],r]`。漸變停靠位置按從 0 到 1 的順序排列。線型用 `width` 設定線寬、`cap` 選擇 round 或 butt、`dash:[實線長,間隔長]` 設定虛線。通用效果有 `opacity`（0 至 1）、`shadow`（sm、md、lg）和 `glow`（true 或一種顏色）。可用 `id` 為圖元提供穩定名稱。
+`fill` 和 `stroke` 可以用 `#RRGGBB`、`#RRGGBBAA` 或跟隨皮膚的 `$accent`、`$text`、`$muted`、`$dim`、`$card`、`$track`、`$bg`。文字顏色也可以用 `color`。線性漸變寫作 `{linear:[[x1,y1],[x2,y2]],stops:[[0,"#FFE58A"],[1,"#FFE58A00"]]}`，徑向漸變將軸換成 `radial:[[cx,cy],r]`。漸變停靠位置按從 0 到 1 的順序排列。線型用 `width` 設定線寬、`cap` 選擇 round 或 butt、`dash:[實線長,間隔長]` 設定虛線。通用效果有 `opacity`（0 至 1）、`shadow`（sm、md、lg）和 `glow`（true 或一種顏色）。可用 `id` 為像素提供穩定名稱。
 
-本地安裝和 ZIP 都支援用包內相對路徑引用 PNG 和靜態 SVG，例如 `images/badge.svg`。資源隨包放置，直接在圖元中填寫路徑即可。`/` 分隔路徑層級，宿主拒絕絕對路徑、含 `..` 的路徑和符號連結。SVG 需要有效的 `viewBox`，使用路徑、矩形、圓等靜態矢量圖形。
+本地安裝和 ZIP 都支援用包內相對路徑引用 PNG 和靜態 SVG，例如 `images/badge.svg`。資源隨包放置，直接在像素中填寫路徑即可。`/` 分隔路徑層級，宿主拒絕絕對路徑、含 `..` 的路徑和符號連結。SVG 需要有效的 `viewBox`，使用路徑、矩形、圓等靜態矢量圖形。
 
 畫布圖片每張最大 1024 × 1024，文件合計最多 512 KiB。集市封面獨立校驗。封面尺寸合規且畫布還有剩餘圖片額度時，可以用 `image:"cover.png"` 引用，並計入畫布圖片總量。
 
@@ -307,18 +307,18 @@ function refresh() {
 
 具有 `storage` 能力的插件可從「已安裝」的「···」選單導出或導入數據。備份 JSON 儲存 `id`、`dataVersion` 與 `storage`。導入會用備份替換當前數據，並核對插件 ID、數據版本及 256 KiB 的存儲限額。
 
-座標須為 -2000 至 2000 的有限數字，字號為 6 至 96，文字總計最多 2000 字。畫布及其分組總計最多 1500 個圖元，嵌套 8 層，路徑命令合計最多 4000 個。畫布或其中的圖片引用不合規時，頁面顯示「插件畫面有誤」，開發者工具顯示原因。宿主先畫出完整首幀，後續繪製超過 4 毫秒預算時沿用緩存畫面，並在開發者工具記錄。
+座標須為 -2000 至 2000 的有限數字，字號為 6 至 96，文字總計最多 2000 字。畫布及其分組總計最多 1500 個像素，嵌套 8 層，路徑命令合計最多 4000 個。畫布或其中的圖片引用不合規時，頁面顯示「插件畫面有誤」，開發者工具顯示原因。宿主先畫出完整首幀，後續繪製超過 4 毫秒預算時沿用緩存畫面，並在開發者工具記錄。
 
 `canvas` 為對象時，展示結果上限為 64 KiB，私有存儲另計。宿主預設使用島仔字體，畫布隱私遵循島仔的「截圖和錄屏中隱藏」設定。
 
-##### 實時綁定
+##### 即時綁定
 
-把實時值寫在畫布的 `binds` 中。島仔計算值並按最近的可見變化安排重繪，腳本保持原有刷新週期。
+把即時值寫在畫布的 `binds` 中。島仔計算值並按最近的可見變化安排重繪，腳本保持原有刷新週期。
 
 | 來源 | 聲明與結果 |
 | --- | --- |
 | 計數 | `{counter:{start_value:0,per_second:0.02,start_at:1795400000,decimals:2}}`。同時提供數字和格式化文字，小數位為 0 至 4。開始前保持起始值，可用 `until` 指定停止時間 |
-| 倒計時 | `{countdown:{target_at:1795431600,format:"HH:mm:ss"}}`。數字為剩餘秒數，也支援文字格式 `d天 HH:mm`。到點數字歸零，文字顯示「已結束」 |
+| 倒數計時 | `{countdown:{target_at:1795431600,format:"HH:mm:ss"}}`。數字為剩餘秒數，也支援文字格式 `d天 HH:mm`。到點數字歸零，文字顯示「已結束」 |
 | 進度 | `{progress:[1795392000,1795424400]}`。在開始到結束之間從 0 到 1，區間外保持端點值 |
 | 指針 | `{clock_angle:{zone:"America/New_York",hand:"hour"}}`。分鐘粒度，`hand` 選擇 hour 或 minute，12 點為 0 度，順時針增加 |
 | 現在 | `{now:"HH:mm",zone:"Asia/Shanghai"}`。提供時間文字，也支援 `HH:mm:ss`。省略 `zone` 時使用本機時區 |
@@ -328,7 +328,7 @@ function refresh() {
 
 ##### 動畫與操作
 
-- 文字節點添加 `roll:true` 後，變化的數字在 220 毫秒內向上翻動。給節點添加穩定的 `id`，宿主可跨輸出匹配同一節點。
+- 文字節點新增 `roll:true` 後，變化的數字在 220 毫秒內向上翻動。給節點新增穩定的 `id`，宿主可跨輸出匹配同一節點。
 - `animate:{ms:300,ease:"spring"}` 可讓位置、尺寸、角度、透明度和顏色平滑過渡，新增或移除節點會淡入淡出。時長 120 至 1200 毫秒，緩動支援 linear 和 spring。
 - `loop:{kind:"pulse",period_ms:1600}` 支援 pulse、flow、bob、spin。週期至少 800 毫秒，一個畫布最多 8 個循環節點，循環最多 30 幀每秒。帶 `id` 的節點可用 `burst:"confetti"` 播放一次彩紙。
 - `{"pet":{"at":[226,24],"size":28,"mood":"expressions","motion":"run","id":"runner"}}` 由宿主繪製並沿用使用者的表情包。尺寸為 12 至 96，`at` 是角色中心並支援綁定。表情可選輪換（`expressions`）、睡覺（`sleeping`）、開心（`happy`）或現有表情名。動作為原地跑跳（`run`）、浮動（`bob`）或靜止（`none`）。每個展開畫布最多一隻，活動時計入循環預算。
@@ -336,7 +336,7 @@ function refresh() {
 - 節點可用 `hover:{opacity:1,lift:2,fill:"$accent",hint:"複製"}` 調節懸停外觀，並顯示最多 40 字的單行提示。提示限制在畫布可見區域內。折線可用 `tips:[{x:140,label:"12:40",value:"4,106.2"}]` 聲明宿主的懸停讀數。
 - 帶 `clip` 的分組可加 `scroll:{axis:"y",content:420}`。滾輪在區域內移動內容，插件刷新會保留滾動位置。
 
-[畫布圖元樣例](../../spike/examples/canvas-demo/plugin.json)展示圖元、漸變、包內圖片，以及畫布與標準組件混排的方式。腳本的 `canvas` 字段格式見[清單格式檢查表的 `$defs.canvas`](sdk-v1.schema.json)。
+[畫布像素樣例](../../spike/examples/canvas-demo/plugin.json)展示像素、漸變、包內圖片，以及畫布與標準組件混排的方式。腳本的 `canvas` 字段格式見[清單格式檢查表的 `$defs.canvas`](sdk-v1.schema.json)。
 
 ## 6. 數據能留多久
 
@@ -348,7 +348,7 @@ function refresh() {
 
 作者在清單填寫間隔，宿主負責安排工作。當前定時卡支援 60 至 86400 秒，舊樣例缺省為 60 秒。首次啟用或修改設定會重新計算。界面讀取最近結果，每個插件同時最多一次調用，全局最多兩個後台計算。停用時畫面立即撤下，稍後返回的結果作廢。
 
-QuickJS 每次計算限時 30 毫秒，腳本可分配的記憶體上限為 4 MiB。單次展示輸出最多 16 KiB，包含畫布時為 64 KiB，私有存儲另計，最多 256 KiB。普通刷新週期至少 60 秒，實時前台內容按需開放 1 秒。HTTPS 每插件最多 3 個來源，每次請求最長 10 秒，響應最多 256 KiB。擬保留 3 個固定插件卡位置和 1 個臨時位置，滿時讓使用者選擇替換。
+QuickJS 每次計算限時 30 毫秒，腳本可分配的記憶體上限為 4 MiB。單次展示輸出最多 16 KiB，包含畫布時為 64 KiB，私有存儲另計，最多 256 KiB。普通刷新週期至少 60 秒，即時前台內容按需開放 1 秒。HTTPS 每插件最多 3 個來源，每次請求最長 10 秒，響應最多 256 KiB。擬保留 3 個固定插件卡位置和 1 個臨時位置，滿時讓使用者選擇替換。
 
 連續三次腳本執行失敗後暫停並提示重試，是待實現的正式版規則。監控程序沒啟動時應提示打開依賴，設備離線時顯示上次更新時間並降低查詢頻率。兩種情況均屬於數據來源狀態，由宿主另行處理。
 
@@ -397,7 +397,7 @@ version 是插件版本，api 是需要的接口主版本，dataVersion 是存�
 
 建議先穩定插件身份、基本設定、卡片、存儲的含義。新增可選字段要給舊包保留預設值。更改單位或刪除已承諾的字段，就提升接口主版本，讓新舊規則分別處理對應的包。
 
-獨立模塊、來源、實時歌詞和事件先標實驗。遇到不兼容的實驗能力時，島仔應列出受影響的部分。更新申請更多權限時先保留可用舊版，使用者同意後切換。六個月的新舊主版本並行期建議只適用於已定稿的穩定接口，期限待確認。發版前用舊版官方插件的原包，在新宿主實測安裝、數據恢復、舊設定、主題和啟停。遇到不支援的版本時保留數據並提示升級。
+獨立模塊、來源、即時歌詞和事件先標實驗。遇到不兼容的實驗能力時，島仔應列出受影響的部分。更新申請更多權限時先保留可用舊版，使用者同意後切換。六個月的新舊主版本並行期建議只適用於已定稿的穩定接口，期限待確認。發版前用舊版官方插件的原包，在新宿主實測安裝、數據恢復、舊設定、主題和啟停。遇到不支援的版本時保留數據並提示升級。
 
 ## 10. 作者如何試裝和檢查
 
@@ -442,7 +442,7 @@ function refresh({settings}) {
 
 聲明 `notice` 後，三個腳本入口都可返回 `notice:{id, title, body?}`。ID 為 1 至 128 字，標題為 1 至 40 字，正文可省略，最多 120 字。每個插件同一 ID 只顯示一次，60 秒內最多發出一條。提醒顯示和正文遵循島仔現有的通知開關。
 
-三個腳本入口共用每插件單次運行的限制，以及 30 ms、4 MiB 和 16 KiB 的展示輸出上限，包含畫布時展示上限為 64 KiB。可在本地試裝[便籤樣例](../../spike/examples/sticky-notes/plugin.json)。
+三個腳本入口共用每插件單次運行的限制，以及 30 ms、4 MiB 和 16 KiB 的展示輸出上限，包含畫布時展示上限為 64 KiB。可在本地試裝[便條樣例](../../spike/examples/sticky-notes/plugin.json)。
 
 ## 12. 投稿怎樣進入集市
 
@@ -498,7 +498,7 @@ function refresh({settings}) {
 
 以下內容還需要實際開發和試裝。
 
-可編輯的獨立頁面用便籤驗證。後續試驗臨時卡到期撤回、日程跨來源去重、切歌時清舊歌詞，以及重複通知只提醒一次。用資源換膚包、紀念日驗證切換恢復與跨模塊輸出。評估獨立低權限進程對故障隔離和啟動的影響。
+可編輯的獨立頁面用便條驗證。後續試驗臨時卡到期撤回、日程跨來源去重、切歌時清舊歌詞，以及重複通知只提醒一次。用資源換膚包、紀念日驗證切換恢復與跨模塊輸出。評估獨立低權限進程對故障隔離和啟動的影響。
 
 ### 名詞解釋
 

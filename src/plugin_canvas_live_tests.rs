@@ -44,7 +44,7 @@ fn frame(
                     card.text(
                         16.0,
                         26.0,
-                        "畫布實時交互",
+                        "畫布即時交互",
                         14.0,
                         W::Bold,
                         Color32::WHITE,
@@ -94,13 +94,13 @@ fn plugin_canvas_hover_hint_stays_inside_the_canvas() {
     let canvas = Arc::new(Canvas::parse(json!({
         "height": 80,
         "nodes": [{"rect":[364,0,23,25], "fill":"$card", "hit":{"action":"copy-note"},
-            "hover":{"hint":"複製當前便籤"}}]
+            "hover":{"hint":"複製當前便條"}}]
     })).unwrap());
     let ctx = egui::Context::default();
     theme::load_fonts(&ctx);
     let (output, result) = frame(&ctx, &canvas, 1.0, 1, vec![Event::PointerMoved(pos2(397.0, 50.0))], true);
     let hint = output.shapes.iter().find_map(|shape| match &shape.shape {
-        egui::Shape::Text(text) if text.galley.text() == "複製當前便籤" => Some((shape.clip_rect, text.visual_bounding_rect())),
+        egui::Shape::Text(text) if text.galley.text() == "複製當前便條" => Some((shape.clip_rect, text.visual_bounding_rect())),
         _ => None,
     }).expect("按鈕的單行提示應可見");
     let area = Rect::from_min_max(pos2(16.0, 42.0), pos2(403.0, 122.0));
@@ -108,7 +108,7 @@ fn plugin_canvas_hover_hint_stays_inside_the_canvas() {
     assert!(result.hit.is_none());
     let (output, _) = frame(&ctx, &canvas, 1.1, 1, vec![Event::PointerMoved(pos2(411.0, 50.0))], true);
     assert!(!output.shapes.iter().any(|shape| matches!(&shape.shape,
-        egui::Shape::Text(text) if text.galley.text() == "複製當前便籤")));
+        egui::Shape::Text(text) if text.galley.text() == "複製當前便條")));
     for hint in ["", "換\n行", &"字".repeat(41)] {
         assert!(Canvas::parse(json!({"height":80,"nodes":[{"rect":[0,0,10,10],"hover":{"hint":hint}}]})).is_err());
     }

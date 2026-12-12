@@ -9,7 +9,7 @@ function refresh({settings, zones, now}) {
         clock.push({label:[...name].slice(0, 28).join(""), utc_offset_minutes:offset, format:"HH:mm:ss"});
     }
     const missing = cities.length - clock.length;
-    const summary = !cities.length ? "請在插件設置中添加城市和時區"
+    const summary = !cities.length ? "請在插件設定中新增城市和時區"
         : missing ? `${missing} 個時區無法識別，請檢查 IANA 時區名稱` : undefined;
     const nextHour = (Math.floor(now / 3600000) + 1) * 3600;
     return {

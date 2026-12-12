@@ -95,7 +95,7 @@ fn script_settings_controls_save_values_in_the_owner_page() -> Result<()> {
     let mut record = host.records["example.payday"].clone();
     let package = record.package.as_mut().unwrap();
     package.manifest.id = ID.into();
-    package.manifest.name = "設置控件測試".into();
+    package.manifest.name = "設定控件測試".into();
     package.manifest.owner = "tasks".into();
     package.manifest.capabilities = vec!["card".into(), "settings".into()];
     package.manifest.settings = serde_json::from_value(json!([
@@ -110,7 +110,7 @@ fn script_settings_controls_save_values_in_the_owner_page() -> Result<()> {
         {"key":"list", "label":"城市列表", "type":"list", "default":"[]", "maxItems":2,
          "item":[{"key":"city","label":"城市","type":"text","default":"北京"}]}
     ]))?;
-    package.source = "function refresh() { return {card: '設置控件測試'}; }".into();
+    package.source = "function refresh() { return {card: '設定控件測試'}; }".into();
     package.manifest.validate()?;
     record.values = package.settings_values(&Values::new());
     host.put(ID, record)?;
@@ -120,11 +120,11 @@ fn script_settings_controls_save_values_in_the_owner_page() -> Result<()> {
     crate::theme::load_fonts(&ctx);
     let mut draw = |ui: &mut egui::Ui| host.settings(ui, "tasks", true);
     let first = frame(&ctx, vec![], &mut draw);
-    assert!(has_text(&first, "設置控件測試"));
+    assert!(has_text(&first, "設定控件測試"));
     assert!(has_text(&first, "插件"));
     let switch = ctx
         .read_response(egui::Id::new(("settings-plugin-switch", format!("{ID}:switch"))))
-        .expect("腳本插件設置開關")
+        .expect("腳本插件設定開關")
         .rect
         .center();
     click_at(&ctx, switch, &mut draw);
@@ -141,8 +141,8 @@ fn script_settings_controls_save_values_in_the_owner_page() -> Result<()> {
     }], &mut draw);
     click(&ctx, "+", &mut draw);
     click(&ctx, "日", &mut draw);
-    click(&ctx, "添加一行", &mut draw);
-    click(&ctx, "保存設置", &mut draw);
+    click(&ctx, "新增一行", &mut draw);
+    click(&ctx, "儲存設定", &mut draw);
 
     let mut changed = host.records[ID].values.clone();
     changed.insert("note".into(), "改過的第一行\n保留第二行".into());
@@ -178,7 +178,7 @@ fn storage_limit_error_is_visible_in_local_plugin_details() -> Result<()> {
     let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("spike/examples/payday/plugin.json");
     host.install(&sample)?;
     let mut record = host.records[ID].clone();
-    record.storage = json!("已保存的數據");
+    record.storage = json!("已儲存的數據");
     record.package.as_mut().unwrap().source =
         r#"function refresh() {return {card:"待辦",storage:"x".repeat(256*1024)};}"#.into();
     host.put(ID, record)?;
@@ -190,7 +190,7 @@ fn storage_limit_error_is_visible_in_local_plugin_details() -> Result<()> {
         std::thread::sleep(Duration::from_millis(2));
     }
     assert_eq!(host.errors[ID], ERROR);
-    assert_eq!(host.records[ID].storage, json!("已保存的數據"));
+    assert_eq!(host.records[ID].storage, json!("已儲存的數據"));
 
     let ctx = egui::Context::default();
     crate::theme::load_fonts(&ctx);
@@ -293,9 +293,9 @@ fn status_page_management_opens_and_switches_independently() -> Result<()> {
     assert!(host.status_pages().next().is_none());
     assert!(host.settings_destination(ID).is_none());
     let direct = frame(&ctx, vec![], |ui| host.standalone_settings(ui, ID));
-    assert!(!has_text(&direct, "倒計時名稱"));
+    assert!(!has_text(&direct, "倒數計時名稱"));
 
-    let settings_link = format!("設置 › {NAME} ›");
+    let settings_link = format!("設定 › {NAME} ›");
     let mut route = None;
     let mut draw_installed = |ui: &mut egui::Ui| {
         route = installed(ui, &mut host).or(route.take());
@@ -333,21 +333,21 @@ fn status_page_management_opens_and_switches_independently() -> Result<()> {
     });
     assert_eq!(opened, Some(SettingsNavigation::OpenStatus(ID.into())));
     let mut settings = None;
-    click(&ctx, "設置", |ui| {
+    click(&ctx, "設定", |ui| {
         settings = host.status_page_settings(ui).or(settings.take());
     });
     assert_eq!(settings, Some(SettingsNavigation::Plugin(ID.into())));
     frame(&ctx, vec![], |ui| host.standalone_settings(ui, ID));
-    host.drafts.get_mut(ID).unwrap().insert("title".into(), "未保存的設置".into());
+    host.drafts.get_mut(ID).unwrap().insert("title".into(), "未儲存的設定".into());
     let switch = ctx
         .read_response(egui::Id::new(("settings-plugin-switch", format!("{ID}:status-page"))))
-        .expect("獨立設置頁開關")
+        .expect("獨立設定頁開關")
         .rect
         .center();
     click_at(&ctx, switch, |ui| host.standalone_settings(ui, ID));
     assert!(host.records[ID].enabled);
     assert!(host.status_pages().next().is_none());
-    assert_eq!(host.drafts[ID]["title"], "未保存的設置");
+    assert_eq!(host.drafts[ID]["title"], "未儲存的設定");
     assert!(!has_text(&frame(&ctx, vec![], |ui| draw(ui, &mut host)), "打開"));
     assert_eq!(host.standalone_settings_pages().next(), Some((ID, NAME)));
     assert!(has_text(&frame(&ctx, vec![], |ui| draw(ui, &mut host)), NAME));
@@ -371,7 +371,7 @@ fn status_page_management_opens_and_switches_independently() -> Result<()> {
     frame_in(&ctx, size, vec![], |ui| host.standalone_settings(ui, ID));
     let switch = ctx
         .read_response(egui::Id::new(("settings-plugin-switch", format!("{ID}:status-page"))))
-        .expect("長名稱的獨立設置頁開關");
+        .expect("長名稱的獨立設定頁開關");
     assert!(switch.rect.right() <= size.x, "插件名不能把開關擠出頁面");
     drop(host);
     let _ = fs::remove_dir_all(dir);
@@ -427,7 +427,7 @@ fn management_buttons_jump_disable_and_confirm_uninstall() -> Result<()> {
     };
     click(&mut host, "啟用");
     assert!(host.records["example.payday"].enabled);
-    click(&mut host, "設置 › 待辦與置物 ›");
+    click(&mut host, "設定 › 待辦與置物 ›");
     assert_eq!(host.focus.as_deref(), Some("example.payday"));
     click(&mut host, "停用");
     assert!(!host.records["example.payday"].enabled);
@@ -470,17 +470,17 @@ fn management_module_pause_and_plugin_switch_keep_their_own_choices() -> Result<
             None,
         )
     };
-    assert!(!has_text(&settings(&mut host, true), "倒計時名稱"));
+    assert!(!has_text(&settings(&mut host, true), "倒數計時名稱"));
     click(&ctx, "啟用", |ui| {
         let _ = manage(&mut host, ui, true);
     });
-    assert!(has_text(&settings(&mut host, true), "倒計時名稱"));
-    assert!(!has_text(&settings(&mut host, false), "倒計時名稱"));
+    assert!(has_text(&settings(&mut host, true), "倒數計時名稱"));
+    assert!(!has_text(&settings(&mut host, false), "倒數計時名稱"));
     let paused = frame(&ctx, vec![], |ui| {
         let _ = manage(&mut host, ui, false);
     });
     assert!(has_text(&paused, "頁面管理 › 待辦與置物 ›"));
-    assert!(!has_text(&paused, "設置 › 待辦與置物 ›"));
+    assert!(!has_text(&paused, "設定 › 待辦與置物 ›"));
     let mut jump = None;
     click(&ctx, "頁面管理 › 待辦與置物 ›", |ui| {
         jump = manage(&mut host, ui, false).or(jump.take());
@@ -490,15 +490,15 @@ fn management_module_pause_and_plugin_switch_keep_their_own_choices() -> Result<
     click(&ctx, "停用", |ui| {
         let _ = manage(&mut host, ui, false);
     });
-    assert!(!has_text(&settings(&mut host, true), "倒計時名稱"));
+    assert!(!has_text(&settings(&mut host, true), "倒數計時名稱"));
     click(&ctx, "啟用", |ui| {
         let _ = manage(&mut host, ui, false);
     });
-    assert!(!has_text(&settings(&mut host, false), "倒計時名稱"));
-    assert!(has_text(&settings(&mut host, true), "倒計時名稱"));
+    assert!(!has_text(&settings(&mut host, false), "倒數計時名稱"));
+    assert!(has_text(&settings(&mut host, true), "倒數計時名稱"));
 
     host.cards
-        .insert("example.payday".into(), "發薪倒計時".into());
+        .insert("example.payday".into(), "發薪倒數計時".into());
     let mut opened = false;
     let mut draw = |ui: &mut egui::Ui| {
         let card = crate::paint::Card::new(ui, egui::Pos2::ZERO, ui.max_rect());
@@ -598,7 +598,7 @@ fn market_buttons_install_and_update_an_existing_sample() -> Result<()> {
     assert!(ctx
         .read_response(egui::Id::new("plugin-market-refresh"))
         .is_some());
-    assert!(!has_text(&official, "發薪倒計時"));
+    assert!(!has_text(&official, "發薪倒數計時"));
     assert!(!has_text(&official, "導入測試集市目錄…"));
     click_button(&mut host, "已安裝");
     click_button(&mut host, "開發者工具");
@@ -812,7 +812,7 @@ fn official_market_only_requests_uncached_data_or_explicit_refresh() -> Result<(
     click_button(&mut host, "去插件集市");
     click_button(&mut host, "本地測試");
     click_button(&mut host, "官方");
-    click_button(&mut host, "發薪倒計時");
+    click_button(&mut host, "發薪倒數計時");
     let detail = egui::Id::new("plugin-market-details");
     assert_eq!(
         ctx.data(|data| data.get_temp::<String>(detail)).as_deref(),
@@ -831,10 +831,10 @@ fn official_market_only_requests_uncached_data_or_explicit_refresh() -> Result<(
     );
     assert!(ctx.data(|data| data.get_temp::<String>(detail)).is_none());
     let _ = frame(&ctx, vec![], |ui| {
-        ui.label("其他設置");
+        ui.label("其他設定");
     });
     finish(&mut host);
-    assert_requests("切標籤、從詳情返回及重新打開設置", &[]);
+    assert_requests("切標籤、從詳情返回及重新打開設定", &[]);
 
     click_button(&mut host, "刷新目錄");
     finish(&mut host);
@@ -1123,7 +1123,7 @@ fn guide_opens_from_the_market_copies_a_prompt_and_stacks_the_template_form() {
     let capabilities_title = "當前版本已開放的 SDK 能力";
     for expected in [
         "做一個島仔插件", capabilities_title, "一句話交給 AI 做", "JS 卡片模板",
-        "複製這段話", "從模板創建", "投稿指南",
+        "複製這段話", "從模板建立", "投稿指南",
     ] {
         assert!(has_text(&guide, expected), "{expected}");
     }
@@ -1140,7 +1140,7 @@ fn guide_opens_from_the_market_copies_a_prompt_and_stacks_the_template_form() {
         }).unwrap_or_else(|| panic!("找不到教程文字 {label}"))
     };
     assert!(
-        text_rect("卡片與標註").bottom() <= text_rect("待辦信息卡、日曆日期標註").top(),
+        text_rect("卡片與標註").bottom() <= text_rect("待辦訊息卡、日曆日期標註").top(),
         "能力說明應排在標題下方",
     );
     for expected in ["卡片與標註", "自繪畫布", "島上常駐", "交互與數據", "頁面交互"] {
@@ -1199,9 +1199,9 @@ fn guide_opens_from_the_market_copies_a_prompt_and_stacks_the_template_form() {
     ));
 
     // 「從模板創建」的表單蓋在教程上面；Esc 先關表單，再關教程。
-    click_in(&ctx, WINDOW, "從模板創建", |ui| draw(&mut host, ui));
+    click_in(&ctx, WINDOW, "從模板建立", |ui| draw(&mut host, ui));
     let form = frame_in(&ctx, WINDOW, vec![], |ui| draw(&mut host, ui));
-    assert!(has_text(&form, "選擇位置並創建…"));
+    assert!(has_text(&form, "選擇位置並建立…"));
     assert!(has_text(&form, "做一個島仔插件"));
     let escape = || {
         vec![egui::Event::Key {
@@ -1214,7 +1214,7 @@ fn guide_opens_from_the_market_copies_a_prompt_and_stacks_the_template_form() {
     };
     let _ = frame_in(&ctx, WINDOW, escape(), |ui| draw(&mut host, ui));
     let after = frame_in(&ctx, WINDOW, vec![], |ui| draw(&mut host, ui));
-    assert!(!has_text(&after, "選擇位置並創建…"));
+    assert!(!has_text(&after, "選擇位置並建立…"));
     assert!(has_text(&after, "做一個島仔插件"));
     let _ = frame_in(&ctx, WINDOW, escape(), |ui| draw(&mut host, ui));
     assert!(!has_text(

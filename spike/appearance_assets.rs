@@ -272,7 +272,7 @@ pub(super) fn load_static_svg(svg: &str, bytes: usize, side: u32) -> Result<efra
                 _ => false,
             };
             if attr.namespace().is_some() || !allowed {
-                return Err(fail("SVG 功能圖標包含不支持的屬性或資源引用"));
+                return Err(fail("SVG 功能圖標包含不支援的屬性或資源引用"));
             }
         }
     }

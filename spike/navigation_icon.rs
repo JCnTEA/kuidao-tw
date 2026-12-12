@@ -36,7 +36,7 @@ impl TryFrom<NavigationIconSpec> for NavigationIcon {
             return Err("navigationIcon.path 最多 1024 個 ASCII 字節");
         }
         let commands = parse_path(&path, 64)
-            .map_err(|_| "navigationIcon.path 只支持 M、L、H、V、Q、C、Z，最多 64 條命令")?;
+            .map_err(|_| "navigationIcon.path 只支援 M、L、H、V、Q、C、Z，最多 64 條命令")?;
         let mut draws = false;
         let inside = |point: &[f32; 2]| point.iter().all(|value| (0.0..=24.0).contains(value));
         for command in &commands {

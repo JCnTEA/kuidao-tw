@@ -6,7 +6,7 @@
 
 - OpenCode Go：套餐 API Key，固定官方 usage 地址。顯示官方滾動／周／月使用率，不冒充 Zen 按量餘額。未證實的週期長度不推斷。
 - MiniMax：中國區 / 國際區必須手選，分別使用 `api.minimax.cn` / `api.minimax.io`。查詢 Coding Plan，優先官方當前 `general` 額度池，兼容 `MiniMax-M*` 舊池；不會相加共享池。剩餘百分比、舊 remaining count 語義、周倍率獨立處理。
-- GLM：中國區 `open.bigmodel.cn` / 國際區 `api.z.ai`，查詢 Coding Plan，不查詢推理 API 錢包。使用原始 Authorization Key 格式，保留套餐名、週期和重置時間，工具額度不能單獨代替編程額度。添加入口為「GLM / ZCode」，使用使用者填寫的套餐 Key。舊 ZCode 本機連接保留帳號設定，並提示重新連接。Start Plan 體驗額度在 ZCode 官方客戶端查看。「獲取密鑰」按地區打開官方套餐入口；按 HTTP 和業務錯誤區分認證、權限、套餐狀態及限流，不回顯服務端原文，不跨地區重試。
+- GLM：中國區 `open.bigmodel.cn` / 國際區 `api.z.ai`，查詢 Coding Plan，不查詢推理 API 錢包。使用原始 Authorization Key 格式，保留套餐名、週期和重置時間，工具額度不能單獨代替編程額度。新增入口為「GLM / ZCode」，使用使用者填寫的套餐 Key。舊 ZCode 本機連接保留帳號設定，並提示重新連接。Start Plan 體驗額度在 ZCode 官方客戶端查看。「獲取密鑰」按地區打開官方套餐入口；按 HTTP 和業務錯誤區分認證、權限、套餐狀態及限流，不回顯服務端原文，不跨地區重試。
 - New API：輸入 HTTPS 站點地址 + API Key，預設自動識別，也可在高級設定指定協議。僅展示接口明確返回的帳戶額度，保持原單位；不把 Key 額度或無限額狀態當成帳戶餘額，不擅自換算美元。
 - One API：獨立讀取 `/dashboard/billing/subscription` 和 `/dashboard/billing/usage`。兼容計費接口不能證明數據屬於帳戶還是 Key，當前顯示「餘額暫不可查詢」，不冒充帳戶餘額；保留原單位及無限額哨兵校驗。
 - Sub2API：獨立 `/v1/usage`，錢包顯示餘額，訂閱週期顯示剩餘百分比；只提供 Key 限額時顯示「餘額暫不可查詢」。Key 限額不進入主卡片、收起狀態或設定明細。到期時間不是重置時間。
@@ -68,7 +68,7 @@ cargo build --locked --bin kuidao
 cargo test --locked --all-targets --features record -- --test-threads=1
 ```
 
-Windows 驗收另用臨時 `kuidao_DATA_DIR`；不運行 ignore 的私人帳號測試。重點測試添加/取消/關閉/重複點擊/切換協議和地區、重連失敗與配置寫失敗、無權限/超時/限流/重定向、慢中轉與舊服務同時刷新、緩存冷啟動、全部現有額度供應商及皮膚/縮放佈局。真實帳號驗收需要單獨授權。
+Windows 驗收另用臨時 `kuidao_DATA_DIR`；不運行 ignore 的私人帳號測試。重點測試新增/取消/關閉/重複點擊/切換協議和地區、重連失敗與配置寫失敗、無權限/超時/限流/重定向、慢中轉與舊服務同時刷新、緩存冷啟動、全部現有額度供應商及皮膚/縮放佈局。真實帳號驗收需要單獨授權。
 
 ## 協議來源
 

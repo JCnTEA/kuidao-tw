@@ -8,7 +8,7 @@
 
 - `src/plugin_status.rs`：`PluginStatus`、`StatusLayout`、`StatusComponent` 的解析和上限。
 - `src/plugin_status_ui.rs`：狀態頁如何按佈局繪製，`draw_layout`、`component_height`。
-- `src/plugin_status_components.rs`、`src/plugin_status_realtime.rs`：現有組件和實時組件。
+- `src/plugin_status_components.rs`、`src/plugin_status_realtime.rs`：現有組件和即時組件。
 - `spike/local.rs`：`Output` 解析、`render_input`、輸出大小上限。
 - `spike/capabilities.rs`：能力表。
 - `spike/appearance_assets.rs`：資源包裡 SVG 和 PNG 的讀取與校驗，圖片部分可以複用。
@@ -32,7 +32,7 @@
 - `binds`：本任務只解析並儲存，不求值，詳見 B。
 - 含畫布的輸出上限從 16 KiB 放寬到 64 KiB，其餘輸出仍是 16 KiB。
 
-## 圖元
+## 像素
 
 每個節點是一個對象，鍵名決定類型。
 
@@ -77,13 +77,13 @@
 
 ## 樣例與文檔
 
-- 在 `spike/examples/canvas-demo/` 加一個演示插件，用到上面所有圖元、漸變、陰影、發光和一張包內圖片。
+- 在 `spike/examples/canvas-demo/` 加一個演示插件，用到上面所有像素、漸變、陰影、發光和一張包內圖片。
 - 在 `sdk-v1-design.md` 新增「自繪畫布」小節，在 `sdk-v1.schema.json` 補上字段定義。
 
 ## 驗收標準
 
 - 單元測試覆蓋：
-  - 每種圖元的解析；
+  - 每種像素的解析；
   - 每條上限和非法值的拒收；
   - 主題令牌取色；
   - 圖片路徑越界拒收；

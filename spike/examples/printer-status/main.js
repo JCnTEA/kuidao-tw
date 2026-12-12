@@ -5,7 +5,7 @@ function refresh({ storage }) {
     return {
         status: {
             state: "running",
-            label: "正在打印 · 桌面理線夾",
+            label: "正在列印 · 桌面理線夾",
             progress_pct: progress,
             metrics: [
                 { label: "噴嘴", value: temperatures[step + 4] + " °C" },

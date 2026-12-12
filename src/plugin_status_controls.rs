@@ -342,7 +342,7 @@ mod tests {
     #[test]
     fn multiline_status_field_grows_until_six_rows() {
         let field: StatusField = serde_json::from_value(serde_json::json!({
-            "key":"note","label":"便籤","max":100,"multiline":true
+            "key":"note","label":"便條","max":100,"multiline":true
         })).unwrap();
         assert!(field.accepts("第一行\n第二行"));
         assert!(!field.accepts("第一行\u{0000}"));
@@ -350,7 +350,7 @@ mod tests {
         assert_eq!(field_extra_height(&field, "第一行\n第二行"), MULTILINE_ROW_HEIGHT);
         assert_eq!(field_extra_height(&field, &"空行\n".repeat(10)), 5.0 * MULTILINE_ROW_HEIGHT);
         let legacy: StatusField = serde_json::from_value(serde_json::json!({
-            "key":"note","label":"便籤","max":100
+            "key":"note","label":"便條","max":100
         })).unwrap();
         assert!(!legacy.accepts("舊版\n單行"));
     }

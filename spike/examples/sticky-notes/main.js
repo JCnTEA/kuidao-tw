@@ -10,9 +10,9 @@ function notes(input, add, remove) {
     return {
         status: {
             state: items.length ? "running" : "idle",
-            label: "便籤 " + items.length + " / 8",
-            fields: [{key: "note", label: "新便籤", max: 80}],
-            actions: [{id: "add", label: "添加"}],
+            label: "便條 " + items.length + " / 8",
+            fields: [{key: "note", label: "新便條", max: 80}],
+            actions: [{id: "add", label: "新增"}],
             items: items.map(item => {
                 const chars = [...item.text];
                 return {
@@ -25,7 +25,7 @@ function notes(input, add, remove) {
         },
         storage: {items, nextId},
         notice: filled
-            ? {id: "notes-full", title: "便籤已滿", body: "已記錄 8 條便籤。"}
+            ? {id: "notes-full", title: "便條已滿", body: "已記錄 8 條便條。"}
             : null
     };
 }

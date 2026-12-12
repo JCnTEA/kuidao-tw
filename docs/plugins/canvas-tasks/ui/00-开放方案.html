@@ -34,9 +34,9 @@ td{padding:7px 8px;font-size:12.5px;border-bottom:1px solid #EEEEE9;vertical-ali
   <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; flex: 1; min-height: 0">
     <div style="display: flex; flex-direction: column; gap: 12px">
       <div class="k">三層結構</div>
-      <div class="lay" style="background: #E3F5E9"><b style="font-size: 14px; color: #1F7A3D">標準組件（已有，保留）</b><span class="muted" style="font-size: 12.5px; line-height: 1.6">狀態行、指標、列表、折線、計數、時鐘、倒計時、按鈕、輸入框。零設計也好看，適合工具型插件。</span></div>
+      <div class="lay" style="background: #E3F5E9"><b style="font-size: 14px; color: #1F7A3D">標準組件（已有，保留）</b><span class="muted" style="font-size: 12.5px; line-height: 1.6">狀態行、指標、列表、折線、計數、時鐘、倒數計時、按鈕、輸入框。零設計也好看，適合工具型插件。</span></div>
       <div class="lay" style="background: #EEE8FF"><b style="font-size: 14px; color: #5B3FD1">自繪畫布（新增）</b><span class="muted" style="font-size: 12.5px; line-height: 1.6">矩形、圓角、圓、弧、線、路徑、文字、包內圖片、分組、漸變、陰影、發光、裁剪。可以和標準組件混排，也可以整頁都是畫布。</span></div>
-      <div class="lay" style="background: #E6F0FF"><b style="font-size: 14px; color: #1F5FBF">宿主實時值（兩邊共用）</b><span class="muted" style="font-size: 12.5px; line-height: 1.6">現在時間、計數器、倒計時、城市時鐘、某段時間的進度。畫布裡寫「綁定」，島仔每幀算，腳本不用每秒跑。</span></div>
+      <div class="lay" style="background: #E6F0FF"><b style="font-size: 14px; color: #1F5FBF">宿主即時值（兩邊共用）</b><span class="muted" style="font-size: 12.5px; line-height: 1.6">現在時間、計數器、倒數計時、城市時鐘、某段時間的進度。畫布裡寫「綁定」，島仔每幀算，腳本不用每秒跑。</span></div>
       <div class="card" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
         <div class="k">為什麼這樣比逐個補組件好</div>
         <ul class="muted" style="margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.65">
@@ -67,7 +67,7 @@ td{padding:7px 8px;font-size:12.5px;border-bottom:1px solid #EEEEE9;vertical-ali
         <div class="k">護欄</div>
         <ul class="muted" style="margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.65">
           <li>字體預設用島仔自帶的；使用者裝了「字體包」插件後，畫布可按名字引用（缺字時回退到島仔字體）。顏色可寫 $accent、$text、$muted、$card，換皮膚自動跟隨。</li>
-          <li>每頁最多 1500 個圖元，圖片只能來自插件包（合計 512 KiB）。</li>
+          <li>每頁最多 1500 個像素，圖片只能來自插件包（合計 512 KiB）。</li>
           <li>動畫只能聲明（數值變化時過渡、有限次的循環），不能讓腳本每幀跑。</li>
           <li>繪製超時自動降級為靜態畫面，並在開發調試裡提示作者。</li>
           <li>隱私交給使用者：插件不強制打碼，使用者可用島仔已有的「截圖和錄屏中隱藏」等設定。</li>
@@ -81,9 +81,9 @@ td{padding:7px 8px;font-size:12.5px;border-bottom:1px solid #EEEEE9;vertical-ali
         <table style="width: 100%; border-collapse: collapse">
           <thead><tr><th style="width: 60px">批次</th><th>內容</th></tr></thead>
           <tbody>
-            <tr><td><span class="b1">一</span></td><td>靜態圖元、文字、漸變陰影發光、主題色令牌、實時值綁定、點按區域、和標準組件混排。<br><span class="muted">做完：五個插件八成樣子能出來。</span></td></tr>
+            <tr><td><span class="b1">一</span></td><td>靜態像素、文字、漸變陰影發光、主題色令牌、即時值綁定、點按區域、和標準組件混排。<br><span class="muted">做完：五個插件八成樣子能出來。</span></td></tr>
             <tr><td><span class="b2">二</span></td><td>懸停樣式、可滾動區、數值過渡和撕頁這類動畫、常駐小畫布。<br><span class="muted">做完：五張理想稿完整還原。</span></td></tr>
-            <tr><td><span class="b3">三</span></td><td>作者工具裡的實時預覽、尺寸和對比度檢查、集市審核時的截圖比對。<br><span class="muted">做完：社區作者能放心做好看的插件。</span></td></tr>
+            <tr><td><span class="b3">三</span></td><td>作者工具裡的即時預覽、尺寸和對比度檢查、集市審核時的截圖比對。<br><span class="muted">做完：社區作者能放心做好看的插件。</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -98,8 +98,8 @@ td{padding:7px 8px;font-size:12.5px;border-bottom:1px solid #EEEEE9;vertical-ali
         <div class="k">還需要補的小項</div>
         <ul class="muted" style="margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.65">
           <li>設定類型 timezone：中文城市搜索並帶出時區（世界時鐘）。</li>
-          <li>多行文本輸入（便籤）。</li>
-          <li>插件私有存儲導出（便籤不限條數時用）。</li>
+          <li>多行文本輸入（便條）。</li>
+          <li>插件私有存儲導出（便條不限條數時用）。</li>
           <li>list 設定的子項支援 icon、color（日子選圖標和顏色）。</li>
           <li>字體包：新的外觀資源包類型 appearance.font。</li>
         </ul>

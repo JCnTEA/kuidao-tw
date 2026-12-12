@@ -91,7 +91,7 @@ fn status(host: &LocalPlugins, id: &str) -> (Option<f64>, StatusHealth) {
 
 fn snapshot(progress: u8) -> String {
     json!({"status":{
-        "state":"running", "label":"打印中", "progress_pct":progress,
+        "state":"running", "label":"列印中", "progress_pct":progress,
         "metrics":[{"label":"噴嘴溫度","value":"220 °C"},{"label":"層數","value":"74 / 180"}]
     }})
     .to_string()
@@ -102,11 +102,11 @@ fn canvas_title_accent_must_be_a_proper_status_page_suffix() -> Result<()> {
     let mut manifest: Value = serde_json::from_str(include_str!("examples/canvas-demo/plugin.json"))?;
     let decode = |manifest: &Value| Manifest::decode(&manifest.to_string());
     assert!(decode(&manifest).is_ok());
-    for invalid in [json!("畫布"), json!("畫布圖元"), json!(""), json!(null)] {
+    for invalid in [json!("畫布"), json!("畫布像素"), json!(""), json!(null)] {
         manifest["titleAccent"] = invalid;
         assert!(decode(&manifest).is_err());
     }
-    manifest["titleAccent"] = json!("圖元");
+    manifest["titleAccent"] = json!("像素");
     manifest["owner"] = json!("tasks");
     manifest["capabilities"] = json!(["card"]);
     manifest.as_object_mut().unwrap().remove("statusLayout");
@@ -161,7 +161,7 @@ fn structured_status_layout_is_optional_and_preserved_in_author_packages() -> Re
         "status",
         &["status.page"],
         json!({}),
-        "function refresh() {return {status:{state:'running',label:'打印中',progress_pct:42}};}",
+        "function refresh() {return {status:{state:'running',label:'列印中',progress_pct:42}};}",
     )?;
     let mut manifest: Value = serde_json::from_slice(&fs::read(&path)?)?;
     assert!(Manifest::decode(&manifest.to_string())?
@@ -297,7 +297,7 @@ fn structured_status_file_disconnect_and_revoke_are_isolated() -> Result<()> {
         "function refresh() {return {card:'原有待辦卡片'};}",
     )?)?;
     host.enable(TASKS, true)?;
-    let printer = fixture.0.join("模擬打印機.json");
+    let printer = fixture.0.join("模擬印表機.json");
     let other = fixture.0.join("其他來源.json");
     fs::write(&printer, snapshot(42))?;
     fs::write(&other, snapshot(25))?;
@@ -441,7 +441,7 @@ fn structured_status_discards_old_data_and_rejects_other_owners() -> Result<()> 
         json!({"source.read":"file"}),
         SOURCE_STATUS,
     )?)?;
-    let file = fixture.0.join("模擬打印機.json");
+    let file = fixture.0.join("模擬印表機.json");
     fs::write(
         &file,
         r#"{"status":{"state":"idle","label":"舊數據","expires_at":1}}"#,
@@ -524,7 +524,7 @@ fn realtime_examples_install_and_return_bounded_host_values() -> Result<()> {
     settle(&mut host, false);
 
     let pin = host.pinned_displays(false).0.into_iter().next()
-        .expect("工資樣例應提供常駐倒計時");
+        .expect("工資樣例應提供常駐倒數計時");
     let (_, snapshot, health) = host.status_page("example.live-pay").unwrap();
     assert_eq!(health, StatusHealth::Ready);
     let salary = snapshot.unwrap();

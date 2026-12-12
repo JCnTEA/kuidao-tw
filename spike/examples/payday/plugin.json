@@ -1,6 +1,6 @@
 {
   "id": "example.payday",
-  "name": "發薪倒計時",
+  "name": "發薪倒數計時",
   "author": "島仔",
   "version": "1.0.0",
   "api": 1,
@@ -20,7 +20,7 @@
   "settings": [
     {
       "key": "title",
-      "label": "倒計時名稱",
+      "label": "倒數計時名稱",
       "type": "text",
       "default": "發薪"
     },

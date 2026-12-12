@@ -35,7 +35,7 @@ fn settings_accept_declared_formats_and_reject_invalid_defaults() -> Result<()> 
     ];
     for (mut spec, good, bad) in cases {
         spec["key"] = json!("example");
-        spec["label"] = json!("設置");
+        spec["label"] = json!("設定");
         spec["default"] = json!(good);
         let field: Field = serde_json::from_value(spec.clone())?;
         assert!(valid_fields(&[field.clone()], false), "{spec}");
@@ -171,7 +171,7 @@ fn package_data_validates_names_limits_and_examples() -> Result<()> {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("spike/examples");
     let holidays = Package::read(&examples.join("holidays/plugin.json"))?;
     let result = holidays.render(&Values::new(), &Value::Null, "2026-10-10")?;
-    assert_eq!(result.marker, "調休上班");
+    assert_eq!(result.marker, "補班上班");
     assert!(result.next_refresh_at.is_some());
     let countdown = Package::read(&examples.join("countdown/plugin.json"))?;
     let mut settings = countdown.settings_values(&Values::new());

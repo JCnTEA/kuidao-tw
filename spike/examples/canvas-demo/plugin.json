@@ -1,7 +1,7 @@
 {
   "id": "example.canvas-demo",
-  "name": "畫布圖元",
-  "titleAccent": "圖元",
+  "name": "畫布像素",
+  "titleAccent": "像素",
   "author": "島仔",
   "version": "1.0.0",
   "api": 1,

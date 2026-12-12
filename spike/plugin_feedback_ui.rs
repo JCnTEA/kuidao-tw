@@ -53,7 +53,7 @@ impl Feedback {
         }
         let mut url =
             url::Url::parse("https://github.com/Renly1994/xiaotang-daozai-plugins/issues/new")
-                .expect("插件反饋地址有效");
+                .expect("插件回饋地址有效");
         url.query_pairs_mut()
             .append_pair("title", &self.title())
             .append_pair("body", &self.draft());
@@ -89,7 +89,7 @@ pub(super) fn plugin_feedback(ui: &egui::Ui) {
         .show(&ctx, |ui| {
             ui.set_width(360.0);
             settings_apply_style(ui);
-            let mut close = settings_modal_title(ui, "插件反饋");
+            let mut close = settings_modal_title(ui, "插件回饋");
             settings_hint(
                 ui,
                 &format!(
@@ -104,7 +104,7 @@ pub(super) fn plugin_feedback(ui: &egui::Ui) {
                     "在 GitHub 補充使用場景或復現步驟，提交後通知插件維護者。問題單公開可見。",
                 ),
                 (Topic::Install, "裝不上、更新失敗，由島仔維護者跟進。"),
-                (Topic::Private, "複製插件信息並打開私密報告，只有維護者能看到。"),
+                (Topic::Private, "複製插件訊息並打開私密報告，只有維護者能看到。"),
             ] {
                 if super::option_card(ui, topic.title(), detail, false) {
                     feedback.topic = topic;
@@ -119,9 +119,9 @@ pub(super) fn plugin_feedback(ui: &egui::Ui) {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let copy = if feedback.copied {
-                    "已複製反饋信息"
+                    "已複製回饋訊息"
                 } else {
-                    "沒有 GitHub？複製反饋信息"
+                    "沒有 GitHub？複製回饋訊息"
                 };
                 if ui.add(egui::Button::new(copy).frame(false)).clicked() {
                     feedback.topic = Topic::Plugin;
@@ -171,7 +171,7 @@ mod tests {
     fn private_feedback_keeps_draft_out_of_url() {
         let feedback = Feedback {
             id: "example.payday".into(),
-            name: "發薪倒計時".into(),
+            name: "發薪倒數計時".into(),
             version: "1.0.1".into(),
             topic: Topic::Private,
             copied: false,
@@ -182,7 +182,7 @@ mod tests {
         assert!(form.query().is_none());
         assert!(feedback
             .draft()
-            .starts_with("插件：發薪倒計時\n插件 ID：example.payday\n插件版本：1.0.1\n"));
+            .starts_with("插件：發薪倒數計時\n插件 ID：example.payday\n插件版本：1.0.1\n"));
         assert!(feedback.draft().contains("## 安全或隱私"));
     }
 }

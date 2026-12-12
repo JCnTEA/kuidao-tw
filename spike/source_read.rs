@@ -11,7 +11,7 @@ use url::{Host, Url};
 
 const MAX_BYTES: u64 = 128 * 1024;
 const HTTP_TIMEOUT: Duration = Duration::from_secs(2);
-const FILE_ERROR: &str = "請選擇普通的本地文件。網絡路徑和重解析點不受支持";
+const FILE_ERROR: &str = "請選擇普通的本地文件。網路路徑和重解析點不受支援";
 const URL_ERROR: &str = "請輸入 http://127.0.0.1、http://[::1] 或 http://localhost 的完整接口地址";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,7 +48,7 @@ impl SourceGrant {
             Self::File(path) => read_file(path, cancelled),
             Self::Loopback(address) => read_http(address, cancelled),
             #[cfg(windows)]
-            Self::Https { .. } | Self::HttpsSources { .. } => Err(io::Error::other("HTTPS 數據源缺少網絡配置")),
+            Self::Https { .. } | Self::HttpsSources { .. } => Err(io::Error::other("HTTPS 數據源缺少網路配置")),
         }
     }
 }

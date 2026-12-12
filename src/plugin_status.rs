@@ -142,7 +142,7 @@ impl StatusLayout {
                 return Err(if limit == 1 {
                     "狀態頁佈局中同一普通組件只能出現一次"
                 } else {
-                    "狀態頁佈局中同一實時組件最多出現 4 次"
+                    "狀態頁佈局中同一即時組件最多出現 4 次"
                 });
             }
             if matches!(component, StatusComponent::Metrics { columns } if !(1..=2).contains(columns))
@@ -584,13 +584,13 @@ mod tests {
     #[test]
     fn plugin_status_validates_realtime_parameters_and_list_actions() {
         let input = json!({
-            "state":"running","label":"實時",
+            "state":"running","label":"即時",
             "counter":{"start_value":10.0,"per_second":0.5,"start_at":100,"until":110,
                        "decimals":2,"prefix":"¥","sensitive":true},
             "clock":[{"label":"東京","utc_offset_minutes":540,"format":"HH:mm:ss"}],
             "countdown":{"label":"倒數","target_at":100,"format":"d天 HH:mm","done_label":"到了"},
             "timer":{"label":"計時","started_at":100,"format":"MM:SS"},
-            "items":[{"label":"便籤","action":"delete-1","sensitive":true}],
+            "items":[{"label":"便條","action":"delete-1","sensitive":true}],
             "series":[1, 2],"series_label":"走勢"
         });
         let status: PluginStatus = serde_json::from_value(input.clone()).unwrap();
@@ -619,7 +619,7 @@ mod tests {
             ("countdown", json!({"label":"倒數","target_at":-1,"format":"HH:mm:ss"})),
             ("timer", json!({"label":"計時","started_at":100,"stopped_at":99})),
             ("series_label", json!("測".repeat(13))),
-            ("items", json!([{"label":"便籤","action":"刪除\n便籤"}])),
+            ("items", json!([{"label":"便條","action":"刪除\n便條"}])),
         ] {
             let mut invalid = input.clone();
             invalid[key] = value;
@@ -628,7 +628,7 @@ mod tests {
         }
         // 格式只認得 MM:SS 與 HH:MM:SS，寫錯在解碼時就被擋下。
         assert!(serde_json::from_value::<PluginStatus>(json!({
-            "state":"running","label":"實時",
+            "state":"running","label":"即時",
             "timer":{"label":"計時","started_at":100,"format":"HH:mm"}
         }))
         .is_err());

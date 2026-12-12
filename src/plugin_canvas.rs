@@ -700,7 +700,7 @@ impl Budget<'_> {
         .filter(|present| *present)
         .count();
         if count != 1 {
-            return Err("畫布節點必須包含一種圖元".into());
+            return Err("畫布節點必須包含一種像素".into());
         }
         if let Some(image) = raw.image.take() {
             let rect = raw.rect.take().ok_or("畫布圖片缺少 rect")?;
