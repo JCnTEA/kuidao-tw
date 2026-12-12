@@ -2098,6 +2098,16 @@ impl App {
         { 0 }
     }
 
+    /// 目前這一頁是不是內建的倒數計時頁；那一頁本身就有一個計時，番茄鐘的常駐倒數先讓位。
+    pub(crate) fn showing_countdown_page(&self) -> bool {
+        #[cfg(feature="sdk-js")]
+        { self.page.checked_sub(PAGE_NAMES.len())
+            .and_then(|index| self.status_pages.get(index))
+            .is_some_and(|(id, _)| id == crate::builtin_plugins::COUNTDOWN_ID) }
+        #[cfg(not(feature="sdk-js"))]
+        { false }
+    }
+
     fn navigation_pages(&self) -> impl Iterator<Item=usize> + '_ {
         self.settings.page_order.iter().copied()
             .filter(|page|*page!=CALENDAR_PAGE)
@@ -2573,7 +2583,7 @@ impl App {
         self.update_media(env,&ctx);
         let bell=self.notification_bell().is_some()&&!self.compact_notices();
         self.resident_power=(env.battery,env.charging);
-        let mut layout=Layout::new(self.settings.show_battery&&env.battery.is_some(),self.quota_bar_indices().len(),self.media.is_music()&&!bell,self.pomo.running,bell,self.pet_enabled(),self.weather_pill().is_some());
+        let mut layout=Layout::new(self.settings.show_battery&&env.battery.is_some(),self.quota_bar_indices().len(),self.media.is_music()&&!bell,self.pomo.running&&!self.showing_countdown_page(),bell,self.pet_enabled(),self.weather_pill().is_some());
         let performance_bar=self.performance_on_bar();
         let performance_visible=!env.fullscreen_hidden && !env.screen_locked &&
             (if self.open {self.page==PERFORMANCE_PAGE} else {performance_bar && self.notice.is_none() && !self.island_lyrics_active()});
@@ -2608,6 +2618,10 @@ impl App {
                 || plugin_notice_detail || self.island_lyrics_active() || env.fullscreen_hidden || env.screen_locked;
             let (mut displays, repaint) = self.plugins.pinned_displays(self.open || suppress);
             if let Some(delay) = repaint { ctx.request_repaint_after(delay); }
+            // 番茄鐘頁自己就有倒數，內建計時器的常駐卡這時不進頂欄，避免兩種計時擠在一起。
+            if self.page == FOCUS_PAGE {
+                displays.retain(|display| display.plugin != crate::builtin_plugins::COUNTDOWN_ID);
+            }
             for display in &mut displays { display.measure_width(ui); }
             let previous_pinned_width = self.pinned_horizontal_width;
             self.pinned_horizontal_width = WIN_W;

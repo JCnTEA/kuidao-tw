@@ -5,7 +5,7 @@
 //! AI 額度豎排：環形額度一行一個，餘額類圖標在上、金額在下。
 //! 吉祥物和島上歌詞是橫向內容，側邊停靠時不顯示。
 
-use crate::app::{App, Env, Phase, BAR_H_MIN, BAR_W_MIN, PILL_GAP, PW};
+use crate::app::{App, Env, Phase, BAR_H_MIN, BAR_W_MIN, FOCUS_PAGE, PILL_GAP, PW};
 use crate::model::{Dock, IslandShape, ResidentDate};
 use crate::paint::{self, Card, H};
 use crate::resident_date::ResidentDay;
@@ -58,11 +58,17 @@ impl App {
         if self.settings.show_battery && self.resident_power.0.is_some() { items.push(SideItem::Battery); }
         if self.performance_on_bar() {items.push(SideItem::Performance(self.settings.performance_bar.side_height(self.settings.performance_metrics)));}
         if self.media.is_music() { items.push(SideItem::Music); }
-        if self.pomo.running { items.push(SideItem::Focus); }
+        if self.pomo.running && !self.showing_countdown_page() { items.push(SideItem::Focus); }
         items.extend(self.quota_side_items().into_iter().map(|(index, h)| SideItem::Quota(index, h)));
         if self.notification_bell().is_some() { items.push(SideItem::Bell); }
         #[cfg(feature="sdk-js")]
-        items.extend((0..self.pinned_displays.len()).map(SideItem::Pinned));
+        {
+            // 站在番茄鐘頁時，內建倒數計時器的常駐項不進豎排塢，兩種計時不同框。
+            let skip_countdown = self.page == FOCUS_PAGE;
+            items.extend((0..self.pinned_displays.len()).filter(|index| {
+                !skip_countdown || self.pinned_displays[*index].plugin != crate::builtin_plugins::COUNTDOWN_ID
+            }).map(SideItem::Pinned));
+        }
         items
     }
 
