@@ -25,7 +25,7 @@ fn plugin_localization_changes_only_display_text() -> Result<()> {
         "min": 1, "max": 60, "step": 1, "unit": "分钟"
     }));
     let manifest = Manifest::decode(&doc.to_string())?;
-    assert_eq!(manifest.name, "倒計時");
+    assert_eq!(manifest.name, crate::zh::to_traditional("倒计时"));
     assert_eq!(manifest.author, "島仔");
     assert_eq!(manifest.settings[0].label, "名稱");
     assert_eq!(manifest.settings[2].label, "方向");
