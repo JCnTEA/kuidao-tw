@@ -458,7 +458,8 @@ impl App {
         }
         let day=self.calendar.view.day;
         let heading=format!("{} · {}月{}日",if day==today{"今天"}else{WEEKDAYS[day.weekday().num_days_from_monday() as usize]},day.month(),day.day());
-        c.text(167.0,44.0,&heading,8.8,W::Semibold,accent,H::Left);
+        // 左上「信箱」切換膠囊佔住 150..186，標題從它右邊起，不再壓在膠囊上。
+        c.text(196.0,44.0,&c.fit(&heading,8.8,W::Semibold,168.0),8.8,W::Semibold,accent,H::Left);
         #[cfg(feature="sdk-js")]
         if let Some(marker)=self.plugins.calendar_annotation(&env.today).filter(|_|day==today) {
             let label=marker.lines().next().unwrap_or_default().trim();
@@ -561,10 +562,10 @@ impl App {
         let month=self.calendar.view.month;
         let one_month=chrono::Months::new(1);
         let previous=month.checked_sub_months(one_month).filter(|date|*date>=calendar::month_start(today));
-        c.centered_text(220.0,42.0,&format!("{}年{}月",month.year(),month.month()),9.5,W::Regular,theme::GRAY,H::Center);
+        c.centered_text(250.0,42.0,&format!("{}年{}月",month.year(),month.month()),9.5,W::Regular,theme::GRAY,H::Center);
         for (date,x,label,hint) in [
-            (previous,171.0,"‹","上個月"),
-            (month.checked_add_months(one_month),269.0,"›","下個月"),
+            (previous,201.0,"‹","上個月"),
+            (month.checked_add_months(one_month),299.0,"›","下個月"),
         ] {
             let color=if let Some(date)=date {
                 let button=c.hit(x-11.0,33.0,22.0,18.0,("agenda-month",label)).on_hover_text(hint);
