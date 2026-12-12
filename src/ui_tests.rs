@@ -6317,7 +6317,7 @@ fn calendar_agenda_starts_today_and_lists_only_days_with_events() {
 
     let config=crate::calendar::Config{provider:crate::calendar::Provider::Google,username:"demo".into(),href:None,server:None};
     h.app.calendar.config=Some(config.clone());
-    h.click(H::local(269.0,42.0));
+    h.click(H::local(299.0,42.0));
     let next_month=today+days(4);
     assert!(h.cmds.iter().any(|cmd|matches!(cmd,crate::app::Cmd::CalendarMonth(month) if *month==next_month)));
     h.app.calendar_event(crate::calendar::Event::MonthLoaded {
