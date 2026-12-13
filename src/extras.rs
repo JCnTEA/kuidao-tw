@@ -4434,8 +4434,14 @@ impl App {
                             #[cfg(not(feature="sdk-js"))]
                             let plugin_picker=false;
                             if !plugin_picker {
-                                let skins:Vec<(Skin,&str)>=Skin::ALL.iter().map(|s|(*s,s.label())).collect();
-                                settings_control_row_right(ui,"皮膚",|ui|{settings_segmented(ui,&mut self.settings.skin,&skins,64.0);});
+                                let (plain,gradient):(Vec<(Skin,&str)>,Vec<(Skin,&str)>) = Skin::ALL
+                                    .iter()
+                                    .map(|s|(*s,s.label()))
+                                    .partition(|(s,_)|!s.is_gradient());
+                                settings_control_row_right(ui,"皮膚",|ui|{settings_segmented(ui,&mut self.settings.skin,&plain,64.0);});
+                                // 懸浮漸層是整片漸層底色，與其他皮膚分開一組，用一條線隔開。
+                                settings_separator(ui);
+                                settings_control_row_right(ui,"懸浮漸層",|ui|{settings_segmented(ui,&mut self.settings.skin,&gradient,64.0);});
                             }
                             settings_hint(ui,self.effective_skin().description());
                             if self.effective_skin().is_gradient() {
