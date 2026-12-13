@@ -4,7 +4,7 @@
 1 24 "app.manifest"
 1 VERSIONINFO
  FILEVERSION 0,8,5,22
- PRODUCTVERSION 0,8,5,21
+ PRODUCTVERSION 0,8,5,22
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS 0x40004L
@@ -20,7 +20,7 @@ BEGIN
             VALUE "OriginalFilename", "kuidao-dev.exe"
             VALUE "ProductName", "鬼島 Kuidao 桌面靈動島（開發版）"
             VALUE "ProductVersion", "0.8.5.22"
-            VALUE "FileVersion", "0.8.5.21"
+            VALUE "FileVersion", "0.8.5.22"
         END
     END
     BLOCK "VarFileInfo"
