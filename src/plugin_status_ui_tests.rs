@@ -262,8 +262,8 @@ fn plugin_status_layout_renders_author_ring_and_bar_from_the_same_snapshot() {
     h.app.plugins.enable(bar, true).unwrap();
     settled(&mut h, ring, StatusHealth::Ready);
     settled(&mut h, bar, StatusHealth::Ready);
-    let (_, first, _) = h.app.plugins.status_page(ring).unwrap();
-    let (_, second, _) = h.app.plugins.status_page(bar).unwrap();
+    let (_, first, _, _) = h.app.plugins.status_page(ring).unwrap();
+    let (_, second, _, _) = h.app.plugins.status_page(bar).unwrap();
     assert_eq!(first, second);
 
     let cursor = H::local(225.0, 85.0);
@@ -320,7 +320,7 @@ fn settled(h: &mut H, id: &str, expected: StatusHealth) {
         if h.app
             .plugins
             .status_page(id)
-            .is_some_and(|(_, _, health)| health == expected)
+            .is_some_and(|(_, _, health, _)| health == expected)
         {
             return;
         }

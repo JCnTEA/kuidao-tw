@@ -284,7 +284,7 @@ impl LocalPlugins {
 
     pub(crate) fn status_height(&self, id: &str) -> f32 {
         let layout = self.status_layout(id);
-        let status = self.status_page(id).and_then(|(_, status, _)| status);
+        let status = self.status_page(id).and_then(|(_, status, _, _)| status);
         let draft = status
             .zip(self.interactions.forms.get(id))
             .filter(|(status, _)| status.fields.iter().any(|field| field.multiline))
@@ -316,7 +316,7 @@ impl LocalPlugins {
         backdrop: plugin_status_ui::StatusBackdrop,
         privacy_blocked: bool,
     ) -> InteractionResponse {
-        let Some((_, status, health)) = self.status_page(id) else {
+        let Some((_, status, health, error)) = self.status_page(id) else {
             return InteractionResponse::default();
         };
         let layout = self.status_layout(id);
@@ -376,6 +376,7 @@ impl LocalPlugins {
         } else {
             plugin_status_ui::draw_status_page(
                 c, id, status, health, layout, backdrop, privacy_blocked, Some(&mut paint_canvas),
+                error,
             );
             (InteractionResponse::default(), None)
         };
@@ -399,7 +400,7 @@ impl LocalPlugins {
         revision: u64,
         target: ClickTarget,
     ) -> bool {
-        let Some((_, Some(status), StatusHealth::Ready)) = self.status_page(id) else {
+        let Some((_, Some(status), StatusHealth::Ready, _)) = self.status_page(id) else {
             return false;
         };
         if !matches!(self.status.get(id), Some(Ok((current, _))) if *current == revision) {

@@ -1,4 +1,4 @@
-; -*- coding: utf-8 -*-
+﻿; -*- coding: utf-8 -*-
 ; 開發版專用安裝檔：每位使用者自己安裝，不需要管理員權限。
 ; 只放進極小的開發版啟動器（KuidaoDevLauncher.exe），第一次開啟會下載最新的
 ; 開發版發布包（程式＋素材），之後每次啟動都比版本、自動換新版。
@@ -12,10 +12,10 @@ Unicode true
   !error "BOOTSTRAP_EXE is required"
 !endif
 !ifndef DISPLAY_VERSION
-  !define DISPLAY_VERSION "0.8.5.21"
+  !define DISPLAY_VERSION "0.8.5.22"
 !endif
 !ifndef DISPLAY_VERSION_NUM
-  !define DISPLAY_VERSION_NUM "0.8.5.21.0"
+  !define DISPLAY_VERSION_NUM "0.8.5.22.0"
 !endif
 !ifndef OUTPUT_FILE
   !define OUTPUT_FILE "KuidaoDev-Setup-TW-x64.exe"

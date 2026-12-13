@@ -374,6 +374,7 @@ mod tests {
                                     backdrop,
                                     false,
                                     None,
+                                    None,
                                 );
                                 let to = skin_paint::shape_count(ctx, layer);
                                 if let Some(palette) = palette {

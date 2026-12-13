@@ -197,9 +197,10 @@ pub(crate) fn draw_status_page(
     backdrop: StatusBackdrop,
     privacy_blocked: bool,
     paint_canvas: Option<&mut CanvasPaint<'_>>,
+    error: Option<&str>,
 ) {
     let Some(status) = status.filter(|_| health == StatusHealth::Ready) else {
-        draw_unavailable(c, health);
+        draw_unavailable(c, health, error);
         return;
     };
     let privacy = SensitiveValues::new(id, privacy_blocked);
@@ -963,7 +964,13 @@ fn draw_lines(c: &Card, text: &str, x: f32, y: f32, width: f32, color: Color32) 
     }
 }
 
-fn draw_unavailable(c: &Card, health: StatusHealth) {
+fn draw_unavailable(c: &Card, health: StatusHealth, error: Option<&str>) {
+    let detail = error.map(|text| {
+        text.replace(['\r', '\n'], " ")
+            .trim()
+            .trim_start_matches("插件畫面有誤：")
+            .to_owned()
+    });
     let (name, hint, color) = match health {
         StatusHealth::Waiting | StatusHealth::Ready => ("等待數據", None, theme::DIM),
         StatusHealth::Unconfigured => {
@@ -975,7 +982,11 @@ fn draw_unavailable(c: &Card, health: StatusHealth) {
             theme::ORANGE,
         ),
         StatusHealth::Stale => ("狀態已過期", None, theme::ORANGE),
-        StatusHealth::Invalid => ("狀態數據格式無效", None, theme::ORANGE),
+        StatusHealth::Invalid => (
+            "狀態數據格式無效",
+            detail.as_deref().filter(|text| !text.is_empty()),
+            theme::ORANGE,
+        ),
         StatusHealth::CanvasInvalid => ("插件畫面有誤", None, theme::ORANGE),
     };
     draw_message(c, name, hint, color);
@@ -987,10 +998,11 @@ fn draw_message(c: &Card, name: &str, hint: Option<&str>, color: Color32) {
     let y = if hint.is_some() { 86.0 } else { 95.0 };
     c.centered_text(x, y, name, size::TITLE, W::Semibold, color, H::Center);
     if let Some(hint) = hint {
+        let hint = c.fit(hint, size::SMALL, W::Regular, WIDTH - 24.0);
         c.centered_text(
             x,
             107.0,
-            hint,
+            &hint,
             size::SMALL,
             W::Regular,
             theme::GRAY,

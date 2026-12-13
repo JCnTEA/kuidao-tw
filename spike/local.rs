@@ -1879,6 +1879,11 @@ impl LocalPlugins {
                     self.status.remove(&id);
                     self.interactions.forms.remove(&id);
                     self.pinned.set_output(&id, None);
+                    // 暫時性失敗（例如剛換版、資料還沒寫完）別卡到下一個排定刷新，二十秒內再試一次。
+                    if let Some(next) = self.next.get_mut(&id) {
+                        let now = Instant::now();
+                        *next = (*next).min(now + Duration::from_secs(20)).max(now + Duration::from_secs(5));
+                    }
                     self.errors.insert(id, e);
                 }
             }
@@ -1975,10 +1980,8 @@ impl LocalPlugins {
                 }
                 if !r.from_market {
                     if let Err(error) = &output {
-                        let detail = error.to_string();
-                        if detail.starts_with("插件畫面有誤") {
-                            logs.push(detail);
-                        }
+                        // 出錯原因寫進插件日誌，狀態頁顯示橘字時可以對照。
+                        logs.push(error.to_string());
                     }
                     script_logs.append(&plugin_id, logs);
                 }
@@ -2101,7 +2104,10 @@ impl LocalPlugins {
         Some((&attribution.label, attribution.url.as_deref(), last_success))
     }
 
-    pub(crate) fn status_page(&self, id: &str) -> Option<(&str, Option<&PluginStatus>, StatusHealth)> {
+    pub(crate) fn status_page(
+        &self,
+        id: &str,
+    ) -> Option<(&str, Option<&PluginStatus>, StatusHealth, Option<&str>)> {
         let record = self
             .records
             .get(id)
@@ -2125,7 +2131,12 @@ impl LocalPlugins {
             None if self.errors.contains_key(id) => (None, StatusHealth::Invalid),
             None => (None, StatusHealth::Waiting),
         };
-        Some((package.manifest.name.as_str(), snapshot, health))
+        Some((
+            package.manifest.name.as_str(),
+            snapshot,
+            health,
+            self.errors.get(id).map(String::as_str),
+        ))
     }
     pub fn has_card(&self) -> bool {
         !self.cards.is_empty()

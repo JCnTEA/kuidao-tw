@@ -2755,7 +2755,7 @@ impl App {
                 }) || self.page.checked_sub(PAGE_NAMES.len())
                     .and_then(|index|self.status_pages.get(index))
                     .and_then(|(id,_)|{
-                        let (_,status,health)=self.plugins.status_page(id)?;
+                        let (_,status,health,_)=self.plugins.status_page(id)?;
                         if health!=crate::plugin_status::StatusHealth::Ready {return None;}
                         crate::plugin_status_ui::status_scroll_area(status?,self.plugins.status_layout(id)?)
                     }).is_some_and(|area|area.contains(cursor));
