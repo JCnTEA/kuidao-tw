@@ -997,7 +997,7 @@ impl App {
                 let base = row_y + 13.;
                 program_icon(c, left, base - 10.5, 13., program, color);
                 let tw = c.text_w(&text, 9.5, W::Bold);
-                c.text(left + 18., base, &c.fit(&program.name, 9.5, W::Regular, right - left - 24. - tw), 9.5, W::Regular, INK, H::Left);
+                c.text(left + 18., base, &c.fit(program.display_name(), 9.5, W::Regular, right - left - 24. - tw), 9.5, W::Regular, INK, H::Left);
                 c.text(right, base, &text, 9.5, W::Bold, INK, H::Right);
             }
         }
@@ -1150,7 +1150,13 @@ impl App {
             let (amount, text) = value(program);
             let tint = mix(color, SURFACE, (i as f32 * 0.14).min(0.56));
             program_icon(c, COL_X, base - 10.5, 13., program, color);
-            c.text(COL_X + 19., base, &c.fit(&program.name, 10., W::Regular, 94.), 10., W::Regular, INK, H::Left);
+            let label = c.fit(program.display_name(), 10., W::Regular, 94.);
+            c.text(COL_X + 19., base, &label, 10., W::Regular, INK, H::Left);
+            if program.display_name() != program.name {
+                let rect = c.rect(COL_X, base - 12., COL_W, 17.).intersect(c.painter.clip_rect());
+                c.ui.interact(rect, c.ui.id().with(("performance-program", i, &program.name)), egui::Sense::hover())
+                    .on_hover_text(format!("原始檔名：{}", program.name));
+            }
             let bar_x = COL_X + 118.;
             let len = (50. * amount / top).clamp(2., 50.);
             c.fill(bar_x, base - 5., 50., 3., 1.5, alpha(color, 0.12));

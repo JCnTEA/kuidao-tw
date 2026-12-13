@@ -468,7 +468,7 @@ impl Settings {
                 "browser_minimal" => s.browser_minimal = v == "1",
                 "listen_id" => s.listen_id = v != "0",
                 "avoid_browsers" => s.avoid_browsers = v != "0",
-                "avoid_apps" => s.avoid_apps = serde_json::from_str(&v).unwrap_or_default(),
+                "avoid_apps" => s.avoid_apps = crate::avoidance::merge_saved_apps(serde_json::from_str(&v).unwrap_or_default()),
                 "resident_order" => {
                     let mut order:Vec<usize>=v.split(',').filter_map(|n|n.parse().ok()).collect();
                     if order.len()==6 && !order.contains(&crate::bar_layout::WEATHER) {

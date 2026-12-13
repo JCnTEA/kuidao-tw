@@ -4329,7 +4329,8 @@ impl App {
         }
         self.pet.last_idle = idle;
         self.pet.hovered = env.cursor.is_some_and(|p| (p.x-cx).abs() <= BAR_W/2.0+24.0 && (top..top+70.0).contains(&p.y));
-        self.pet.worried = self.settings.show_battery && env.battery.is_some_and(|v|v<=20) && !env.charging || env.network == Some(false);
+        let low_battery = self.settings.show_battery && env.battery.is_some_and(|v|v<=20) && !env.charging;
+        self.pet.worried = low_battery || env.network == Some(false);
         let allowed = self.pet_enabled();
         if !allowed { self.pet.reaction = None; self.pet.waking_until = 0.0; self.pet.expressions.clear(); }
         let available = allowed && !self.open && !self.drag_hot;
@@ -4338,7 +4339,15 @@ impl App {
         let visible = available && self.pet_a > 0.7 && self.progress() < 0.1;
         self.pet.advance(self.dt, visible);
         let state = self.pet_state();
-        let gaze = env.cursor.map(|p| [((p.x-cx)/28.0).clamp(-3.0,3.0), ((p.y-top-15.0)/40.0).clamp(-1.0,1.5)])
+        let temperatures = if allowed && self.module_on(PERFORMANCE_PAGE)
+            && self.settings.performance_metrics & crate::performance::Metric::CpuTemp.bit() != 0 {
+            [self.performance.latest.cpu_temp, self.performance.latest.gpu_temp]
+        } else {[None, None]};
+        self.pet.environment(low_battery, temperatures, self.current_hour);
+        let speed = self.drag_glide.filter(|_| available && bar::animations_enabled())
+            .map_or(0.0, |glide| glide.vel/model::ISLAND_OFFSET_MAX as f32);
+        self.pet.follow_drag(speed, self.dt);
+        let gaze = env.cursor.map(|p| crate::pet::pointer_gaze(p.x-cx, p.y-top-15.0))
             .unwrap_or([(self.t as f32 * 0.35).sin()*0.8, 0.0]);
         self.pet.step(state, self.t, self.dt, gaze, visible);
     }

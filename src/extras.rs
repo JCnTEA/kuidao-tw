@@ -3943,28 +3943,6 @@ impl App {
                     ui.add(egui::Image::new(icon).fit_to_exact_size(egui::vec2(36.0,36.0)));
                 }
                 ui.add_space(4.0);
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label(
-                        egui::RichText::new(PAGE_NAMES[page])
-                            .size(15.0)
-                            .strong()
-                            .color(settings_color(
-                                ctx,
-                                Color32::WHITE,
-                                Color32::from_rgb(30, 34, 41),
-                            )),
-                    );
-                    ui.label(
-                        egui::RichText::new(description)
-                            .size(11.5)
-                            .color(settings_color(
-                                ctx,
-                                Color32::from_gray(175),
-                                Color32::from_gray(90),
-                            )),
-                    );
-                });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     // 每個功能卡片同一個位置：開著時「打開」跳到島上對應頁面，關著時「開啟」。
                     if on {
@@ -3977,6 +3955,24 @@ impl App {
                         enable = ui.button("開啟").clicked();
                     }
                     settings_state_chip(ui, on);
+                    // 窄窗時說明文字留在按鈕左側換行，不會被按鈕蓋住。
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        ui.label(
+                            egui::RichText::new(PAGE_NAMES[page])
+                                .size(15.0)
+                                .strong()
+                                .color(settings_color(
+                                    ctx,
+                                    Color32::WHITE,
+                                    Color32::from_rgb(30, 34, 41),
+                                )),
+                        );
+                        ui.add(egui::Label::new(egui::RichText::new(description).size(11.5).color(
+                            settings_color(ctx, Color32::from_gray(175), Color32::from_gray(90)),
+                        ))
+                        .wrap());
+                    });
                 });
             });
             if !on {

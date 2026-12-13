@@ -187,6 +187,17 @@ pub(crate) struct Process {
     /// 程序圖標（32 px），取不到時為空，界面畫首字母。
     pub icon: Option<std::sync::Arc<eframe::egui::ColorImage>>,
 }
+
+impl Process {
+    /// 榜單與列表顯示的名稱：去掉結尾的 .exe，其餘照取樣原樣保留（含大小寫）。
+    pub(crate) fn display_name(&self) -> &str {
+        let name = self.name.as_str();
+        match name.len().checked_sub(4) {
+            Some(end) if name.get(end..).is_some_and(|ext| ext.eq_ignore_ascii_case(".exe")) => &name[..end],
+            _ => name,
+        }
+    }
+}
 /// 一個本機固定磁盤分區的容量。
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Volume {
