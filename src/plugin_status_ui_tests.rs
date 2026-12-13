@@ -479,7 +479,7 @@ fn plugin_status_pages_render_from_authorized_data_and_keep_the_native_carousel(
         .app
         .plugins
         .status_page(companion)
-        .is_some_and(|(_, _, health)| health == StatusHealth::Ready));
+        .is_some_and(|(_, _, health, _)| health == StatusHealth::Ready));
 }
 
 #[test]

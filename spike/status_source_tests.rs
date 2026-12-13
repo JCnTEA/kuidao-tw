@@ -85,7 +85,7 @@ fn settle(host: &mut LocalPlugins, tasks_on: bool) {
 }
 
 fn status(host: &LocalPlugins, id: &str) -> (Option<f64>, StatusHealth) {
-    let (_, snapshot, health) = host.status_page(id).expect("已啟用的狀態頁應仍可打開");
+    let (_, snapshot, health, _) = host.status_page(id).expect("已啟用的狀態頁應仍可打開");
     (snapshot.and_then(|snapshot| snapshot.progress_pct), health)
 }
 
@@ -129,7 +129,7 @@ fn canvas_demo_assets_survive_install_and_market_round_trip() -> Result<()> {
     drop(host);
     let mut host = fixture.host();
     settle(&mut host, false);
-    let (_, snapshot, health) = host.status_page(id).unwrap();
+    let (_, snapshot, health, _) = host.status_page(id).unwrap();
     assert_eq!(health, StatusHealth::Ready);
     assert_eq!(snapshot.unwrap().canvas.as_ref().unwrap().height, 172.0);
     Ok(())
@@ -495,7 +495,7 @@ fn printer_status_example_installs_and_returns_all_new_components() -> Result<()
     host.install(&path)?;
     host.enable(id, true)?;
     settle(&mut host, false);
-    let (_, snapshot, health) = host.status_page(id).unwrap();
+    let (_, snapshot, health, _) = host.status_page(id).unwrap();
     assert_eq!(health, StatusHealth::Ready);
     let snapshot = snapshot.unwrap();
     assert_eq!(snapshot.items.len(), 2);
@@ -525,7 +525,7 @@ fn realtime_examples_install_and_return_bounded_host_values() -> Result<()> {
 
     let pin = host.pinned_displays(false).0.into_iter().next()
         .expect("工資樣例應提供常駐倒數計時");
-    let (_, snapshot, health) = host.status_page("example.live-pay").unwrap();
+    let (_, snapshot, health, _) = host.status_page("example.live-pay").unwrap();
     assert_eq!(health, StatusHealth::Ready);
     let salary = snapshot.unwrap();
     assert!(salary.counter[0].sensitive);
@@ -533,7 +533,7 @@ fn realtime_examples_install_and_return_bounded_host_values() -> Result<()> {
     assert_eq!(pin.text, salary.countdown[0].label);
     assert!(pin.value.is_some_and(|text| !text.contains('¥')));
 
-    let (_, snapshot, health) = host.status_page("example.world-clock").unwrap();
+    let (_, snapshot, health, _) = host.status_page("example.world-clock").unwrap();
     assert_eq!(health, StatusHealth::Ready);
     assert_eq!(snapshot.unwrap().clock.len(), 4);
     Ok(())
