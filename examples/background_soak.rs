@@ -1,9 +1,9 @@
-//! 真实后台采样持续检查，不打开窗口或读取账号配置。
+//! 真實後台採樣持續檢查，不打開窗口或讀取賬號配置。
 #[cfg(windows)]
 fn main(){
     let ctx=eframe::egui::Context::default();
     let observations=daozai::system::observe(ctx.clone(),Default::default(),None);
-    let bluetooth=daozai::bt::spawn(Default::default());
+    let bluetooth=daozai::bt::spawn(daozai::bt::compat::Store::default());
     let media=daozai::smtc::shared();
     let _enabled=daozai::smtc::spawn_poller(media.clone(),ctx);
     let start=std::time::Instant::now();let mut samples=0;
@@ -12,7 +12,7 @@ fn main(){
         while bluetooth.rx.try_recv().is_ok(){}
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    println!("持续运行 {} 秒，接收 {} 次系统状态变化",start.elapsed().as_secs(),samples);
+    println!("持續運行 {} 秒，接收 {} 次系統狀態變化",start.elapsed().as_secs(),samples);
 }
 #[cfg(not(windows))]
 fn main(){}

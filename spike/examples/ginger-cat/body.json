@@ -1,6 +1,0 @@
-{
-  "version": 1,
-  "states": {
-    "idle": { "image": "mascot.png" }
-  }
-}

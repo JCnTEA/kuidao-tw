@@ -1,0 +1,107 @@
+{
+  "id": "tw.kuidao.countdown",
+  "name": "專注計時器",
+  "titleAccent": "計時器",
+  "author": "島仔",
+  "version": "2.0.0",
+  "api": 1,
+  "runtime": "js",
+  "entry": "main.js",
+  "cover": "cover.png",
+  "owner": "status",
+  "capabilities": [
+    "status.page",
+    "settings",
+    "timer",
+    "island.pinned",
+    "action",
+    "storage"
+  ],
+  "refreshSeconds": 3600,
+  "dataVersion": 1,
+  "permissions": {},
+  "settings": [
+    {
+      "key": "title",
+      "label": "名稱",
+      "type": "text",
+      "default": "專注"
+    },
+    {
+      "key": "mode",
+      "label": "計時方式",
+      "type": "choice",
+      "default": "up",
+      "choices": [
+        {
+          "value": "up",
+          "label": "正計時，從零開始"
+        },
+        {
+          "value": "down",
+          "label": "倒數到指定時間"
+        }
+      ]
+    },
+    {
+      "key": "date",
+      "label": "日期（倒數用）",
+      "type": "date",
+      "default": "2026-12-31"
+    },
+    {
+      "key": "time",
+      "label": "時間（倒數用）",
+      "type": "time",
+      "default": "23:59"
+    },
+    {
+      "key": "format",
+      "label": "倒數顯示格式",
+      "type": "choice",
+      "default": "d天 HH:mm",
+      "choices": [
+        {
+          "value": "d天 HH:mm",
+          "label": "天數 + 時間"
+        },
+        {
+          "value": "HH:mm:ss",
+          "label": "時分秒"
+        }
+      ]
+    },
+    {
+      "key": "done",
+      "label": "到點文字",
+      "type": "text",
+      "default": "時間到"
+    }
+  ],
+  "statusLayout": {
+    "components": [
+      {
+        "type": "state"
+      },
+      {
+        "type": "timer"
+      },
+      {
+        "type": "countdown"
+      },
+      {
+        "type": "summary"
+      },
+      {
+        "type": "fields"
+      },
+      {
+        "type": "actions"
+      }
+    ],
+    "style": {
+      "density": "compact",
+      "icon": "clock"
+    }
+  }
+}

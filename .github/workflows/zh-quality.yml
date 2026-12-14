@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: zh-quality
@@ -37,22 +36,14 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 提版本並提交
+      - name: 提交修正
         if: steps.chk.outputs.changed == 'true'
         run: |
-          ver=$(python tools/bump_version.py)
           git config user.name "鬼島 中文自檢"
           git config user.email "bot@users.noreply.github.com"
           git add -A
-          git commit -m "fix: 中文自檢修正（$ver）"
+          git commit -m "fix: 中文自檢修正"
           git push
-          echo "VER=$ver" >> "$GITHUB_ENV"
-
-      - name: 觸發編譯與發布
-        if: steps.chk.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run auto-update.yml --ref main
 
       - name: 儲存自檢報告
         if: always()
