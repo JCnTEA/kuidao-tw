@@ -22,6 +22,22 @@ function Assert-PlainPath([string]$PathToCheck) {
         $ancestor = Split-Path $ancestor -Parent
     }
 }
+function ConvertTo-VersionParts([string]$Text) {
+    if ($Text -notmatch '^\s*v?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?') { return $null }
+    $fourth = 0
+    if ($Matches[4]) { $fourth = [int]$Matches[4] }
+    return @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3], $fourth)
+}
+# 開發版是四段版號（0.8.5.24），正式版只有三段；兩邊都補齊四段再比，結尾的 0 不算差異。
+function Test-SameVersion([string]$Actual, [string]$Expected) {
+    $left = ConvertTo-VersionParts $Actual
+    $right = ConvertTo-VersionParts $Expected
+    if ($null -eq $left -or $null -eq $right) { return $false }
+    for ($index = 0; $index -lt 4; $index++) {
+        if ($left[$index] -ne $right[$index]) { return $false }
+    }
+    return $true
+}
 function Assert-ZipEntryPath([string]$EntryPath) {
     $normalized = $EntryPath.Replace('\','/')
     if ($normalized.StartsWith('/') -or $normalized -match '^[A-Za-z]:' -or (($normalized -split '/') -contains '..')) { throw '更新包內含無效路徑。' }
@@ -33,7 +49,7 @@ try {
     if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw '找不到目前程式。' }
     # version.txt 可能是 `0.6.67` 或帶台灣後綴的 `0.6.67-tw`，只取前面的數字段。
     $raw = (Get-Content -LiteralPath (Join-Path $workRoot 'version.txt') -Raw).Trim()
-    if ($raw -notmatch '^v?(\d+\.\d+\.\d+)') { throw '更新版本號無效。' }
+    if ($raw -notmatch '^v?(\d+\.\d+\.\d+(?:\.\d+)?)') { throw '更新版本號無效。' }
     $version = $Matches[1]
     $archive = Join-Path $workRoot 'update.zip'
     $expectedHash = (Get-Content -LiteralPath (Join-Path $workRoot 'hash.txt') -Raw).Trim()
@@ -50,7 +66,7 @@ try {
         $prefix = $entryPath.Substring(0, $entryPath.Length - 'kuidao.exe'.Length)
         [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $staged, $true)
         $actual = [Diagnostics.FileVersionInfo]::GetVersionInfo($staged).FileVersion
-        if ($actual -ne $version -and $actual -ne "$version.0") { throw '更新包版本與發佈版本不符。' }
+        if (-not (Test-SameVersion $actual $version)) { throw "更新包版本與發佈版本不符（包裝 $version、程式 $actual）。" }
         # 吉祥物圖集等資產跟著程式一起換，否則只更新 exe 會留著舊圖。
         $assetEntries = @($zip.Entries | Where-Object { $_.Name -and $_.FullName.Replace('\','/').StartsWith($prefix + 'assets/', [StringComparison]::OrdinalIgnoreCase) })
         if ($assetEntries.Count -gt 0) {

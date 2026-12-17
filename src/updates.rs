@@ -685,11 +685,25 @@ fn version(value: &str) -> Option<[u64; 4]> {
 }
 
 /// 版本差距超過一個修訂號，或跨到新的次版本／主版本時，自動檢查就直接下載並重啟。
+/// 開發版之間一次只前進一個修訂號（0.8.5.23 → 0.8.5.24），這種情況仍然留給使用者按。
 fn requires_forced_update(current: &str, latest: &str) -> bool {
     let Some(current) = version(current) else { return false };
     let Some(latest) = version(latest) else { return false };
-    latest > current && (latest[0] != current[0] || latest[1] != current[1]
-        || latest[2].saturating_sub(current[2]) > 1 || latest[3] > current[3])
+    forced_update_gap(current, latest)
+}
+
+fn forced_update_gap(current: [u64; 4], latest: [u64; 4]) -> bool {
+    if latest <= current { return false; }
+    if latest[0] != current[0] || latest[1] != current[1] { return true; }
+    if current[3] > 0 {
+        // 兩邊都是開發版：第 4 段才是逐次遞增的修訂號。
+        return if latest[3] == 0 {
+            latest[2] != current[2]
+        } else {
+            latest[3].saturating_sub(current[3]) > 1
+        };
+    }
+    latest[2].saturating_sub(current[2]) > 1 || latest[3] > 0
 }
 
 fn parse_release(value: &serde_json::Value, current: &str) -> Result<Option<String>, String> {
@@ -937,6 +951,11 @@ mod tests {
             ("0.7.5", "0.8.0", true),
             ("0.6.99", "0.7.0", true),
             ("0.7.6", "0.7.6", false),
+            // 開發版一次只跳一個修訂號，不該被當成「差距過大」。
+            ("0.8.5.23", "0.8.5.24", false),
+            ("0.8.5.23", "0.8.5.25", true),
+            ("0.8.5.23", "0.8.6", true),
+            ("0.8.5.23", "0.8.6.1", true),
         ] {
             assert_eq!(requires_forced_update(current, latest), forced, "{current} → {latest}");
         }

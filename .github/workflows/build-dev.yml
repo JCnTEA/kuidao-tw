@@ -131,6 +131,10 @@ jobs:
           if (-not (Test-Path $zip)) { throw "Dev zip missing: $zip" }
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --prerelease --title "鬼島 Kuidao 開發版 $ver" --notes "版本 $ver。啟動器每次啟動會比對這個版本，較新就整包換上（程式＋素材），換完自動重新開啟。"
+            # 更新視窗的「本次更新」直接吃這裡的內容，所以列這次建置帶進來的提交，
+            # 而不是再寫一次「會整包換上」這種機制說明。
+            $changes = @(git log -8 --pretty=format:'- %s' | Where-Object { $_ -and $_ -notmatch 'github-actions' })
+            $notes = "開發版 $ver，這次建置的變更：`n`n" + ($changes -join "`n") + "`n`n整包換上程式與素材，設定與資料會保留。"
+            gh release create $tag --prerelease --title "鬼島 Kuidao 開發版 $ver" --notes $notes
           }
           gh release upload $tag $zip --clobber
