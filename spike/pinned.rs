@@ -196,6 +196,12 @@ impl Pinned {
             value,
             icon: self.icon,
             plugin: String::new(),
+            countdown_at: match &self.value {
+                Some(PinnedValue::Live(LiveValue::Countdown(countdown))) if !hide => {
+                    Some(countdown.target_at())
+                }
+                _ => None,
+            },
             images: BTreeMap::new(),
             slide: self.canvas.as_ref().filter(|_| !hide).map(|slides| slides.all()[index].clone()),
             slide_width: self.canvas.as_ref().map(|slides| {
@@ -217,6 +223,8 @@ pub(crate) struct PinnedDisplay {
     pub value: Option<String>,
     pub icon: Option<PinnedIcon>,
     pub(crate) plugin: String,
+    /// 倒數到點的時刻；宿主據此判斷剛才是否剛好走完一輪。
+    pub(crate) countdown_at: Option<i64>,
     images: super::canvas_images::CanvasImages,
     slide: Option<Slide>,
     slide_width: Option<f32>,

@@ -428,7 +428,7 @@
           "additionalProperties": false,
           "properties": {
             "target_at": {"$ref": "#/$defs/canvasTimestamp"},
-            "format": {"enum": ["HH:mm:ss", "d天 HH:mm"]}
+            "format": {"enum": ["HH:mm:ss", "d天 HH:mm", "MM:SS"]}
           }
         },
         "progress": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/canvasTimestamp"}},

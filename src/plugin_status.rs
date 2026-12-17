@@ -611,6 +611,17 @@ mod tests {
         assert_eq!(status.timer[0].value_at(3700), "1:00:00");
         assert_eq!(status.timer[0].repaint_at(754), Some(755));
 
+        // 手機計時器格式：不滿一小時只給分秒，滿一小時才長出時數。
+        let phone: PluginStatus = serde_json::from_value(json!({
+            "state":"running","label":"倒數",
+            "countdown":{"label":"倒數","target_at":4000,"format":"MM:SS","done_label":"時間到"}
+        }))
+        .unwrap();
+        assert!(phone.valid());
+        assert_eq!(phone.countdown[0].value_at(3700), "05:00");
+        assert_eq!(phone.countdown[0].value_at(400), "1:00:00");
+        assert_eq!(phone.countdown[0].value_at(4050), "時間到");
+
         for (key, value) in [
             ("counter", json!(vec![input["counter"].clone(); 5])),
             ("counter", json!({"start_value":0, "per_second":1, "start_at":2, "until":1, "decimals":0})),

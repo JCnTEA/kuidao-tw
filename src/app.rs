@@ -900,6 +900,9 @@ pub struct App {
     pub(crate) pinned_displays: Vec<crate::sdk_spike::local::PinnedDisplay>,
     #[cfg(feature="sdk-js")]
     pinned_horizontal_width: f32,
+    /// 已經響過鈴的那一輪倒數，避免同一輪重複叫。
+    #[cfg(feature="sdk-js")]
+    timer_alarm_rung: Option<(String, i64)>,
     pub opts: Options,
     pub settings: model::Settings,
     /// 由主程序應用原生截圖保護後再儲存。
@@ -1187,6 +1190,8 @@ impl App {
             pinned_displays: Vec::new(),
             #[cfg(feature="sdk-js")]
             pinned_horizontal_width: WIN_W,
+            #[cfg(feature="sdk-js")]
+            timer_alarm_rung: None,
             opts,
             render_compat_running: settings.render_compat,
             settings,
@@ -2098,6 +2103,27 @@ impl App {
         { 0 }
     }
 
+    /// 倒數走到 0 的時候響一次鈴。只認剛到點五秒內的常駐倒數，
+    /// 重開程式或把很久以前就到點的倒數掛回來都不會補叫。
+    #[cfg(feature="sdk-js")]
+    fn ring_finished_timer(&mut self, displays: &[crate::sdk_spike::local::PinnedDisplay]) {
+        let now = chrono::Utc::now().timestamp();
+        let due = displays.iter()
+            .find(|display| display.countdown_at.is_some_and(|at| at <= now && now - at <= 5))
+            .map(|display| (display.plugin.clone(), display.countdown_at.unwrap_or_default()));
+        if due.is_none() {
+            self.timer_alarm_rung = None;
+            return;
+        }
+        if due != self.timer_alarm_rung {
+            self.timer_alarm_rung = due;
+            #[cfg(windows)]
+            if self.settings.sound {
+                crate::tray::play_timer_sound();
+            }
+        }
+    }
+
     /// 目前這一頁是不是內建的倒數計時頁；那一頁本身就有一個計時，番茄鐘的常駐倒數先讓位。
     pub(crate) fn showing_countdown_page(&self) -> bool {
         #[cfg(feature="sdk-js")]
@@ -2618,6 +2644,8 @@ impl App {
                 || plugin_notice_detail || self.island_lyrics_active() || env.fullscreen_hidden || env.screen_locked;
             let (mut displays, repaint) = self.plugins.pinned_displays(self.open || suppress);
             if let Some(delay) = repaint { ctx.request_repaint_after(delay); }
+            // 鈴聲先判斷：番茄頁會把倒數卡暫時收起來，計時到點還是要叫。
+            self.ring_finished_timer(&displays);
             // 番茄鐘頁自己就有倒數，內建計時器的常駐卡這時不進頂欄，避免兩種計時擠在一起。
             if self.page == FOCUS_PAGE {
                 displays.retain(|display| display.plugin != crate::builtin_plugins::COUNTDOWN_ID);

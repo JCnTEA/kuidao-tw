@@ -209,7 +209,7 @@ JS 清單使用 `"owner":"status"`，能力列出 `status.page`。可選的 `tim
 | `tags` | 可選，最多 4 個標籤，每個 1 至 8 字 |
 | `counter` | 跳動數字，每項填 `start_value`、`per_second`、`start_at`（Unix 秒）及 `decimals`（0 至 4）。可用 `until`（Unix 秒）在終點停住，可加 `prefix`、`suffix`（各最多 12 字）及 `sensitive:true` |
 | `clock` | 時鐘，每項填 `label`、`utc_offset_minutes`（–840 至 +840）及 `format`（`HH:mm` 或 `HH:mm:ss`） |
-| `countdown` | 倒數計時，每項填 `label`、`target_at`（Unix 秒）及 `format`（`d天 HH:mm` 或 `HH:mm:ss`）。分鐘格式向上取整，到時顯示 `done_label`，省略時顯示「已結束」 |
+| `countdown` | 倒數計時，每項填 `label`、`target_at`（Unix 秒）及 `format`（`d天 HH:mm`、`HH:mm:ss` 或 `MM:SS`，後者像手機計時器只給分秒，滿一小時才顯示時數）。分鐘格式向上取整，到時顯示 `done_label`，省略時顯示「已結束」 |
 | `timer` | 正計時（碼錶），每項填 `label`、`started_at`（Unix 秒）及可選的 `stopped_at`（停止那一刻，寫了就定住不動）。`format` 選 `MM:SS`（不滿一小時只顯示分秒，預設）或 `HH:MM:SS` |
 | `observed_at`、`expires_at` | 可選的 Unix 秒，分別表示觀察和過期時間。觀察時間須早於或等於過期時間，到了過期時間會撤下舊讀數 |
 

@@ -144,6 +144,9 @@ pub(crate) enum CountdownFormat {
     DayMinute,
     #[serde(rename = "HH:mm:ss")]
     Second,
+    /// 像手機計時器：不滿一小時只給分秒，滿一小時才長出時數。
+    #[serde(rename = "MM:SS")]
+    MinuteSecond,
 }
 
 impl StatusCountdown {
@@ -163,6 +166,11 @@ impl StatusCountdown {
 
     pub(crate) fn repaint_at(&self, now: i64) -> Option<i64> {
         self.format.repaint_at(now, self.target_at - now)
+    }
+
+    /// 到點時刻，宿主用來判斷剛才是不是剛好走完一輪計時。
+    pub(crate) fn target_at(&self) -> i64 {
+        self.target_at
     }
 }
 
@@ -185,6 +193,13 @@ impl CountdownFormat {
             CountdownFormat::Second => {
                 format!("{:02}:{:02}:{:02}", left / 3600, left / 60 % 60, left % 60)
             }
+            CountdownFormat::MinuteSecond => {
+                if left >= 3600 {
+                    format!("{}:{:02}:{:02}", left / 3600, left / 60 % 60, left % 60)
+                } else {
+                    format!("{:02}:{:02}", left / 60, left % 60)
+                }
+            }
         }
     }
 
@@ -194,7 +209,7 @@ impl CountdownFormat {
         }
         Some(match self {
             CountdownFormat::DayMinute => now + 1 + (left - 1) % 60,
-            CountdownFormat::Second => now + 1,
+            CountdownFormat::Second | CountdownFormat::MinuteSecond => now + 1,
         })
     }
 }

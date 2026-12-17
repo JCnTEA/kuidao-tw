@@ -1,9 +1,9 @@
 {
   "id": "tw.kuidao.countdown",
-  "name": "專注計時器",
+  "name": "計時器",
   "titleAccent": "計時器",
   "author": "島仔",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",
@@ -40,6 +40,22 @@
         {
           "value": "down",
           "label": "倒數到指定時間"
+        }
+      ]
+    },
+    {
+      "key": "down_kind",
+      "label": "倒數方式",
+      "type": "choice",
+      "default": "duration",
+      "choices": [
+        {
+          "value": "duration",
+          "label": "時長倒數（像手機計時器）"
+        },
+        {
+          "value": "date",
+          "label": "倒數到指定日期"
         }
       ]
     },
@@ -84,13 +100,16 @@
         "type": "state"
       },
       {
-        "type": "timer"
-      },
-      {
         "type": "countdown"
       },
       {
+        "type": "metrics"
+      },
+      {
         "type": "summary"
+      },
+      {
+        "type": "alert"
       },
       {
         "type": "fields"

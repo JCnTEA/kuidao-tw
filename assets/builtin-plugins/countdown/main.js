@@ -1,4 +1,6 @@
 const DAY = 86400;
+// 第一次打開先給五分鐘，之後沿用上一輪的長度。
+const DEFAULT_DURATION = 300;
 
 function clean(value, max, fallback) {
     const text = String(value ?? "").replace(/[\x00-\x1f\x7f-\x9f]/g, "").trim();
@@ -7,6 +9,11 @@ function clean(value, max, fallback) {
 
 function modeOf(input) {
     return input.settings?.mode === "down" ? "down" : "up";
+}
+
+// 倒數有兩種：時長（像手機計時器）與指定日期時間（倒數到某一天）。
+function downKind(input) {
+    return input.settings?.down_kind === "date" ? "date" : "duration";
 }
 
 function nowSeconds(input) {
@@ -66,8 +73,38 @@ function withStorage(input, patch) {
     return out;
 }
 
-// 正計時的狀態：started_at 是起算點，stopped_at 有值代表停在那一刻。
-// 兩者相同就是剛重置、停在 00:00。
+function positive(input, key) {
+    const value = Math.floor(Number(input.storage?.[key]));
+    return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function pad2(value) {
+    return String(value).padStart(2, "0");
+}
+
+// 手機計時器的樣子：不滿一小時 05:00，滿一小時 1:05:00。
+function clockText(seconds) {
+    if (seconds >= 3600) {
+        return `${Math.floor(seconds / 3600)}:${pad2(Math.floor(seconds / 60) % 60)}:${pad2(seconds % 60)}`;
+    }
+    return `${pad2(Math.floor(seconds / 60))}:${pad2(seconds % 60)}`;
+}
+
+function splitDuration(total) {
+    return {
+        hours: Math.floor(total / 3600),
+        minutes: Math.floor(total / 60) % 60,
+        seconds: total % 60,
+    };
+}
+
+function parsePart(text, max) {
+    const digits = String(text ?? "").replace(/\D/g, "").slice(0, 2);
+    if (!digits) return 0;
+    return Math.min(max, Number(digits) || 0);
+}
+
+// —— 正計時：從零往上數，島上每秒走一次，可以暫停、重置 ——
 function timerOf(input) {
     const started = Math.floor(Number(input.storage?.started_at));
     if (!Number.isFinite(started) || started <= 0) return null;
@@ -81,29 +118,9 @@ function elapsedOf(timer, now) {
     return Math.max(0, (timer.stopped_at ?? now) - timer.started_at);
 }
 
-function clockText(seconds) {
-    const pad = (value) => String(value).padStart(2, "0");
-    return seconds >= 3600
-        ? `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`
-        : `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
-}
-
-function storedTarget(input) {
-    const value = Number(input.storage?.target_at);
-    return Number.isFinite(value) && value > 0 ? Math.floor(value) : null;
-}
-
-// 島上按過「套用」之後以儲存的目標時間為準，沒動過就跟清單設定走。
-function targetOf(input) {
-    const saved = storedTarget(input);
-    if (saved !== null) return saved;
-    return wallClock(input.settings.date, input.settings.time, offsetOf(input));
-}
-
-// 正計時：從零往上數，島上每秒走一次，可以暫停、重置。
 function upView(input, timer) {
     const now = nowSeconds(input);
-    const title = clean(input.settings.title, 20, "專注");
+    const title = clean(input.settings?.title, 20, "專注");
     const running = timer !== null && timer.stopped_at === null;
     const elapsed = elapsedOf(timer, now);
     const shown = timer === null
@@ -148,16 +165,217 @@ function upView(input, timer) {
     };
 }
 
-// 倒數：指定一個牆鐘時間，往下數到 0 為止。
-function downView(input, targetAt) {
-    const title = clean(input.settings.title, 20, "倒數");
-    const done = clean(input.settings.done, 12, "時間到");
+// —— 倒數（時長）：設定時分秒，按開始就往下數，可以暫停、繼續、取消 ——
+function durationState(input, now) {
+    const end = positive(input, "d_end");
+    const left = positive(input, "d_left");
+    if (end !== null && end > now) return {kind: "running", end, total: end - now};
+    if (end !== null) return {kind: "done", end};
+    if (left !== null) return {kind: "paused", left, total: left};
+    return {kind: "setup", total: positive(input, "d_total") ?? DEFAULT_DURATION};
+}
+
+function durationPinned(title, view) {
+    if (view.kind === "running" || view.kind === "done") {
+        return {text: title, value: {countdown: {target_at: view.end, format: "MM:SS"}}, icon: "clock"};
+    }
+    if (view.kind === "paused") {
+        return {text: `${title} ${clockText(view.left)}`, icon: "clock"};
+    }
+    return null;
+}
+
+function durationView(input, now) {
+    const title = clean(input.settings?.title, 20, "倒數");
+    const doneLabel = clean(input.settings?.done, 12, "時間到");
+    const state = durationState(input, now);
+    const base = {tz_offset: offsetOf(input)};
+
+    if (state.kind === "running") {
+        const total = positive(input, "d_total") ?? state.total;
+        const status = {
+            state: "running",
+            label: title,
+            summary: "倒數中，島上每秒更新",
+            countdown: [{label: title, target_at: state.end, format: "MM:SS", done_label: doneLabel}],
+            metrics: [{label: "一輪", value: clockText(Math.max(total, state.total))}],
+            actions: [
+                {id: "pause", label: "暫停"},
+                {id: "plus1", label: "＋1 分"},
+                {id: "cancel", label: "取消"},
+            ],
+        };
+        return {
+            status,
+            storage: withStorage(input, {...base, d_end: state.end, d_left: null, d_done: null}),
+            pinned: durationPinned(title, state),
+            next_refresh_at: state.end,
+        };
+    }
+
+    if (state.kind === "paused") {
+        const status = {
+            state: "paused",
+            label: title,
+            summary: "已暫停，按「繼續」接著倒數",
+            metrics: [
+                {label: "剩餘", value: clockText(state.left)},
+                {label: "一輪", value: clockText(positive(input, "d_total") ?? state.left)},
+            ],
+            actions: [
+                {id: "resume", label: "繼續"},
+                {id: "plus1", label: "＋1 分"},
+                {id: "cancel", label: "取消"},
+            ],
+        };
+        return {
+            status,
+            storage: withStorage(input, {...base, d_end: null, d_left: state.left}),
+            pinned: durationPinned(title, state),
+        };
+    }
+
+    if (state.kind === "done") {
+        const status = {
+            state: "succeeded",
+            label: title,
+            summary: "這一輪已經結束",
+            countdown: [{label: title, target_at: state.end, format: "MM:SS", done_label: doneLabel}],
+            alert: `${doneLabel}，要再計一次就按「再一次」`,
+            actions: [
+                {id: "again", label: "再一次"},
+                {id: "dismiss", label: "關閉"},
+            ],
+        };
+        return {
+            status,
+            storage: withStorage(input, {...base, d_end: null, d_left: null, d_done: state.end}),
+            pinned: durationPinned(title, state),
+        };
+    }
+
+    // 還沒開始：三格時分秒，像手機計時器拉好時長再按開始。
+    const total = state.total || 0;
+    const parts = splitDuration(total);
+    const status = {
+        state: "idle",
+        label: title,
+        summary: total > 0 ? `已選 ${clockText(total)}，按「開始」倒數` : "設定時分秒，再按「開始」",
+        fields: [
+            {key: "hours", label: "時", value: String(parts.hours), max: 2},
+            {key: "minutes", label: "分", value: String(parts.minutes), max: 2},
+            {key: "seconds", label: "秒", value: String(parts.seconds), max: 2},
+        ],
+        actions: [
+            {id: "start", label: "開始"},
+            {id: "quick5", label: "5 分"},
+            {id: "quick15", label: "15 分"},
+            {id: "quick30", label: "30 分"},
+        ],
+    };
+    return {
+        status,
+        storage: withStorage(input, {...base, d_end: null, d_left: null, d_done: null, d_total: total}),
+        pinned: null,
+    };
+}
+
+function startDuration(input, total) {
+    const now = nowSeconds(input);
+    const seconds = Math.max(1, Math.min(total, 24 * 3600));
+    return durationView({
+        ...input,
+        storage: withStorage(input, {
+            d_end: now + seconds,
+            d_left: null,
+            d_done: null,
+            d_total: seconds,
+            tz_offset: offsetOf(input),
+        }),
+    }, now);
+}
+
+function durationAction(input, id, form) {
+    const now = nowSeconds(input);
+    const state = durationState(input, now);
+    if (id === "start") {
+        const hours = parsePart(form.hours, 23);
+        const minutes = parsePart(form.minutes, 59);
+        const seconds = parsePart(form.seconds, 59);
+        const total = hours * 3600 + minutes * 60 + seconds;
+        if (total <= 0) {
+            const view = durationView(input, now);
+            view.status.summary = "時分秒都是 0，先設一個長度";
+            return view;
+        }
+        return startDuration(input, total);
+    }
+    if (id === "quick5") return startDuration(input, 5 * 60);
+    if (id === "quick15") return startDuration(input, 15 * 60);
+    if (id === "quick30") return startDuration(input, 30 * 60);
+    if (id === "pause") {
+        if (state.kind !== "running") return durationView(input, now);
+        return durationView({
+            ...input,
+            storage: withStorage(input, {d_end: null, d_left: Math.max(state.end - now, 1)}),
+        }, now);
+    }
+    if (id === "resume") {
+        if (state.kind !== "paused") return durationView(input, now);
+        return durationView({
+            ...input,
+            storage: withStorage(input, {d_end: now + state.left, d_left: null}),
+        }, now);
+    }
+    if (id === "plus1") {
+        if (state.kind === "running") {
+            return durationView({
+                ...input,
+                storage: withStorage(input, {d_end: state.end + 60, d_total: (positive(input, "d_total") ?? 0) + 60}),
+            }, now);
+        }
+        if (state.kind === "paused") {
+            return durationView({
+                ...input,
+                storage: withStorage(input, {d_left: state.left + 60, d_total: (positive(input, "d_total") ?? 0) + 60}),
+            }, now);
+        }
+        return durationView(input, now);
+    }
+    if (id === "again") {
+        const total = positive(input, "d_total");
+        if (total !== null) return startDuration(input, total);
+        return durationView({...input, storage: withStorage(input, {d_done: null})}, now);
+    }
+    // cancel 與 dismiss 都回到設定時長；保留上一輪長度方便再按開始。
+    return durationView({
+        ...input,
+        storage: withStorage(input, {d_end: null, d_left: null, d_done: null}),
+    }, now);
+}
+
+// —— 倒數（指定日期）：往下數到某一天的某個時刻 ——
+function storedTarget(input) {
+    const value = Number(input.storage?.target_at);
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : null;
+}
+
+// 島上按過「套用」之後以儲存的目標時間為準，沒動過就跟清單設定走。
+function targetOf(input) {
+    const saved = storedTarget(input);
+    if (saved !== null) return saved;
+    return wallClock(input.settings?.date, input.settings?.time, offsetOf(input));
+}
+
+function dateView(input, targetAt) {
+    const title = clean(input.settings?.title, 20, "倒數");
+    const done = clean(input.settings?.done, 12, "時間到");
     const offset = offsetOf(input);
     const seconds = nowSeconds(input);
     const running = targetAt !== null && targetAt > seconds;
-    const format = input.settings.format === "HH:mm:ss" ? "HH:mm:ss" : "d天 HH:mm";
+    const format = input.settings?.format === "HH:mm:ss" ? "HH:mm:ss" : "d天 HH:mm";
     const shown = targetAt === null
-        ? {date: String(input.settings.date ?? ""), time: String(input.settings.time ?? "")}
+        ? {date: String(input.settings?.date ?? ""), time: String(input.settings?.time ?? "")}
         : stamp(targetAt, offset);
     const status = {
         state: running ? "running" : "idle",
@@ -176,12 +394,7 @@ function downView(input, targetAt) {
     };
     const patch = {tz_offset: offset};
     if (targetAt !== null) {
-        status.countdown = {
-            label: title,
-            target_at: targetAt,
-            format,
-            done_label: done,
-        };
+        status.countdown = [{label: title, target_at: targetAt, format, done_label: done}];
         patch.target_at = targetAt;
     }
     const out = {status, storage: withStorage(input, patch)};
@@ -198,7 +411,8 @@ function downView(input, targetAt) {
 
 function refresh(input) {
     if (modeOf(input) === "up") return upView(input, timerOf(input));
-    return downView(input, targetOf(input));
+    if (downKind(input) === "date") return dateView(input, targetOf(input));
+    return durationView(input, nowSeconds(input));
 }
 
 function action(input) {
@@ -221,6 +435,9 @@ function action(input) {
         }
         return upView(input, timer);
     }
+    if (downKind(input) === "duration") {
+        return durationAction(input, id, input.action?.form ?? {});
+    }
     const current = targetOf(input);
     const form = input.action?.form ?? {};
     let next = current;
@@ -234,5 +451,5 @@ function action(input) {
     } else if (id === "plus_hour" && current !== null) {
         next = current + 3600;
     }
-    return downView(input, next);
+    return dateView(input, next);
 }

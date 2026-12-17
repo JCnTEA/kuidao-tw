@@ -516,6 +516,13 @@ pub fn play_health_sound() {
     unsafe { let _ = PlaySoundW(PCWSTR(wav.as_ptr().cast()), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT | SND_NOSTOP); }
 }
 
+/// 計時器到點：三音上行的短鈴聲，和平常的通知音區分開。
+pub fn play_timer_sound() {
+    use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT, SND_NOSTOP};
+    let wav = include_bytes!("../assets/timer-chime.wav");
+    unsafe { let _ = PlaySoundW(PCWSTR(wav.as_ptr().cast()), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT | SND_NOSTOP); }
+}
+
 /// 單實例：已有鬼島實例時返回 false。
 pub fn single_instance() -> bool {
     unsafe {
