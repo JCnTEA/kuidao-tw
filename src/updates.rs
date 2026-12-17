@@ -695,15 +695,13 @@ fn requires_forced_update(current: &str, latest: &str) -> bool {
 fn forced_update_gap(current: [u64; 4], latest: [u64; 4]) -> bool {
     if latest <= current { return false; }
     if latest[0] != current[0] || latest[1] != current[1] { return true; }
-    if current[3] > 0 {
-        // 兩邊都是開發版：第 4 段才是逐次遞增的修訂號。
-        return if latest[3] == 0 {
-            latest[2] != current[2]
-        } else {
-            latest[3].saturating_sub(current[3]) > 1
-        };
+    // 三段版號的第 3 段就是修訂號，四段版號的第 3 段是層級、第 4 段才是逐次遞增的修訂號。
+    match (current[3], latest[3]) {
+        (0, 0) => latest[2].saturating_sub(current[2]) > 1,
+        (0, _) => latest[2] != current[2] || latest[3] > 0,
+        (_, 0) => latest[2] != current[2],
+        (_, _) => latest[2] != current[2] || latest[3].saturating_sub(current[3]) > 1,
     }
-    latest[2].saturating_sub(current[2]) > 1 || latest[3] > 0
 }
 
 fn parse_release(value: &serde_json::Value, current: &str) -> Result<Option<String>, String> {
