@@ -13,6 +13,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 發布說明要列這次帶進來的提交，淺層 clone 只會看到最後一筆。
+          fetch-depth: 10
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
