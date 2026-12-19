@@ -2580,6 +2580,8 @@ fn music_lyric_timing_follows_saved_delay_and_preserves_playback_position(){
 fn music_lyric_timing_controls_match_focus_save_and_fit_the_small_settings_window(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h=H::new();h.app.settings_tab=1;h.app.open_settings();h.ctx.set_embed_viewports(false);
+    // 歌詞設定收成四格後，偏移放在「對齊」那一格裡，展開才看得到數值控件。
+    h.app.lyric_group=1;
     fn frame(h:&mut H,events:Vec<egui::Event>)->Vec<egui::epaint::ClippedShape>{
         let output=std::sync::Arc::new(Mutex::new(None));let capture=output.clone();
         egui::Context::set_immediate_viewport_renderer(move|ctx,mut viewport|{
@@ -8160,6 +8162,8 @@ fn settings_theme_follows_system_and_preserves_island_style() {
         });
         for tab in (0..12).chain([crate::extras::SETTINGS_TAB_APPEARANCE,crate::extras::SETTINGS_TAB_POSITION]) {
             h.app.settings_tab=tab;
+            // 歌詞設定收成四格，偏移控件在「對齊」那一格裡。
+            h.app.lyric_group=if tab==1{1}else{0};
             // AI 額度的新增帳號表單預設收起，點「＋ 新增帳號」才展開；展開後再檢查表單行對齊。
             h.app.quota.connect_open=tab==11;
             // 新增信箱、新增行事曆的表單在彈窗裡，打開後再檢查表單行對齊。

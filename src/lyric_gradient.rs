@@ -404,7 +404,7 @@ mod tests {
     fn sample_unknown_preset_falls_back_to_last() {
         // 超出範圍的色盤不應 panic，並夾到最後一組。
         let over = sample(40, 0.5);
-        let valid = sample(1, 0.5);
+        let valid = sample(PALETTE_COUNT - 1, 0.5);
         assert_eq!(over, valid);
     }
 
