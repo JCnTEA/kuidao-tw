@@ -511,7 +511,7 @@ impl App {
         use crate::timer::Mode;
         let now = crate::timer::now_epoch();
         if header
-            .hit(326.0, 4.0, 46.0, 24.0, "timer-settings")
+            .hit(92.0, 8.0, 44.0, 21.0, "timer-settings")
             .on_hover_text("計時器設定")
             .clicked()
         {
