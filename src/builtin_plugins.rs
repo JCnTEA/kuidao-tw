@@ -50,11 +50,12 @@ mod tests {
         let root = temp_root("countdown");
         let plugin_dir = root.join("plugin");
         fs::create_dir_all(&plugin_dir).unwrap();
-        fs::write(
-            plugin_dir.join("plugin.json"),
-            r#"{"id":"tw.kuidao.countdown","name":"倒數計時器","author":"鬼島","version":"2.1.1","api":1,"runtime":"js","entry":"main.js"}"#,
-        )
-        .unwrap();
+        let manifest = serde_json::json!({
+            "id": COUNTDOWN_ID, "name": "倒數計時器", "author": "鬼島", "version": "2.1.1",
+            "api": 1, "runtime": "js", "entry": "main.js", "owner": "tasks",
+            "capabilities": ["card"], "dataVersion": 1, "permissions": {}, "settings": [],
+        });
+        fs::write(plugin_dir.join("plugin.json"), serde_json::to_vec(&manifest).unwrap()).unwrap();
         fs::write(plugin_dir.join("main.js"), "function setup(){}").unwrap();
         let mut plugins = LocalPlugins::open(root.join("local-plugins"));
         plugins.install(&plugin_dir.join("plugin.json")).unwrap();
