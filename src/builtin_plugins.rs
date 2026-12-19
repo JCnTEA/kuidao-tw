@@ -53,7 +53,7 @@ mod tests {
         let manifest = serde_json::json!({
             "id": COUNTDOWN_ID, "name": "倒數計時器", "author": "鬼島", "version": "2.1.1",
             "api": 1, "runtime": "js", "entry": "main.js", "cover": "cover.png", "owner": "tasks",
-            "capabilities": ["card"], "dataVersion": 1, "permissions": {},
+            "capabilities": ["card"], "dataVersion": 1, "permissions": {}, "settings": [],
         });
         fs::write(plugin_dir.join("plugin.json"), serde_json::to_vec(&manifest).unwrap()).unwrap();
         fs::write(plugin_dir.join("main.js"), "function setup(){}").unwrap();
