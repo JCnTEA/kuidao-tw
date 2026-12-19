@@ -985,6 +985,10 @@ pub struct App {
     pub(crate) shelf_born: HashMap<PathBuf, f64>,
     pub(crate) icons: crate::icons::Cache,
     pub(crate) avoidance: crate::avoidance::Picker,
+    /// 本機歌詞庫管理視窗的開關、搜尋字與清單快照。
+    pub(crate) lyrics_library: crate::lyrics_library_ui::LibraryWindow,
+    /// 歌詞設定四格目前展開哪一格（0 顯示、1 對齊、2 辨識、3 歌詞庫）。
+    pub(crate) lyric_group: usize,
     pub(crate) confirm_clear: Option<f64>,
     /// 置物架頁的兩個分欄：0 = 檔案，1 = 剪貼板。
     pub(crate) shelf_tab: usize,
@@ -1252,7 +1256,7 @@ impl App {
             shelf_menu_rect: None,
             shelf_x: HashMap::new(),
             shelf_born: HashMap::new(),
-            icons: Default::default(), avoidance: Default::default(),
+            icons: Default::default(), avoidance: Default::default(), lyrics_library: Default::default(), lyric_group:0,
             confirm_clear: None,
             shelf_tab: 0,
             clipboard: crate::clipboard::Shared::new(clipboard_on),

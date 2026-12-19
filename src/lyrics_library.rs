@@ -120,6 +120,85 @@ fn write_in(base: &Path, title: &str, artist: &str, source: &str, lyrics: &Lyric
     invalidate_stats();
 }
 
+/// 歌詞庫裡的一首歌；給管理視窗列出用，只讀標頭，不把整份歌詞載進來。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub title: String,
+    pub artist: String,
+    pub source: String,
+    pub synced: bool,
+    pub lines: usize,
+    pub bytes: u64,
+    pub saved: u64,
+}
+
+impl Entry {
+    /// 搜尋用：歌名與歌手都轉小寫，比對是否包含關鍵字。
+    pub fn matches(&self, query: &str) -> bool {
+        let query = query.trim().to_lowercase();
+        query.is_empty()
+            || self.title.to_lowercase().contains(&query)
+            || self.artist.to_lowercase().contains(&query)
+    }
+}
+
+/// 列出庫裡所有歌，新的排前面。讀不出標頭（舊版或壞檔）就跳過，不讓整個清單失敗。
+pub fn entries() -> Vec<Entry> {
+    entries_in(&dir())
+}
+
+fn entries_in(base: &Path) -> Vec<Entry> {
+    let Ok(list) = std::fs::read_dir(base) else {
+        return Vec::new();
+    };
+    let mut songs = Vec::new();
+    for entry in list.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|ext| ext != "json") {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else { continue };
+        if !meta.is_file() || meta.len() > MAX_TEXT as u64 {
+            continue;
+        }
+        let Ok(raw) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            continue;
+        };
+        let title = json.get("title").and_then(|v| v.as_str()).unwrap_or("").trim().to_owned();
+        let artist = json.get("artist").and_then(|v| v.as_str()).unwrap_or("").trim().to_owned();
+        if title.is_empty() {
+            continue;
+        }
+        songs.push(Entry {
+            title,
+            artist,
+            source: json.get("source").and_then(|v| v.as_str()).unwrap_or("").to_owned(),
+            synced: json.get("synced").and_then(|v| v.as_bool()).unwrap_or(false),
+            lines: json.get("lines").and_then(|v| v.as_array()).map_or(0, Vec::len),
+            bytes: meta.len(),
+            saved: json.get("saved").and_then(|v| v.as_u64()).unwrap_or(0),
+        });
+    }
+    songs.sort_by(|a, b| (b.saved, &b.title).cmp(&(a.saved, &a.title)));
+    songs
+}
+
+/// 刪掉某一首，下次播到它就會重新上網抓。回傳是否真的刪到檔案。
+pub fn remove(title: &str, artist: &str) -> bool {
+    remove_in(&dir(), title, artist)
+}
+
+fn remove_in(base: &Path, title: &str, artist: &str) -> bool {
+    let removed = std::fs::remove_file(path_in(base, title, artist)).is_ok();
+    if removed {
+        invalidate_stats();
+    }
+    removed
+}
+
 /// 本機歌詞庫的概況，設定頁用來顯示「已經存了幾首」，讓使用者知道這台電腦會自己長大。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
@@ -238,6 +317,31 @@ mod tests {
         let stats = stats_in(&dir);
         assert_eq!(stats.songs, 1);
         assert!(stats.bytes > 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn entries_list_songs_and_remove_deletes_only_that_one() {
+        let dir = temp_dir();
+        write_in(&dir, "晴天", "周杰倫", "lrclib", &sample());
+        write_in(&dir, "無歡", "陳華", "qq", &sample());
+        let mut songs = entries_in(&dir);
+        songs.sort_by(|a, b| a.title.cmp(&b.title));
+        assert_eq!(songs.len(), 2);
+        assert_eq!(songs[0].title, "晴天");
+        assert_eq!(songs[0].artist, "周杰倫");
+        assert_eq!(songs[0].lines, 2);
+        assert!(songs[0].bytes > 0);
+        assert_eq!(songs[1].source, "qq");
+        // 搜尋歌手或歌名的一部分都要命中。
+        assert!(songs[0].matches("周杰"));
+        assert!(songs[1].matches("無歡"));
+        assert!(!songs[0].matches("陳華"));
+        // 刪掉一首，另一首還在；刪掉的檔案真的不見了。
+        assert!(remove_in(&dir, "晴天", "周杰倫"));
+        assert_eq!(entries_in(&dir).len(), 1);
+        assert!(read_in(&dir, "晴天", "周杰倫").is_none());
+        assert!(!remove_in(&dir, "晴天", "周杰倫"), "第二次刪除應回 false");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

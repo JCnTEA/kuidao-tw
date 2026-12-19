@@ -2760,6 +2760,7 @@ pub(crate) fn lyric_gradient_editor(ui: &mut egui::Ui, settings: &mut crate::mod
                 ui.painter().add(egui::Shape::Mesh(std::sync::Arc::new(
                     crate::lyric_gradient::strip_mesh(rect, p, 6.0),
                 )));
+                let resp = resp.on_hover_text(crate::lyric_gradient::PRESET_NAMES[p]);
                 if resp.clicked() {
                     settings.lyric_gradient_preset = p;
                     settings.lyric_gradient_hint = false;
@@ -2775,6 +2776,14 @@ pub(crate) fn lyric_gradient_editor(ui: &mut egui::Ui, settings: &mut crate::mod
             }
         });
         ui.add_space(4.0);
+        settings_hint(
+            ui,
+            &format!(
+                "目前色盤：{}（共 {} 組，滑過色塊看名稱）",
+                crate::lyric_gradient::PRESET_NAMES[crate::lyric_gradient::clamp_preset(settings.lyric_gradient_preset)],
+                crate::lyric_gradient::PALETTE_COUNT
+            ),
+        );
         // 可拖曳漸層色帶：拖曳控制漸層相位。
         let (rect, resp) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), 18.0), egui::Sense::drag());
@@ -3304,6 +3313,49 @@ enum SettingsActionGlyph {
     Refresh,
     Trash,
 }
+/// 歌詞設定的四格快捷：標題在上、目前狀態一行在下；選中的那格加框。
+fn lyric_tile(ui: &mut egui::Ui, width: f32, selected: bool, title: &str, detail: &str) -> bool {
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(width.max(80.0), 54.0), egui::Sense::click());
+    let visuals = ui.visuals().clone();
+    let fill = if selected {
+        visuals.selection.bg_fill
+    } else if response.hovered() {
+        visuals.widgets.hovered.bg_fill
+    } else {
+        visuals.widgets.inactive.bg_fill
+    };
+    ui.painter().rect_filled(rect, 10.0, fill);
+    if selected {
+        ui.painter().rect_stroke(
+            rect,
+            10.0,
+            egui::Stroke::new(1.0, visuals.selection.stroke.color),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let ink = if selected {
+        visuals.strong_text_color()
+    } else {
+        visuals.text_color()
+    };
+    ui.painter().text(
+        rect.left_top() + egui::vec2(12.0, 9.0),
+        egui::Align2::LEFT_TOP,
+        title,
+        egui::FontId::proportional(13.0),
+        ink,
+    );
+    ui.painter().text(
+        rect.left_top() + egui::vec2(12.0, 30.0),
+        egui::Align2::LEFT_TOP,
+        detail,
+        egui::FontId::proportional(11.0),
+        visuals.weak_text_color(),
+    );
+    response.clicked()
+}
+
 /// 設定頁動作按鈕：34px 高膠囊、左側圖標、平滑 hover；主要動作用綠色，清除類用安靜的描邊紅。
 fn settings_action_button(
     ui: &mut egui::Ui,
@@ -4585,65 +4637,94 @@ impl App {
                         let on=self.settings_feature_header(ui,crate::app::MUSIC_PAGE,"播放控制與同步歌詞",|_,_|{});
                         ui.add_enabled_ui(on,|ui|{
                             settings_label(ui,"歌詞");
-                            settings_card(ui,|ui|{
-                                setting_row(ui,"島上歌詞","播放時收起的島顯示當前句，其他常駐圖示暫時隱藏；無同步歌詞時顯示封面和歌名",&mut self.settings.island_lyrics);
-                                ui.separator();
-                                setting_row(ui,"展開時顯示歌詞","在播放器右側同步滾動",&mut self.settings.lyrics_enabled);
-                                self.show_lyrics=self.settings.lyrics_enabled;
-                                ui.separator();
-                                let mut advance=-self.settings.lyric_delay_ms as f64/1000.0;
-                                if setting_number(ui,"時間偏移",&mut advance,-5.0,5.0," 秒",0.1){self.settings.lyric_delay_ms=(-advance*1000.0).round()as i32;}
-                                settings_hint(ui,"歌詞和歌聲對不上時調整：正數提前，負數延後；預設提前 0.35 秒。");
-                                settings_hint(ui,"查詞為自動進行：播放器本機歌詞 → KKBOX → 網易雲 → QQ 音樂 → LRCLIB；找不到時按播放器上的「詞」可重試。");
-                                settings_hint(ui,"Chrome、Edge、Firefox 播 YouTube／YouTube Music 時，會從 Windows 右下角播放卡自動讀取歌名；瀏覽器縮小也持續顯示，不需要安裝擴充功能。");
-                                settings_hint(ui,"YouTube 標題常混著頻道名、「Official Video」與「- YouTube」；抓詞前會先拆成歌名與歌手，再逐組比對同步歌詞。");
-                                ui.separator();
-                                setting_row(ui,"聽歌辨識","瀏覽器播放時直接聽電腦正在輸出的聲音認歌；影片標題不準也能抓到正確歌名，並依辨識到的段落對上歌詞", &mut self.settings.listen_id);
-                                settings_hint(ui,"先聽系統輸出的聲音；系統迴路不可用時才改用內建麥克風。只用於辨識歌名、片段不會存檔，需要連網。關掉後瀏覽器改回用分頁標題猜歌。");
-                                if self.settings.listen_id {
-                                    match crate::audio_id::status() {
-                                        Some(status) if status.needs_permission => {
-                                            settings_hint(ui,"Windows 目前封鎖桌面應用程式使用麥克風，聽歌辨識收不到聲音。請開啟「設定 → 隱私權與安全性 → 麥克風 → 允許桌面應用程式存取您的麥克風」。");
-                                            if settings_action_button(ui,"開啟 Windows 麥克風權限設定",SettingsActionGlyph::Refresh,true,true,"listen-permission").clicked() {
-                                                crate::audio_id::open_permission_settings();
-                                            }
-                                            ui.add_space(2.0);
+                            // 四格：一眼看完現在的值，點哪格就展開那組設定，其餘收起來。
+                            let library=crate::lyrics_library::stats();
+                            let offset=-self.settings.lyric_delay_ms as f32/1000.0;
+                            let tiles:[(&str,String);4]=[
+                                ("顯示",format!("島上{}・展開{}",if self.settings.island_lyrics{"開"}else{"關"},if self.settings.lyrics_enabled{"開"}else{"關"})),
+                                ("對齊",format!("偏移 {offset:+.2} 秒")),
+                                ("辨識",if self.settings.listen_id{"開・聽系統聲音".into()}else{"關・看分頁標題".into()}),
+                                ("歌詞庫",format!("{} 首・{} KB",library.songs,library.bytes.saturating_div(1024))),
+                            ];
+                            let tile_width=(ui.available_width()-10.0)/2.0;
+                            for row in 0..2 {
+                                ui.horizontal(|ui|{
+                                    for column in 0..2 {
+                                        let index=row*2+column;
+                                        let (title,detail)=&tiles[index];
+                                        if lyric_tile(ui,tile_width,self.lyric_group==index,title,detail) {
+                                            self.lyric_group=index;
                                         }
-                                        Some(status) => settings_hint(ui,&format!("聽歌辨識狀態：{}",status.text)),
-                                        None => settings_hint(ui,"聽歌辨識狀態：待瀏覽器開始播放"),
+                                    }
+                                });
+                                ui.add_space(6.0);
+                            }
+                            ui.add_space(2.0);
+                            settings_card(ui,|ui|{
+                                match self.lyric_group {
+                                    // 顯示：島上與展開時要不要出詞、要不要翻成中文。
+                                    0=>{
+                                        setting_row(ui,"島上歌詞","收起時顯示當前句；沒有同步歌詞就顯示封面與歌名",&mut self.settings.island_lyrics);
+                                        ui.separator();
+                                        setting_row(ui,"展開時顯示歌詞","在播放器右側同步滾動",&mut self.settings.lyrics_enabled);
+                                        self.show_lyrics=self.settings.lyrics_enabled;
+                                        ui.separator();
+                                        let translate=self.settings.lyrics_translate;
+                                        setting_row(ui,"自動翻譯歌詞","非中文保留原文，譯文在下方；中文本身是繁體，不翻",&mut self.settings.lyrics_translate);
+                                        settings_hint(ui,"譯文快取在本機；需連網，失敗時照常顯示原文。");
+                                        if translate!=self.settings.lyrics_translate {self.refresh_translation();}
+                                    }
+                                    // 對齊：手動偏移與這首歌自動學到的位移。
+                                    1=>{
+                                        let mut advance=-self.settings.lyric_delay_ms as f64/1000.0;
+                                        if setting_number(ui,"時間偏移",&mut advance,-5.0,5.0," 秒",0.1){self.settings.lyric_delay_ms=(-advance*1000.0).round()as i32;}
+                                        settings_hint(ui,"正數提前、負數延後；預設提前 0.35 秒。");
+                                        ui.separator();
+                                        let song_offset=crate::lyric_sync::offset_seconds(&self.media.title,&self.media.artist,&self.media.source);
+                                        let song_scale=crate::lyric_sync::scale_ratio(&self.media.title,&self.media.artist,&self.media.source);
+                                        if self.media.cover {
+                                            settings_hint(ui,"翻唱／改編版：沿用原曲歌詞，速度不同時自動按比例換算。");
+                                        } else if self.media.title.trim().is_empty() {
+                                            settings_hint(ui,"播放並認出歌之後，會自動算出這首歌的位移。");
+                                        } else if (song_scale-1.0).abs()>=0.004 {
+                                            settings_hint(ui,&format!("本曲已學到變速：速度 ×{song_scale:.3}、起點 {song_offset:+.1} 秒。"));
+                                        } else if song_offset.abs()>=0.05 {
+                                            settings_hint(ui,&format!("本曲已校準：歌詞比播放器{} {:.1} 秒。",if song_offset>0.0{"慢"}else{"早"},song_offset.abs()));
+                                        } else {
+                                            settings_hint(ui,"播放幾秒後會自動學習這首歌的速度與位移。");
+                                        }
+                                        if !self.media.title.trim().is_empty() && settings_action_button(ui,"歸零本曲對齊",SettingsActionGlyph::Refresh,true,true,"lyric-sync-reset").clicked() {
+                                            crate::lyric_sync::forget(&self.media.title,&self.media.artist,&self.media.source);
+                                        }
+                                    }
+                                    // 辨識：聽系統聲音認歌，認不到才用分頁標題猜。
+                                    2=>{
+                                        setting_row(ui,"聽歌辨識","聽電腦正在輸出的聲音認歌；影片標題不準也能抓對",&mut self.settings.listen_id);
+                                        settings_hint(ui,"只用於辨識歌名，片段不存檔；關掉後改用分頁標題猜歌。");
+                                        if self.settings.listen_id {
+                                            match crate::audio_id::status() {
+                                                Some(status) if status.needs_permission => {
+                                                    settings_hint(ui,"Windows 目前封鎖麥克風：設定 → 隱私權與安全性 → 麥克風 → 允許桌面應用程式。");
+                                                    if settings_action_button(ui,"開啟 Windows 麥克風權限設定",SettingsActionGlyph::Refresh,true,true,"listen-permission").clicked() {
+                                                        crate::audio_id::open_permission_settings();
+                                                    }
+                                                    ui.add_space(2.0);
+                                                }
+                                                Some(status) => settings_hint(ui,&format!("聽歌辨識狀態：{}",status.text)),
+                                                None => settings_hint(ui,"聽歌辨識狀態：待瀏覽器開始播放"),
+                                            }
+                                        }
+                                    }
+                                    // 歌詞庫：抓到就存本機，這裡可以搜尋與逐首刪除。
+                                    _=>{
+                                        settings_hint(ui,&format!("本機歌詞庫：已存 {} 首（{} KB），抓到就存，下次同一首直接讀取。",library.songs,library.bytes.saturating_div(1024)));
+                                        if settings_action_button(ui,"開啟歌詞庫",SettingsActionGlyph::Refresh,true,true,"lyrics-library-open").clicked() {
+                                            self.lyrics_library.open();
+                                        }
+                                        settings_hint(ui,"刪掉哪一首，下次播到它就會重新上網抓。");
+                                        settings_hint(ui,"查詞順序：播放器本機 → KKBOX → 網易雲 → QQ → LRCLIB；找不到時按播放器上的「詞」重試。");
                                     }
                                 }
-                                // 本曲自動對齊：聽歌辨識學會的位移與速度，歌詞用它換算成曲內時間（進度條不動）。
-                                let song_offset=crate::lyric_sync::offset_seconds(&self.media.title,&self.media.artist,&self.media.source);
-                                let song_scale=crate::lyric_sync::scale_ratio(&self.media.title,&self.media.artist,&self.media.source);
-                                if self.media.cover {
-                                    settings_hint(ui,"這首標成翻唱／改編版本：歌詞仍用原曲歌詞，速度不同時會自動按比例換算，不需要手動改時間偏移。");
-                                }
-                                if self.media.title.trim().is_empty() {
-                                    settings_hint(ui,"本曲自動對齊：播放並認出歌之後，會自動算出這首歌的位移。");
-                                } else if (song_scale-1.0).abs()>=0.004 {
-                                    settings_hint(ui,&format!("本曲自動對齊：已學到翻唱／變速，歌詞速度 ×{song_scale:.3}、起點位移 {song_offset:+.1} 秒；後面會按比例自動跟上。"));
-                                } else if song_offset.abs()>=0.05 {
-                                    settings_hint(ui,&format!("本曲自動對齊：已校準，歌詞比播放器進度{} {:.1} 秒（例：影片前奏不算進歌詞）。",if song_offset>0.0{"慢"}else{"早"},song_offset.abs()));
-                                } else {
-                                    settings_hint(ui,"本曲自動對齊：這首歌還沒校準，播放幾秒後會自動學習速度與位移。");
-                                }
-                                if !self.media.title.trim().is_empty() && settings_action_button(ui,"歸零本曲對齊",SettingsActionGlyph::Refresh,true,true,"lyric-sync-reset").clicked() {
-                                    crate::lyric_sync::forget(&self.media.title,&self.media.artist,&self.media.source);
-                                }
-                                ui.separator();
-                                // 本機歌詞庫：抓過一次的歌詞就留在這台電腦，下次辨識完成立刻出詞。
-                                let library=crate::lyrics_library::stats();
-                                if library.songs==0 {
-                                    settings_hint(ui,"本機歌詞庫：還沒有存過歌詞，第一次播放時會邊抓邊存。");
-                                } else {
-                                    settings_hint(ui,&format!("本機歌詞庫：已存 {} 首（{} KB）· 抓到就存本機，下次同一首歌直接讀取、不再連網重抓。",library.songs,library.bytes.saturating_div(1024)));
-                                }
-                                ui.separator();
-                                let translate=self.settings.lyrics_translate;
-                                setting_row(ui,"自動翻譯歌詞","非中文歌詞保留原文，譯文顯示在原文下方；中文歌本身就是繁體，不做翻譯",&mut self.settings.lyrics_translate);
-                                settings_hint(ui,"日文、韓文原文也會翻譯；譯文快取在本機，同一首歌不重複送翻。翻譯需連網，歌詞文字會送到 Google 翻譯，失敗時照常顯示原文。");
-                                if translate!=self.settings.lyrics_translate {self.refresh_translation();}
                             });
                             ui.add_space(10.0);
                             settings_label(ui,"歌詞顏色");
@@ -5294,6 +5375,7 @@ impl App {
                     }
                 });
             });
+            self.lyrics_library.show(ctx);
             self.avoidance.dialog(ctx,&mut self.settings);
             if before!=format!("{:?}",self.settings){self.settings.save();}
             ctx.set_style(original_style);
