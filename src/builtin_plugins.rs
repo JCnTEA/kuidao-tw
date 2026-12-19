@@ -52,11 +52,16 @@ mod tests {
         fs::create_dir_all(&plugin_dir).unwrap();
         let manifest = serde_json::json!({
             "id": COUNTDOWN_ID, "name": "倒數計時器", "author": "鬼島", "version": "2.1.1",
-            "api": 1, "runtime": "js", "entry": "main.js", "owner": "tasks",
-            "capabilities": ["card"], "dataVersion": 1, "permissions": {}, "settings": [],
+            "api": 1, "runtime": "js", "entry": "main.js", "cover": "cover.png", "owner": "tasks",
+            "capabilities": ["card"], "dataVersion": 1, "permissions": {},
         });
         fs::write(plugin_dir.join("plugin.json"), serde_json::to_vec(&manifest).unwrap()).unwrap();
         fs::write(plugin_dir.join("main.js"), "function setup(){}").unwrap();
+        fs::write(
+            plugin_dir.join("cover.png"),
+            include_bytes!("../spike/examples/payday/cover.png"),
+        )
+        .unwrap();
         let mut plugins = LocalPlugins::open(root.join("local-plugins"));
         plugins.install(&plugin_dir.join("plugin.json")).unwrap();
         assert!(plugins.is_installed(COUNTDOWN_ID));
