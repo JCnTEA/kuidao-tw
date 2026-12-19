@@ -131,7 +131,16 @@ jobs:
           $ver = (Get-Content VERSION -Raw).Trim()
           $tag = "v$ver-tw-dev"
           $zip = "Kuidao-Dev-v$ver-tw-windows-x64.zip"
+          $setup = 'KuidaoDev-Setup-TW-x64.exe'
           if (-not (Test-Path $zip)) { throw "Dev zip missing: $zip" }
+          if (-not (Test-Path $setup)) { throw "Dev installer missing: $setup" }
+          # 版本化 release 也要帶安裝檔與校驗檔，從版本清單下載時不必再回頭找 dev-latest。
+          $sums = foreach ($f in @($setup, $zip)) {
+            $hash = (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLower()
+            "$hash  $f"
+          }
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          [IO.File]::WriteAllLines((Join-Path $PWD 'SHA256SUMS.txt'), [string[]]$sums, $utf8)
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
             # 更新視窗的「本次更新」直接吃這裡的內容，所以列這次建置帶進來的提交，
@@ -140,4 +149,4 @@ jobs:
             $notes = "開發版 $ver，這次建置的變更：`n`n" + ($changes -join "`n") + "`n`n整包換上程式與素材，設定與資料會保留。"
             gh release create $tag --prerelease --title "鬼島 Kuidao 開發版 $ver" --notes $notes
           }
-          gh release upload $tag $zip --clobber
+          gh release upload $tag $setup $zip SHA256SUMS.txt --clobber
