@@ -524,7 +524,7 @@ impl App {
             let (response, button) = capsule(
                 c,
                 x,
-                8.0,
+                40.0,
                 54.0,
                 21.0,
                 match index {
@@ -537,7 +537,7 @@ impl App {
             );
             button.text(
                 x + 27.0,
-                22.5,
+                54.5,
                 mode.label(),
                 10.0,
                 W::Semibold,
@@ -640,8 +640,13 @@ impl App {
                 self.timer.save();
             }
         }
+        // header 只用在上方的設定入口，其餘按鈕都畫在頁面卡上。
+        let _ = header;
         if self.timer.mode == Mode::Date && self.timer.target <= 0.0 {
-            if header.hit(314.0, 70.0, 68.0, 22.0, "timer-set-date").clicked() {
+            // 還沒指定日期時，原本「開始」的位置換成設定日期，按一下從今天往後三十天。
+            let (set_date, inner) = capsule(c, 148.0, 112.0, 86.0, 24.0, "timer-set-date", theme::BTN, theme::BTN_HOVER);
+            inner.text(191.0, 126.0, "設定日期", 10.5, W::Semibold, theme::WHITE, H::Center);
+            if set_date.clicked() {
                 self.timer.target = now + crate::timer::DEFAULT_DATE_DAYS * 86_400.0;
                 self.timer.save();
             }

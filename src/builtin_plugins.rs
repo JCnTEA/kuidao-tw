@@ -52,7 +52,7 @@ mod tests {
         fs::create_dir_all(&plugin_dir).unwrap();
         fs::write(
             plugin_dir.join("plugin.json"),
-            r#"{"id":"tw.kuidao.countdown","name":"倒數計時器","author":"鬼島","version":"2.1.1","api":1,"description":"計時","entry":"main.js"}"#,
+            r#"{"id":"tw.kuidao.countdown","name":"倒數計時器","author":"鬼島","version":"2.1.1","api":1,"entry":"main.js"}"#,
         )
         .unwrap();
         fs::write(plugin_dir.join("main.js"), "function setup(){}").unwrap();
