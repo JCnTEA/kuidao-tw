@@ -276,7 +276,12 @@ function durationView(input, now) {
     return {
         status,
         storage: withStorage(input, {...base, d_end: null, d_left: null, d_done: null, d_total: total}),
-        pinned: null,
+        // 還沒開始也要有一張卡，島上點開就是時分秒與「開始」，不然整個插件在島上等於不存在。
+        pinned: {
+            text: [...title].slice(0, 12).join(""),
+            value: clockText(total),
+            icon: "clock",
+        },
     };
 }
 

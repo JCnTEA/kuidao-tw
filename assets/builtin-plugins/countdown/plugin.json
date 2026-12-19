@@ -2,7 +2,7 @@
   "id": "tw.kuidao.countdown",
   "name": "計時器",
   "author": "島仔",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",
@@ -34,11 +34,11 @@
       "choices": [
         {
           "value": "up",
-          "label": "正計時，從零開始"
+          "label": "正計時（碼錶）"
         },
         {
           "value": "down",
-          "label": "倒數到指定時間"
+          "label": "倒數計時"
         }
       ]
     },
@@ -50,29 +50,17 @@
       "choices": [
         {
           "value": "duration",
-          "label": "時長倒數（像手機計時器）"
+          "label": "時長（像手機計時器）"
         },
         {
           "value": "date",
-          "label": "倒數到指定日期"
+          "label": "指定日期"
         }
       ]
     },
     {
-      "key": "date",
-      "label": "日期（倒數用）",
-      "type": "date",
-      "default": "2026-12-31"
-    },
-    {
-      "key": "time",
-      "label": "時間（倒數用）",
-      "type": "time",
-      "default": "23:59"
-    },
-    {
       "key": "format",
-      "label": "倒數顯示格式",
+      "label": "指定日期的顯示格式",
       "type": "choice",
       "default": "d天 HH:mm",
       "choices": [
