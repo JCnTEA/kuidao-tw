@@ -810,6 +810,12 @@ pub(crate) fn page_shortcut_icon(c: &Card, page: usize, x: f32, y: f32, color: C
             path(&[(0.0, -6.0), (4.0, -2.9), (-3.8, 3.2)]);
             path(&[(0.0, -6.0), (0.0, 6.0), (4.0, 2.9), (-3.8, -3.2)]);
         }
+        crate::app::TIMER_PAGE => {
+            c.ring(0.0, 0.5, 5.2, stroke, color);
+            line((0.0, 0.5), (0.0, -2.6));
+            line((0.0, 0.5), (2.6, 1.6));
+            line((-1.6, -6.2), (1.6, -6.2));
+        }
         _ => outline(-5.5, -4.5, 11.0, 9.0),
     }
 }

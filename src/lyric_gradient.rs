@@ -9,7 +9,7 @@ use eframe::egui::{self, Color32, Mesh, Pos2, Rect};
 /// 13 組色盤，每組 6 色（RGB）。
 /// 前兩組是粉彩（粉紅→天空藍、粉彩彩虹）；後面 11 組沿用舊版參考圖，
 /// 由深到淺再帶一個強調色，適合暗色島體。
-pub const PALETTES: [[[u8; 3]; 6]; 13] = [
+pub const PALETTES: [[[u8; 3]; 6]; 17] = [
     // 粉紅 → 薰衣草 → 天空藍（參考圖一，由上往下取樣）。
     [[0xF2,0xB0,0xCC],[0xF7,0xCE,0xE0],[0xE0,0xCE,0xE4],[0xAC,0xD1,0xEE],[0x86,0xC1,0xE9],[0x6C,0xA6,0xD8]],
     // 粉彩彩虹：粉 → 蜜桃 → 檸檬 → 薄荷 → 湖水 → 淺藍（參考圖二）。
@@ -26,10 +26,18 @@ pub const PALETTES: [[[u8; 3]; 6]; 13] = [
     [[0x09,0x0D,0x1A],[0x1B,0x21,0x40],[0x3D,0x4A,0x8C],[0x9A,0xA7,0xE6],[0xE8,0xE6,0xF2],[0xC2,0xF2,0x4A]],
     [[0x0E,0x11,0x13],[0x1E,0x26,0x2B],[0x44,0x56,0x5F],[0x93,0xAA,0xB3],[0xE9,0xEF,0xF0],[0xFF,0x7A,0x5C]],
     [[0x08,0x12,0x1A],[0x12,0x29,0x3B],[0x2C,0x58,0x71],[0x86,0xB3,0xC9],[0xEA,0xF1,0xF4],[0xF2,0xA0,0xA0]],
+    // 落日：暗棗紅 → 橘 → 亮珊瑚紅。
+    [[0x1A,0x0B,0x14],[0x4A,0x14,0x24],[0x8E,0x2B,0x33],[0xDB,0x6A,0x3F],[0xF7,0xB7,0x6B],[0xFF,0x4D,0x6D]],
+    // 極光：深墨綠 → 湖水綠 → 極光紫。
+    [[0x06,0x12,0x18],[0x0E,0x33,0x3A],[0x17,0x63,0x66],[0x4F,0xB8,0xA3],[0xC8,0xF2,0xD8],[0x9B,0x5C,0xFF]],
+    // 玫瑰金：暗玫瑰 → 裸粉 → 香檳金。
+    [[0x1A,0x10,0x12],[0x3B,0x22,0x26],[0x7A,0x4A,0x4F],[0xC9,0x93,0x8E],[0xF6,0xDF,0xCE],[0xE8,0xB5,0x6B]],
+    // 青檸：墨綠 → 橄欖 → 薄荷。
+    [[0x0C,0x12,0x08],[0x22,0x33,0x12],[0x48,0x63,0x22],[0x8F,0xB3,0x4A],[0xE6,0xF5,0xC4],[0x3D,0xE0,0x8A]],
 ];
 
 /// 色盤名稱，設定頁的色塊滑過時顯示。
-pub const PRESET_NAMES: [&str; 13] = [
+pub const PRESET_NAMES: [&str; 17] = [
     "粉紅天空",
     "粉彩彩虹",
     "石墨",
@@ -43,10 +51,26 @@ pub const PRESET_NAMES: [&str; 13] = [
     "鈷藍",
     "霧藍",
     "極地",
+    "落日",
+    "極光",
+    "玫瑰金",
+    "青檸",
 ];
 
 /// 色盤數量。
 pub const PALETTE_COUNT: usize = PALETTES.len();
+
+/// 漸層方向（角度，單位度）：水平、斜向、垂直。
+pub const ANGLES: [(&str, f32); 3] = [("水平", 0.0), ("斜向", 45.0), ("垂直", 90.0)];
+
+/// 把角度夾到最近的一個合法方向，避免設定檔舊值造成怪角度。
+pub fn clamp_angle(angle: f32) -> f32 {
+    ANGLES
+        .iter()
+        .map(|(_, value)| *value)
+        .min_by(|a, b| (a - angle).abs().total_cmp(&(b - angle).abs()))
+        .unwrap_or(0.0)
+}
 
 /// 把色盤序號夾到合法範圍。
 pub fn clamp_preset(preset: usize) -> usize {
@@ -211,30 +235,27 @@ pub(crate) fn readable_text_color(preset: usize, t: f32) -> Color32 {
     )
 }
 
-/// 把 Galley 各 row 的文字網格合併、依頂點水平位置重新上漸層色，並平移到 `pos`。
-///
-/// `shift` 為漸層相位（0..1，會自動取模），拖曳拉桿即連續捲動漸層。
-/// `font_tex_size` 為字形貼圖寬高，Galley 網格的 UV 是貼圖素座標，需除以它來正規化。
-pub fn gradient_text_mesh(
-    pos: Pos2,
-    galley: &egui::Galley,
+/// 漸層網格的共用參數（依文字實際範圍與角度算好）。
+struct GradientParams {
     preset: usize,
-    shift: f32,
+    min_x: f32,
+    min_y: f32,
+    span: f32,
+    dx: f32,
+    dy: f32,
+    phase: f32,
     font_tex_size: [f32; 2],
-) -> Mesh {
-    // 先求文字頂點的實際 x 範圍，讓漸層貼合文字而非整個 Galley 寬度。
-    let mut min_x = f32::INFINITY;
-    let mut max_x = f32::NEG_INFINITY;
-    for row in &galley.rows {
-        for v in &row.visuals.mesh.vertices {
-            min_x = min_x.min(v.pos.x);
-            max_x = max_x.max(v.pos.x);
-        }
-    }
-    let span = (max_x - min_x).max(0.0001);
-    let phase = shift.rem_euclid(1.0);
+}
 
-    let mut out = Mesh::default();
+/// 把 Galley 的文字網格疊到 `out`；`tint` 有值時整層換成該顏色（描邊用）。
+fn append_rows(
+    out: &mut Mesh,
+    galley: &egui::Galley,
+    pos: Pos2,
+    offset: egui::Vec2,
+    tint: Option<Color32>,
+    p: &GradientParams,
+) {
     for row in &galley.rows {
         let src = &row.visuals.mesh;
         if !src.vertices.is_empty() {
@@ -242,26 +263,91 @@ pub fn gradient_text_mesh(
         }
         let base = out.vertices.len() as u32;
         for v in &src.vertices {
-            let local = ((v.pos.x - min_x) / span + phase).rem_euclid(1.0);
-            let mut color = readable_text_color(preset, local);
+            let projected = (v.pos.x - p.min_x) * p.dx + (v.pos.y - p.min_y) * p.dy;
+            let local = (projected / p.span + p.phase).rem_euclid(1.0);
+            let gradient = readable_text_color(p.preset, local);
             // 保留原始頂點的透明度（例如弱音/淡出），只置換色相。
-            color = Color32::from_rgba_unmultiplied(
-                color.r(),
-                color.g(),
-                color.b(),
-                v.color.a(),
-            );
+            let color = match tint {
+                Some(tint) => Color32::from_rgba_unmultiplied(tint.r(), tint.g(), tint.b(), tint.a()),
+                None => Color32::from_rgba_unmultiplied(gradient.r(), gradient.g(), gradient.b(), v.color.a()),
+            };
             out.vertices.push(egui::epaint::Vertex {
-                pos: v.pos + pos.to_vec2(),
+                pos: v.pos + pos.to_vec2() + offset,
                 uv: Pos2::new(
-                    (v.uv.x / font_tex_size[0]).clamp(0.0, 1.0),
-                    (v.uv.y / font_tex_size[1]).clamp(0.0, 1.0),
+                    (v.uv.x / p.font_tex_size[0]).clamp(0.0, 1.0),
+                    (v.uv.y / p.font_tex_size[1]).clamp(0.0, 1.0),
                 ),
                 color,
             });
         }
         out.indices.extend(src.indices.iter().map(|i| i + base));
     }
+}
+
+/// 把 Galley 各 row 的文字網格合併、依方向重新上漸層色，並平移到 `pos`。
+///
+/// `shift` 為漸層相位（0..1，會自動取模），拖曳拉桿即連續捲動漸層。
+/// `angle` 為漸層方向（0 水平、45 斜向、90 垂直）。
+/// `outline` 為真時先鋪一層深色偏移字當描邊，淺色漸層在亮封面上也看得清。
+/// `font_tex_size` 為字形貼圖寬高，Galley 網格的 UV 是貼圖素座標，需除以它來正規化。
+pub fn gradient_text_mesh(
+    pos: Pos2,
+    galley: &egui::Galley,
+    preset: usize,
+    shift: f32,
+    font_tex_size: [f32; 2],
+    angle: f32,
+    outline: bool,
+) -> Mesh {
+    // 先求文字頂點的實際範圍，讓漸層貼合文字而非整個 Galley 寬度。
+    let mut min_x = f32::INFINITY;
+    let mut min_y = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+    for row in &galley.rows {
+        for v in &row.visuals.mesh.vertices {
+            min_x = min_x.min(v.pos.x);
+            max_x = max_x.max(v.pos.x);
+            min_y = min_y.min(v.pos.y);
+            max_y = max_y.max(v.pos.y);
+        }
+    }
+    if !min_x.is_finite() || !min_y.is_finite() {
+        return Mesh::default();
+    }
+    let radians = clamp_angle(angle).to_radians();
+    let (dx, dy) = (radians.cos(), radians.sin());
+    let mut proj_min = f32::INFINITY;
+    let mut proj_max = f32::NEG_INFINITY;
+    for (x, y) in [(min_x, min_y), (max_x, min_y), (min_x, max_y), (max_x, max_y)] {
+        let projected = (x - min_x) * dx + (y - min_y) * dy;
+        proj_min = proj_min.min(projected);
+        proj_max = proj_max.max(projected);
+    }
+    let params = GradientParams {
+        preset,
+        min_x,
+        min_y,
+        span: (proj_max - proj_min).max(0.0001),
+        dx,
+        dy,
+        phase: shift.rem_euclid(1.0),
+        font_tex_size,
+    };
+    let mut out = Mesh::default();
+    if outline {
+        // 四方向各偏移 1 像素，疊出均勻的細描邊。
+        let rim = Color32::from_black_alpha(170);
+        for offset in [
+            egui::vec2(-1.0, 0.0),
+            egui::vec2(1.0, 0.0),
+            egui::vec2(0.0, -1.0),
+            egui::vec2(0.0, 1.0),
+        ] {
+            append_rows(&mut out, galley, pos, offset, Some(rim), &params);
+        }
+    }
+    append_rows(&mut out, galley, pos, egui::Vec2::ZERO, None, &params);
     out
 }
 
@@ -271,7 +357,7 @@ mod tests {
 
     #[test]
     fn palette_count_covers_pastel_and_dark_sets() {
-        assert_eq!(PALETTE_COUNT, 13);
+        assert_eq!(PALETTE_COUNT, 17);
         assert_eq!(PALETTES.len(), PRESET_NAMES.len());
         // 前兩組是使用者提供的粉彩參考圖，三通道都偏亮。
         for palette in &PALETTES[..2] {
@@ -279,7 +365,7 @@ mod tests {
                 assert!(stop.iter().map(|c| *c as u16).sum::<u16>() > 3 * 120);
             }
         }
-        // 後 11 組由深到淺：第一個停點一定比最後一個暗。
+        // 其餘各組由深到淺：第一個停點一定比最後一個暗。
         for palette in &PALETTES[2..] {
             let dark: u16 = palette[0].iter().map(|c| *c as u16).sum();
             let light: u16 = palette[5].iter().map(|c| *c as u16).sum();
@@ -290,9 +376,9 @@ mod tests {
     #[test]
     fn clamp_preset_stays_in_range() {
         assert_eq!(clamp_preset(0), 0);
-        assert_eq!(clamp_preset(12), 12);
-        assert_eq!(clamp_preset(99), 12);
-        assert_eq!(clamp_preset(usize::MAX), 12);
+        assert_eq!(clamp_preset(16), 16);
+        assert_eq!(clamp_preset(99), 16);
+        assert_eq!(clamp_preset(usize::MAX), 16);
     }
 
     #[test]

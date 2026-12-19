@@ -133,6 +133,7 @@ pub mod smtc;
 pub mod browser_media;
 pub mod music_volume;
 pub mod theme;
+pub mod timer;
 pub mod settings_theme;
 mod power_ui;
 mod updates;

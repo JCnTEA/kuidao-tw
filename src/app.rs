@@ -42,6 +42,7 @@ pub const BLUETOOTH_PAGE: usize = 10;
 pub const GAME_PAGE: usize = 11;
 /// 電量頁：手機、耳機、滑鼠、鍵盤等會回報電量的裝置。
 pub const POWER_PAGE: usize = 12;
+pub const TIMER_PAGE: usize = 13;
 pub(crate) const WEATHER_H: f32 = 232.0;
 pub(crate) const CALENDAR_H: f32 = 216.0;
 pub(crate) const GAME_H: f32 = 204.0;
@@ -88,12 +89,12 @@ fn pill_shadow(painter:&egui::Painter,rect:Rect,radius:f32,strength:f32){
         painter.rect_filled(r,radius+grow*0.8,Color32::from_black_alpha((255.0*a*strength) as u8));
     }
 }
-pub(crate) const PAGE_NAMES: [&str; 13] = ["音樂", "專注", "健康", "置物架", "待辦", "信箱與行程", "AI 額度", "行程", "天氣", "系統性能", "無線裝置", "遊戲", "電量"];
+pub(crate) const PAGE_NAMES: [&str; 14] = ["音樂", "專注", "健康", "置物架", "待辦", "信箱與行程", "AI 額度", "行程", "天氣", "系統性能", "無線裝置", "遊戲", "電量", "計時器"];
 pub(crate) const PAGE_SHORTCUT_KEYS: [&str; PAGE_NAMES.len()] = [
     "music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather",
-    "performance", "wireless", "games", "power",
+    "performance", "wireless", "games", "power", "timer",
 ];
-pub(crate) const PAGE_SETTINGS_TABS: [usize; 13] = [1,2,3,5,4,7,11,8,12,15,crate::extras::SETTINGS_TAB_WIRELESS,crate::extras::SETTINGS_TAB_PAGES,crate::extras::SETTINGS_TAB_PAGES];
+pub(crate) const PAGE_SETTINGS_TABS: [usize; 14] = [1,2,3,5,4,7,11,8,12,15,crate::extras::SETTINGS_TAB_WIRELESS,crate::extras::SETTINGS_TAB_PAGES,crate::extras::SETTINGS_TAB_PAGES,2];
 
 // ---------- 動效參數 ----------
 /// 懸停意圖緩衝：光標停留這麼久才真正展開（期間藥丸輕微脹大作為反饋），防誤觸。
@@ -1016,6 +1017,8 @@ pub struct App {
 
     // 專注
     pub(crate) pomo: Pomo,
+    /// 計時器（碼錶／倒數／日期），原生模組。
+    pub(crate) timer: crate::timer::Timer,
     pub(crate) settings_editing: bool,
     pub(crate) ring_shown: Spring,
     pub(crate) reset_spin: Spring,
@@ -1279,7 +1282,8 @@ impl App {
                 phase: Phase::Focus, remaining: focus_seconds, running: false,
                 #[cfg(feature="sdk-js")]
                 configured_minutes: (focus_seconds/60.0).round() as u32,
-            }, settings_editing:false,
+            },
+            timer: crate::timer::Timer::load(), settings_editing:false,
             ring_shown: Spring::new(1.0, 160.0, 0.95),
             reset_spin: Spring::new(0.0, 160.0, 0.82),
             adding: false,
@@ -2129,6 +2133,11 @@ impl App {
     }
 
     /// 目前這一頁是不是內建的倒數計時頁；那一頁本身就有一個計時，番茄鐘的常駐倒數先讓位。
+    /// 收起狀態是否要在島上露出計時器一格。
+    pub(crate) fn timer_bar_visible(&self) -> bool {
+        self.module_on(TIMER_PAGE) && self.timer.active(crate::timer::now_epoch())
+    }
+
     pub(crate) fn showing_countdown_page(&self) -> bool {
         #[cfg(feature="sdk-js")]
         { self.page.checked_sub(PAGE_NAMES.len())
@@ -2376,7 +2385,8 @@ impl App {
                 else {"間奏"}
             } else {self.media.title.trim()};
         let translation=current.and_then(|(index,_)|self.ly.translation_lines.get(index)).map(|text|text.trim()).filter(|text|!text.is_empty());
-        let ink=if current.is_some()||title{theme::WHITE}else{theme::GRAY};
+        // 沒有當前歌詞（前奏／間奏／純歌名）一律白字，和歌詞同一種字色。
+        let ink=theme::WHITE;
         let layout=|text:String| {
             // 維語等從右往左的歌詞：先按閱讀順序分行再逐行轉換，否則折行後第一行會是句子的結尾（#200）。
             let font=theme::font(if translation.is_some(){10.5}else{11.0},W::Semibold);
@@ -2613,7 +2623,7 @@ impl App {
         self.update_media(env,&ctx);
         let bell=self.notification_bell().is_some()&&!self.compact_notices();
         self.resident_power=(env.battery,env.charging);
-        let mut layout=Layout::new(self.settings.show_battery&&env.battery.is_some(),self.quota_bar_indices().len(),self.media.is_music()&&!bell,self.pomo.running&&!self.showing_countdown_page(),bell,self.pet_enabled(),self.weather_pill().is_some());
+        let mut layout=Layout::new(self.settings.show_battery&&env.battery.is_some(),self.quota_bar_indices().len(),self.media.is_music()&&!bell,(self.pomo.running&&!self.showing_countdown_page())||self.timer_bar_visible(),bell,self.pet_enabled(),self.weather_pill().is_some());
         let performance_bar=self.performance_on_bar();
         let performance_visible=!env.fullscreen_hidden && !env.screen_locked &&
             (if self.open {self.page==PERFORMANCE_PAGE} else {performance_bar && self.notice.is_none() && !self.island_lyrics_active()});
@@ -4140,10 +4150,10 @@ impl App {
                 c.painter.add(egui::Shape::Mesh(std::sync::Arc::new(mesh)));
             } else if self.settings.lyric_gradient {
                 let font_tex_size=c.painter.ctx().fonts(|f|{let img=f.image();[img.width() as f32,img.height() as f32]});
-                let mesh=crate::lyric_gradient::gradient_text_mesh(position,&galley,self.settings.lyric_gradient_preset,self.settings.lyric_gradient_shift,font_tex_size);
+                let mesh=crate::lyric_gradient::gradient_text_mesh(position,&galley,self.settings.lyric_gradient_preset,self.settings.lyric_gradient_shift,font_tex_size,self.settings.lyric_gradient_angle,self.settings.lyric_gradient_outline);
                 c.painter.add(egui::Shape::Mesh(std::sync::Arc::new(mesh)));
             } else {
-                c.painter.galley(position,galley,if lyric.is_some(){theme::WHITE}else{theme::GRAY});
+                c.painter.galley(position,galley,theme::WHITE);
             }
             if let Some(sub)=sub{c.painter.galley(c.pos(left+content_width-LYRIC_BAR_W/2.0,sub_y),sub,Color32::from_white_alpha(175));}
             paint::playback_bars(&c,left+content_width-21.0,center_y,self.t,self.media.playing,theme::WHITE);
@@ -4325,6 +4335,15 @@ impl App {
         if self.pomo.running && compact_alpha>0.004 {
             if let Some(x)=layout.x[bar::FOCUS] {
                 crate::focus_bar::draw(&base.faded(compact_alpha),local_cx+x,15.0,self.t,&self.pomo,self.phase_secs(self.pomo.phase),false);
+            }
+        } else if self.timer_bar_visible() && compact_alpha>0.004 {
+            if let Some(x)=layout.x[bar::FOCUS] {
+                let pill=base.faded(compact_alpha);
+                let progress=self.timer.progress(crate::timer::now_epoch());
+                let accent=if self.timer.mode==crate::timer::Mode::Countdown {theme::RED_TOP}else{theme::CYAN};
+                pill.ring(local_cx+x-22.0,15.0,6.0,1.6,Color32::from_white_alpha(60));
+                pill.arc(local_cx+x-22.0,15.0,6.0,-std::f32::consts::FRAC_PI_2,-std::f32::consts::FRAC_PI_2+std::f32::consts::TAU*progress.max(0.06),1.6,accent);
+                pill.text(local_cx+x+8.0,19.5,&self.timer.compact(crate::timer::now_epoch()),11.0,W::Bold,theme::WHITE,H::Center);
             }
         }
     }
@@ -4530,6 +4549,7 @@ impl App {
             BLUETOOTH_PAGE => ("無線", "裝置", theme::CYAN),
             GAME_PAGE => ("遊戲", "庫", theme::SOFT_GREEN),
             POWER_PAGE => ("電量", "裝置", theme::GREEN),
+            TIMER_PAGE => ("計時", "器", theme::CYAN),
             _ => ("島仔", "設定", theme::WHITE),
         };
         let wa = c.text(15.0, base, a, size::TITLE, W::Bold, theme::WHITE, H::Left);
@@ -4717,6 +4737,7 @@ impl App {
             BLUETOOTH_PAGE => self.page_wireless(c,env),
             GAME_PAGE => self.page_games(c),
             POWER_PAGE => self.page_power(c, env),
+            TIMER_PAGE => self.page_timer(c, header, env),
             CALENDAR_PAGE => self.page_calendar(c,header,env),
             _ => self.page_settings(c),
         }
@@ -4797,6 +4818,18 @@ impl App {
                 self.pomo.running = false;
                 self.alert("專注計時", format!("該{}了", next.label()), 1, true);
             }
+        }
+        // 計時器：碼錶／倒數照實際時間推進，日期模式比對目標時刻；到點只提醒一次。
+        if self.timer.running && !self.module_on(TIMER_PAGE) {self.timer.running=false;}
+        if self.timer.advance(elapsed as f64) {
+            let text = self.timer.end_text.clone();
+            self.alert("計時器", text, 1, true);
+            self.timer.save();
+        }
+        if self.timer.date_due(crate::timer::now_epoch()) {
+            let text = self.timer.end_text.clone();
+            self.alert("計時器", text, 1, true);
+            self.timer.save();
         }
         self.ring_shown.target = (self.pomo.remaining / self.phase_secs(self.pomo.phase)).clamp(0.0, 1.0);
         self.ring_shown.step(dt);

@@ -2805,6 +2805,20 @@ pub(crate) fn lyric_gradient_editor(ui: &mut egui::Ui, settings: &mut crate::mod
             }
             settings.lyric_gradient_hint = false;
         }
+        // 漸層方向：三檔，直接看得出來。
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            for (label, angle) in crate::lyric_gradient::ANGLES {
+                let selected = crate::lyric_gradient::clamp_angle(settings.lyric_gradient_angle) == angle;
+                if ui.selectable_label(selected, label).clicked() {
+                    settings.lyric_gradient_angle = angle;
+                }
+            }
+            ui.add_space(6.0);
+            ui.checkbox(&mut settings.lyric_gradient_outline, "文字描邊");
+        });
+        settings_hint(ui, "描邊讓淺色漸層在亮色封面上也讀得清楚。");
         // 引導：首次使用提示一次，開始拖曳或選色後自動關閉。
         if settings.lyric_gradient_hint {
             settings_hint(
@@ -4742,6 +4756,27 @@ impl App {
                                 ui.separator();
                                 setting_number(ui,"休息",&mut self.settings.rest_minutes,1,60," 分鐘",1.0);
                                 settings_hint(ui,"調整後從下一階段開始生效。");
+                            });
+                        });
+                        ui.add_space(12.0);
+                        let on=self.settings_feature_header(ui,crate::app::TIMER_PAGE,"計時器",|_,_|{});
+                        ui.add_enabled_ui(on,|ui|{
+                            settings_card(ui,|ui|{
+                                let mut minutes=(self.timer.duration/60.0).round().max(1.0) as u32;
+                                if setting_number(ui,"倒數時長",&mut minutes,1,1440," 分鐘",1.0) {
+                                    self.timer.duration=(minutes as f64*60.0).clamp(crate::timer::MIN_DURATION,crate::timer::MAX_DURATION);
+                                    self.timer.save();
+                                }
+                                ui.separator();
+                                settings_control_row(ui,"到點文字",80.0,|ui|{
+                                    let field=ui.add_sized([160.0,26.0],egui::TextEdit::singleline(&mut self.timer.end_text).hint_text("時間到"));
+                                    if field.lost_focus() {
+                                        if self.timer.end_text.trim().is_empty() {self.timer.end_text="時間到".into();}
+                                        self.timer.save();
+                                    }
+                                    field
+                                });
+                                settings_hint(ui,"島上「計時器」頁可切換碼錶、倒數與指定日期；倒數結束會提醒一次。");
                             });
                         });
                         ui.add_space(12.0);

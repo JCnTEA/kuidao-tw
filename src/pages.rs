@@ -506,6 +506,148 @@ impl App {
         }
     }
 
+    // ================= 計時器（原生，不再走插件） =================
+    pub(crate) fn page_timer(&mut self, c: &Card, header: &Card, _env: &Env) {
+        use crate::timer::Mode;
+        let now = crate::timer::now_epoch();
+        if header
+            .hit(326.0, 4.0, 46.0, 24.0, "timer-settings")
+            .on_hover_text("計時器設定")
+            .clicked()
+        {
+            self.open_settings_category(2);
+        }
+        // 模式切換：碼錶／倒數／日期。
+        for (index, mode) in Mode::ALL.iter().enumerate() {
+            let x = 150.0 + index as f32 * 58.0;
+            let selected = self.timer.mode == *mode;
+            let (response, button) = capsule(
+                c,
+                x,
+                8.0,
+                54.0,
+                21.0,
+                match index {
+                    0 => "timer-mode-0",
+                    1 => "timer-mode-1",
+                    _ => "timer-mode-2",
+                },
+                if selected { mix(theme::BTN, theme::WHITE, 0.12) } else { theme::BTN },
+                theme::BTN_HOVER,
+            );
+            button.text(
+                x + 27.0,
+                22.5,
+                mode.label(),
+                10.0,
+                W::Semibold,
+                if selected { theme::WHITE } else { theme::GRAY },
+                H::Center,
+            );
+            if response.clicked() && !selected {
+                self.timer.mode = *mode;
+                self.timer.running = false;
+                self.timer.finished = false;
+                self.timer.save();
+            }
+        }
+
+        let (rx, ry, rr) = (79.0, 84.0, 33.0);
+        let progress = self.timer.progress(now);
+        let accent = match self.timer.mode {
+            Mode::Stopwatch => theme::CYAN,
+            Mode::Countdown => theme::RED_TOP,
+            Mode::Date => theme::SOFT_GREEN,
+        };
+        c.ring(rx, ry, rr, 7.0, Color32::from_rgb(40, 40, 44));
+        if progress > 0.001 {
+            // 進度弧：倒數是剩餘比例，碼錶是這一圈的比例。
+            let steps = (120.0 * progress).ceil().max(2.0) as usize;
+            let a0 = -FRAC_PI_2;
+            let mut prev = (rx + rr * a0.cos(), ry + rr * a0.sin());
+            for i in 1..=steps {
+                let a = a0 + TAU * progress * i as f32 / steps as f32;
+                let next = (rx + rr * a.cos(), ry + rr * a.sin());
+                let t = ((prev.1 + next.1) * 0.5 - (ry - rr)) / (2.0 * rr);
+                c.seg(prev, next, 7.0, mix(accent, theme::WHITE, t.clamp(0.0, 1.0) * 0.35));
+                prev = next;
+            }
+            c.circle(prev.0, prev.1, 3.5, accent);
+        }
+        let hand = match self.timer.mode {
+            Mode::Stopwatch => (self.timer.elapsed as f32 * TAU / 60.0) % TAU,
+            Mode::Countdown => -TAU * progress,
+            Mode::Date => -TAU * progress,
+        };
+        paint::stopwatch(&c.scaled(rx, ry, 1.35), rx, ry + 0.5, 15.0, hand, theme::WHITE);
+
+        let shown = self.timer.display(now);
+        c.text(264.0, 80.0, &shown, size::HERO, W::Bold, theme::WHITE, H::Center);
+        let sub = match self.timer.mode {
+            Mode::Stopwatch => if self.timer.running { "計時中".to_string() } else { "碼錶".to_string() },
+            Mode::Countdown => {
+                let minutes = (self.timer.duration / 60.0).round().max(0.0);
+                format!("倒數 {minutes} 分")
+            }
+            Mode::Date => {
+                if self.timer.target <= 0.0 {
+                    "尚未指定日期".to_string()
+                } else {
+                    let target = chrono::DateTime::from_timestamp(self.timer.target as i64, 0)
+                        .map(|t| t.with_timezone(&chrono::Local).format("%m/%d %H:%M").to_string())
+                        .unwrap_or_default();
+                    format!("到 {target}")
+                }
+            }
+        };
+        c.text(264.0, 98.0, &sub, size::SMALL, W::Regular, theme::GRAY, H::Center);
+
+        if self.timer.mode != Mode::Date {
+            let run = c
+                .ui
+                .ctx()
+                .animate_bool_with_time(egui::Id::new("timer-run"), self.timer.running, 0.25);
+            let (button, inner) = capsule(c, 148.0, 112.0, 86.0, 24.0, "timer-start", theme::RED, Color32::from_rgb(255, 82, 98));
+            paint::play_pause(&inner, 191.0, 124.0, 10.5, run, theme::WHITE);
+            let button = button.on_hover_text(if self.timer.running { "暫停" } else { "開始" });
+            if button.clicked() {
+                self.timer.start_stop();
+                self.timer.save();
+            }
+        }
+        let (reset, reset_inner) = capsule(c, 242.0, 112.0, 64.0, 24.0, "timer-reset", theme::BTN, theme::BTN_HOVER);
+        reset_inner.text(274.0, 126.5, "歸零", 10.5, W::Semibold, theme::WHITE, H::Center);
+        if reset.clicked() {
+            self.timer.reset();
+            self.timer.save();
+        }
+        // 倒數／日期模式右側的微調鍵。
+        let nudges: [(&str, &str, f64); 2] = if self.timer.mode == Mode::Date {
+            [("-1天", "timer-minus", -1.0), ("+1天", "timer-plus", 1.0)]
+        } else {
+            [("-1分", "timer-minus", -1.0), ("+1分", "timer-plus", 1.0)]
+        };
+        for (index, (label, id, amount)) in nudges.iter().enumerate() {
+            let x = 314.0 + index as f32 * 36.0;
+            let (response, inner) = capsule(c, x, 112.0, 32.0, 24.0, id, theme::BTN, theme::BTN_HOVER);
+            inner.text(x + 16.0, 126.0, label, 9.5, W::Semibold, theme::GRAY, H::Center);
+            if response.clicked() {
+                if self.timer.mode == Mode::Date {
+                    self.timer.nudge_days(*amount, now);
+                } else {
+                    self.timer.nudge_minutes(*amount);
+                }
+                self.timer.save();
+            }
+        }
+        if self.timer.mode == Mode::Date && self.timer.target <= 0.0 {
+            if header.hit(314.0, 70.0, 68.0, 22.0, "timer-set-date").clicked() {
+                self.timer.target = now + crate::timer::DEFAULT_DATE_DAYS * 86_400.0;
+                self.timer.save();
+            }
+        }
+    }
+
     fn set_phase(&mut self, ph: Phase) {
         if self.pomo.phase==ph {return;}
         self.pomo.phase = ph;

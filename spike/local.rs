@@ -1495,6 +1495,14 @@ impl LocalPlugins {
             .is_some_and(|record| record.package.is_some())
     }
     /// 已安裝插件的版本號；沒有可讀的包時回傳 None。
+    /// 移除已安裝的插件（資料一併清掉）；主要給內建插件退場用。
+    pub(crate) fn remove_installed(&mut self, id: &str) -> bool {
+        if self.installed_version(id).is_none() {
+            return false;
+        }
+        self.uninstall(id, false).is_ok()
+    }
+
     pub(crate) fn installed_version(&self, id: &str) -> Option<&str> {
         self.records
             .get(id)
