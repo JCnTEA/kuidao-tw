@@ -2350,7 +2350,14 @@ impl App {
         self.settings.island_lyrics && self.settings.visible_pages[0] && self.media.is_music() && self.media.playing
             && !self.browser_minimal_active
     }
+    /// 計時器到點的通知：島上改畫時鐘、也優先蓋過歌詞，
+    /// 免得只閃一顆小鈴鐺看不出是計時結束。
+    pub(crate) fn timer_notice(&self)->bool {
+        self.notice.as_ref().is_some_and(|a|a.timer())
+    }
+
     pub(crate) fn compact_notices(&self)->bool {
+        if self.timer_notice() {return false;}
         #[cfg(windows)]
         if self.notice.as_ref().is_some_and(|a| matches!(a.source, crate::extras::AlertSource::Plugin { .. })) {
             return false;
@@ -4323,9 +4330,17 @@ impl App {
         }
         if !self.compact_notices()&&p<0.1 {
             if let (Some(at),Some(x))=(self.notification_bell(),layout.x[bar::BELL]){
-                let x=local_cx+x;paint::bell(&base.scaled(x,14.0,1.2),x,14.0,theme::WHITE,paint::bell_swing(self.t-at));
-                base.circle(x+4.0,9.5,2.0,Color32::from_rgb(255,72,72));
-                if self.module_on(MAIL_PAGE)&&base.hit(x-14.0,3.0,28.0,25.0,"bell-mail").clicked(){self.show_page(MAIL_PAGE);}
+                let x=local_cx+x;
+                if self.timer_notice() {
+                    // 計時器到點：換成時鐘，點一下直接進計時器頁。
+                    paint::clock_icon(&base.scaled(x,14.0,1.15),x,14.0,7.4,theme::WHITE);
+                    base.circle(x+5.5,8.5,2.2,Color32::from_rgb(255,72,72));
+                    if base.hit(x-14.0,2.0,28.0,26.0,"bell-timer").clicked(){self.show_page(TIMER_PAGE);}
+                } else {
+                    paint::bell(&base.scaled(x,14.0,1.2),x,14.0,theme::WHITE,paint::bell_swing(self.t-at));
+                    base.circle(x+4.0,9.5,2.0,Color32::from_rgb(255,72,72));
+                    if self.module_on(MAIL_PAGE)&&base.hit(x-14.0,3.0,28.0,25.0,"bell-mail").clicked(){self.show_page(MAIL_PAGE);}
+                }
             }
         }
         if compact_alpha>0.004 {
@@ -4358,10 +4373,14 @@ impl App {
             if let Some(x)=layout.x[bar::FOCUS] {
                 let pill=base.faded(compact_alpha);
                 let progress=self.timer.progress(crate::timer::now_epoch());
-                let accent=if self.timer.mode==crate::timer::Mode::Countdown {theme::RED_TOP}else{theme::CYAN};
+                let finished=self.timer.finished;
+                let accent=if finished||self.timer.mode==crate::timer::Mode::Countdown {theme::RED_TOP}else{theme::CYAN};
                 pill.ring(local_cx+x-22.0,15.0,6.0,1.6,Color32::from_white_alpha(60));
                 pill.arc(local_cx+x-22.0,15.0,6.0,-std::f32::consts::FRAC_PI_2,-std::f32::consts::FRAC_PI_2+std::f32::consts::TAU*progress.max(0.06),1.6,accent);
-                pill.text(local_cx+x+8.0,19.5,&self.timer.compact(crate::timer::now_epoch()),11.0,W::Bold,theme::WHITE,H::Center);
+                // 到點就把數字換成設定的到點文字（預設「時間到」），比停在 00:00 清楚。
+                let label=if finished {self.timer.end_text.clone()} else {self.timer.compact(crate::timer::now_epoch())};
+                pill.text(local_cx+x+8.0,19.5,&label,11.0,W::Bold,if finished {theme::RED_TOP}else{theme::WHITE},H::Center);
+                if pill.hit(local_cx+x-32.0,4.0,64.0,22.0,"timer-pill").clicked(){self.show_page(TIMER_PAGE);}
             }
         }
     }
@@ -4841,13 +4860,13 @@ impl App {
         if self.timer.running && !self.module_on(TIMER_PAGE) {self.timer.running=false;}
         if self.timer.advance(elapsed as f64) {
             let text = self.timer.end_text.clone();
-            self.alert("計時器", text, 1, true);
+            self.alert("計時器", text, TIMER_PAGE, true);
             self.timer_chime();
             self.timer.save();
         }
         if self.timer.date_due(crate::timer::now_epoch()) {
             let text = self.timer.end_text.clone();
-            self.alert("計時器", text, 1, true);
+            self.alert("計時器", text, TIMER_PAGE, true);
             self.timer_chime();
             self.timer.save();
         }

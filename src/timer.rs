@@ -313,8 +313,14 @@ impl Timer {
     /// 現在是否該在島上露出一格（收起狀態用）。
     pub fn active(&self, now: f64) -> bool {
         match self.mode {
-            Mode::Stopwatch | Mode::Countdown => self.running,
-            Mode::Date => self.target > 0.0 && self.target - now > 0.0 && self.target - now < 30.0 * 86_400.0,
+            // 到點後仍留一格，島上才看得到「時間到」，按歸零或重新開始才收起來。
+            Mode::Stopwatch | Mode::Countdown => self.running || self.finished,
+            Mode::Date => {
+                if self.finished {
+                    return true;
+                }
+                self.target > 0.0 && self.target - now > 0.0 && self.target - now < 30.0 * 86_400.0
+            }
         }
     }
 }
@@ -348,6 +354,9 @@ mod tests {
         assert!(!timer.running);
         assert!(!timer.advance(1.0), "到點只能提醒一次");
         assert_eq!(timer.display(0.0), "00:00");
+        assert!(timer.active(0.0), "到點後島上仍要留一格顯示到點文字");
+        timer.reset();
+        assert!(!timer.active(0.0), "歸零後收起");
     }
 
     #[test]

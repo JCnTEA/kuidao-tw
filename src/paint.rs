@@ -928,6 +928,15 @@ pub fn bell(c: &Card, x: f32, y: f32, color: Color32, angle:f32) {
     c.circle(clapper.0,clapper.1,1.2,color);
 }
 
+/// 時鐘圖示：外圈、時針與分針。計時器到點的通知用它取代鈴鐺。
+pub fn clock_icon(c: &Card, x: f32, y: f32, r: f32, color: Color32) {
+    c.ring(x, y, r, (r * 0.20).max(1.2), color);
+    c.seg((x, y), (x, y - r * 0.55), (r * 0.16).max(1.1), color);
+    let (sin, cos) = 0.52f32.sin_cos();
+    c.seg((x, y), (x + r * 0.52 * sin, y - r * 0.52 * cos), (r * 0.16).max(1.1), color);
+    c.circle(x, y, (r * 0.13).max(0.9), color);
+}
+
 pub fn gear(c: &Card, x: f32, y: f32, color: Color32) {
     let points=(0..64).map(|i|{
         let angle=i as f32*TAU/64.0;

@@ -661,6 +661,7 @@ impl App {
             inner.text(191.0, 126.0, "設定日期", 10.5, W::Semibold, theme::WHITE, H::Center);
             if set_date.clicked() {
                 self.timer.target = now + crate::timer::DEFAULT_DATE_DAYS * 86_400.0;
+                self.timer.finished = false;
                 self.timer.save();
             }
         }

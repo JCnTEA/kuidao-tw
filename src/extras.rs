@@ -109,6 +109,10 @@ pub(crate) struct Alert {
     pub unread: Option<crate::app::Unread>,
 }
 impl Alert {
+    /// 計時器到點（倒數歸零、指定日期）：島上改用時鐘圖示，不用一般鈴鐺。
+    pub(crate) fn timer(&self) -> bool {
+        self.source == AlertSource::Internal && self.title == "計時器"
+    }
     pub(crate) fn health(&self) -> Option<HealthReminder> {
         if self.source != AlertSource::Internal {
             return None;
@@ -258,6 +262,10 @@ pub(crate) fn messenger_icon(c: &Card, x: f32, y: f32, source: crate::app::Messe
 fn notice_icon(c: &Card, x: f32, y: f32, a: &Alert) {
     if a.source != AlertSource::Internal {
         crate::paint::bell(c, x, y, theme::WHITE, 0.0);
+        return;
+    }
+    if a.timer() {
+        crate::paint::clock_icon(c, x, y, 9.5, theme::WHITE);
         return;
     }
     match a.title.as_str() {
@@ -550,13 +558,15 @@ impl App {
                 | "已切換電池供電"
                 | "藍牙裝置"
         );
+        // 計時器到點要停久一點，使用者可能正在做別的事。
+        let timer = title == "計時器";
         let a = Alert {
             source: AlertSource::Internal,
             title,
             body: body.into(),
             page,
             at: self.t,
-            duration: if transient { 2.5 } else { 8.0 },
+            duration: if transient { 2.5 } else if timer { 12.0 } else { 8.0 },
             bluetooth: None,
             meeting: None,
             unread: None,
@@ -1319,6 +1329,7 @@ impl App {
             let is_sit = a.health() == Some(HealthReminder::Sit);
             let is_water = a.health() == Some(HealthReminder::Water);
             let is_focus = a.page == 1;
+            let is_timer = a.timer();
             let is_power = a.title == "電量偏低";
             notice_icon(&nc, 22.0, 22.0, a);
             let max = if is_water || is_sit { 125.0 } else { 195.0 };
@@ -1357,16 +1368,23 @@ impl App {
                     self.drink_water();
                 }
             } else {
-                let label = if is_focus {
+                let label = if is_timer {
+                    "查看計時"
+                } else if is_focus {
                     "開始"
                 } else if is_power {
                     "知道了"
                 } else {
                     "檢視"
                 };
-                if notice_button(&nc, 257.0, 12.0, 60.0, label, "notice-action") {
+                let (button_x, button_w) = if is_timer { (249.0, 68.0) } else { (257.0, 60.0) };
+                if notice_button(&nc, button_x, 12.0, button_w, label, "notice-action") {
                     self.notice = None;
                     if is_power {
+                        return;
+                    }
+                    if is_timer {
+                        self.show_page(crate::app::TIMER_PAGE);
                         return;
                     }
                     if is_focus {
