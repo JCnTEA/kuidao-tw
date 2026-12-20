@@ -20,7 +20,7 @@ fn apply_multiline_draft(status: &mut PluginStatus, form: &Values) {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash, Serialize, Deserialize)]
 pub(super) enum EventName {
     #[serde(rename = "focus.finished")]
     FocusFinished,

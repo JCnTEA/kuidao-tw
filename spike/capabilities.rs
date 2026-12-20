@@ -71,6 +71,22 @@ pub(super) const CAPABILITIES: &[Capability] = &[
     },
 ];
 
+/// 上游已經開放、鬼島還沒接上的能力：錯誤訊息要說清楚缺的是什麼，
+/// 而不是只丟一句「不支援能力」讓使用者自己猜。
+const UNSUPPORTED: &[(&str, &str)] = &[
+    ("apps.launch", "啟動程式"),
+    ("browser.open", "開啟瀏覽器"),
+    ("codex.tasks", "Codex 任務"),
+    ("file.drop", "拖放檔案"),
+    ("input.state", "輸入狀態"),
+    ("mail.view", "信箱檢視"),
+    ("navigation.goto", "頁面跳轉"),
+    ("quota.read", "讀取額度"),
+    ("selection.read", "讀取選取文字"),
+    ("appearance.christmas", "聖誕主題"),
+    ("appearance.lyrics", "歌詞樣式"),
+];
+
 /// 腳本插件可以選的歸屬，以及這個歸屬至少要帶哪種輸出（設置放在那裡，總得在那裡看得到東西）。
 pub(super) const SCRIPT_OWNERS: &[(&str, &[Surface])] = &[
     ("tasks", &[Surface::TasksCard]),
@@ -100,7 +116,12 @@ pub(super) fn check(runtime: &str, owner: &str, names: &[String]) -> Result<Vec<
     let mut exclusive = None;
     for name in names {
         let Some(capability) = find(name) else {
-            return Err(format!("當前版本不支援能力「{name}」"));
+            return Err(match UNSUPPORTED.iter().find(|(key, _)| key == name) {
+                Some((_, label)) => format!(
+                    "這個插件用到鬼島還沒支援的能力「{label}」（{name}），請等鬼島更新，或改用不含這項能力的版本"
+                ),
+                None => format!("當前版本不支援能力「{name}」"),
+            });
         };
         if !seen.insert(name.as_str()) {
             return Err(format!("能力「{name}」重複聲明"));
@@ -175,6 +196,16 @@ mod tests {
             ("assets", "wireless", &["wireless.receivers"]),
         ] {
             assert!(check(runtime, owner, &names(list)).is_ok(), "{owner} {list:?}");
+        }
+    }
+
+    #[test]
+    fn upstream_only_capabilities_name_the_feature() {
+        for (name, label) in [("browser.open", "開啟瀏覽器"), ("appearance.lyrics", "歌詞樣式")] {
+            let error = check("js", "status", &names(&[name])).unwrap_err();
+            assert!(error.contains(label), "{name} 應說明是哪項功能：{error}");
+            assert!(error.contains(name), "{name} 應帶出原始能力名：{error}");
+            assert!(error.contains("鬼島還沒支援"), "{name} 應說明版本落後：{error}");
         }
     }
 

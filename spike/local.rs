@@ -71,6 +71,60 @@ const SCRIPT_SOURCE_LIMIT: u64 = 256 * 1024;
 const BACKDROP_PERMISSION: &str = "screen.backdrop";
 const SOURCE_PERMISSION: &str = "source.read";
 const API_VERSION: u32 = 1;
+/// 上游新版清單新增、鬼島還沒接上的欄位：安裝時直接講清楚缺哪一項，
+/// 不讓使用者看到 serde 的英文 unknown field 訊息。
+const UNSUPPORTED_FIELDS: &[(&str, &str)] = &[
+    ("settingsInfo", "設定分區說明"),
+    ("writeSources", "寫入資料源"),
+    ("loopbackBearer", "本機資料源憑證"),
+    ("loopbackDefaultUrl", "本機資料源預設位址"),
+    ("sourceFileOptional", "可省略的檔案來源"),
+    ("keyboardKeys", "鍵盤快捷鍵"),
+    ("fileDrop", "檔案拖放"),
+];
+/// 清單目前認得的欄位；其餘一律當成「較新版本才有的東西」，不讓 serde 的英文錯誤冒出來。
+const KNOWN_FIELDS: &[&str] = &[
+    "id", "name", "titleAccent", "author", "version", "api", "runtime", "entry", "cover",
+    "owner", "capabilities", "dataVersion", "permissions", "network", "attribution", "settings",
+    "refreshSeconds", "material", "statusLayout", "navigationIcon", "events", "data", "timezones",
+];
+
+/// 上游有、鬼島尚未開放的訂閱事件。
+const UNSUPPORTED_EVENTS: &[(&str, &str)] = &[
+    ("device.use", "裝置使用"),
+    ("keyboard.key", "鍵盤按鍵"),
+    ("selection.triggered", "選取文字"),
+];
+
+/// 清單裡出現鬼島還沒支援的欄位或事件時，換成看得懂的說明。
+fn reject_unsupported(contents: &str) -> Result<()> {
+    let Ok(value) = serde_json::from_str::<Value>(contents) else {
+        return Ok(());
+    };
+    if let Some(object) = value.as_object() {
+        for (field, label) in UNSUPPORTED_FIELDS {
+            if object.contains_key(*field) {
+                return Err(fail(&format!(
+                    "這個插件用到鬼島還沒支援的功能「{label}」（{field}），請等鬼島更新，或改用不含這項功能的版本"
+                )));
+            }
+        }
+        if let Some(unknown) = object.keys().find(|key| !KNOWN_FIELDS.contains(&key.as_str())) {
+            return Err(fail(&format!(
+                "清單裡有不認識的欄位「{unknown}」；如果這是較新的插件，請等鬼島更新後再安裝"
+            )));
+        }
+    }
+    for event in value.get("events").and_then(Value::as_array).into_iter().flatten() {
+        let Some(name) = event.as_str() else { continue };
+        if let Some((_, label)) = UNSUPPORTED_EVENTS.iter().find(|(key, _)| *key == name) {
+            return Err(fail(&format!(
+                "這個插件訂閱的事件「{label}」（{name}）鬼島還沒支援，目前只支援專注結束（focus.finished）"
+            )));
+        }
+    }
+    Ok(())
+}
 const WIRELESS_PLUGIN_ID: &str = "daozai.wireless-receivers";
 #[cfg(windows)]
 const WIRELESS_FEEDBACK_URL: &str = "https://github.com/Renly1994/xiaotang-daozai/issues/267";
@@ -211,7 +265,7 @@ struct Manifest {
         deserialize_with = "present_value",
         skip_serializing_if = "Option::is_none"
     )]
-    events: Option<[EventName; 1]>,
+    events: Option<Vec<EventName>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     data: Vec<String>,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -499,6 +553,7 @@ impl Manifest {
                 "需要更新島仔。此插件需要 API v{api}，當前支援 v{API_VERSION}"
             )));
         }
+        reject_unsupported(contents)?;
         let mut manifest: Self = serde_json::from_str(contents)?;
         // 上游清單的中文是簡體；顯示層一律轉成繁體（台灣字形），不改 id、版本、設定值與結構。
         manifest.localize_display();
@@ -607,6 +662,15 @@ impl Manifest {
         }
         if m.has_capability("event") != m.events.is_some() {
             return Err(fail("聲明 event 時須在 events 中訂閱一次 focus.finished"));
+        }
+        if let Some(events) = &m.events {
+            if events.is_empty() || events.len() > 4 {
+                return Err(fail("events 需訂閱一至四項事件"));
+            }
+            let unique: std::collections::BTreeSet<EventName> = events.iter().copied().collect();
+            if unique.len() != events.len() {
+                return Err(fail("events 不能重複訂閱同一項事件"));
+            }
         }
         if (!m.data.is_empty() || m.timezones) && m.runtime != "js"
             || !package_data::valid_names(&m.data)

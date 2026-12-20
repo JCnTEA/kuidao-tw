@@ -1004,6 +1004,80 @@ fn design_card_example_runs_with_both_installed_manifests() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn upstream_manifest_fields_get_a_readable_chinese_hint() {
+    // 上游 v0.6.x 的插件清單多了這些欄位：鬼島收下就等於默默失效，一律先講清楚缺哪一項。
+    for (field, label) in [
+        ("settingsInfo", "設定分區說明"),
+        ("writeSources", "寫入資料源"),
+        ("loopbackBearer", "本機資料源憑證"),
+        ("loopbackDefaultUrl", "本機資料源預設位址"),
+        ("sourceFileOptional", "可省略的檔案來源"),
+        ("keyboardKeys", "鍵盤快捷鍵"),
+        ("fileDrop", "檔案拖放"),
+    ] {
+        let mut doc: Value =
+            serde_json::from_str(include_str!("examples/countdown/plugin.json")).unwrap();
+        doc[field] = json!([]);
+        let error = match Manifest::decode(&doc.to_string()) {
+            Ok(_) => panic!("{field} 應被拒收"),
+            Err(error) => error.to_string(),
+        };
+        assert!(error.contains(label), "{field} 應說明缺少的功能：{error}");
+        assert!(error.contains(field), "{field} 應帶出原始欄位名：{error}");
+        assert!(!error.contains("unknown field"), "{field} 不該露出 serde 英文：{error}");
+    }
+}
+
+#[test]
+fn unknown_manifest_fields_get_a_readable_chinese_hint() {
+    let mut doc: Value =
+        serde_json::from_str(include_str!("examples/countdown/plugin.json")).unwrap();
+    doc["unexpectedFutureField"] = json!(true);
+    let error = match Manifest::decode(&doc.to_string()) {
+        Ok(_) => panic!("未知欄位應被拒收"),
+        Err(error) => error.to_string(),
+    };
+    assert!(error.contains("unexpectedFutureField"), "{error}");
+    assert!(error.contains("不認識的欄位"), "{error}");
+    assert!(!error.contains("unknown field"), "{error}");
+}
+
+#[test]
+fn upstream_events_get_a_readable_chinese_hint() {
+    for (event, label) in [
+        ("device.use", "裝置使用"),
+        ("keyboard.key", "鍵盤按鍵"),
+        ("selection.triggered", "選取文字"),
+    ] {
+        let mut doc: Value =
+            serde_json::from_str(include_str!("examples/countdown/plugin.json")).unwrap();
+        doc["capabilities"] = json!(["card", "event", "settings"]);
+        doc["events"] = json!(["focus.finished", event]);
+        let error = match Manifest::decode(&doc.to_string()) {
+            Ok(_) => panic!("{event} 應被拒收"),
+            Err(error) => error.to_string(),
+        };
+        assert!(error.contains(label), "{event} 應說明是什麼事件：{error}");
+        assert!(error.contains("focus.finished"), "{event} 應說明目前支援什麼：{error}");
+        assert!(!error.contains("unknown variant"), "{event} 不該露出 serde 英文：{error}");
+    }
+}
+
+#[test]
+fn events_accept_one_subscription_and_reject_empty_or_duplicate() -> Result<()> {
+    let mut doc: Value = serde_json::from_str(include_str!("examples/countdown/plugin.json"))?;
+    doc["capabilities"] = json!(["card", "event", "settings"]);
+    doc["events"] = json!(["focus.finished"]);
+    Manifest::decode(&doc.to_string())?;
+
+    doc["events"] = json!([]);
+    assert!(Manifest::decode(&doc.to_string()).is_err(), "空的事件清單應被拒收");
+    doc["events"] = json!(["focus.finished", "focus.finished"]);
+    assert!(Manifest::decode(&doc.to_string()).is_err(), "重複訂閱同一事件應被拒收");
+    Ok(())
+}
+
 #[cfg(feature = "sdk-material")]
 mod material_tests {
     use super::*;
