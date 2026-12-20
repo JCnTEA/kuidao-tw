@@ -249,6 +249,23 @@ impl Timer {
         self.finished = false;
     }
 
+    /// 倒數時長加減秒數：一分鐘以內的微調走這裡，才能設出 00:10 這種長度。
+    pub fn nudge_seconds(&mut self, seconds: f64) {
+        let next = (self.duration + seconds).clamp(MIN_DURATION, MAX_DURATION);
+        self.duration = next;
+        if self.elapsed > next {
+            self.elapsed = 0.0;
+            self.running = false;
+        }
+        self.finished = false;
+    }
+
+    /// 一分鐘以內、或已經不是整分鐘的長度，就用十秒微調；
+    /// 這樣設完 70 秒再按也還在十秒模式，不會突然跳回一分鐘一跳。
+    pub fn nudge_is_fine(&self) -> bool {
+        self.duration <= 60.0 || self.duration % 60.0 != 0.0
+    }
+
     /// 日期模式加減天數。
     pub fn nudge_days(&mut self, days: f64, now: f64) {
         if self.target <= 0.0 {
@@ -385,6 +402,24 @@ mod tests {
         assert_eq!(timer.duration, MAX_DURATION);
         timer.nudge_minutes(-1.0);
         assert_eq!(timer.duration, MAX_DURATION - 60.0);
+    }
+
+    #[test]
+    fn nudge_seconds_sets_short_countdowns() {
+        let mut timer = Timer::default();
+        timer.duration = 60.0;
+        timer.nudge_seconds(-10.0);
+        assert_eq!(timer.duration, 50.0);
+        assert_eq!(timer.display(0.0), "00:50");
+        timer.nudge_seconds(-100.0);
+        assert_eq!(timer.duration, MIN_DURATION, "最短十秒");
+        timer.nudge_seconds(10.0);
+        assert_eq!(timer.display(0.0), "00:20");
+        assert!(timer.nudge_is_fine(), "一分鐘以內走十秒微調");
+        timer.duration = 300.0;
+        assert!(!timer.nudge_is_fine(), "整分鐘的長度走一分鐘一跳");
+        timer.duration = 70.0;
+        assert!(timer.nudge_is_fine(), "不是整分就一直能十秒微調");
     }
 
     #[test]

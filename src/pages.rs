@@ -591,7 +591,7 @@ impl App {
                 }
             }
             Mode::Countdown => {
-                let minutes = (self.timer.duration / 60.0).round().max(0.0);
+                let total = self.timer.duration.round().max(0.0);
                 if self.timer.finished {
                     self.timer.end_text.clone()
                 } else if self.timer.running {
@@ -599,7 +599,13 @@ impl App {
                 } else if self.timer.elapsed > 0.0 {
                     "已暫停".to_string()
                 } else {
-                    format!("共 {minutes} 分")
+                    // 一分鐘以內把秒數講出來，不然設 10 秒會顯示成「共 0 分」。
+                    let (minutes, seconds) = ((total / 60.0).floor(), total % 60.0);
+                    match (minutes, seconds) {
+                        (0.0, _) => format!("共 {seconds:.0} 秒"),
+                        (_, 0.0) => format!("共 {minutes:.0} 分"),
+                        _ => format!("共 {minutes:.0} 分 {seconds:.0} 秒"),
+                    }
                 }
             }
             Mode::Date => {
@@ -636,8 +642,13 @@ impl App {
         }
         // 倒數／日期模式右側的微調鍵；碼錶沒有時間長度可調，就不擺這兩顆免得誤按。
         if self.timer.mode != Mode::Stopwatch {
+            // 倒數一分鐘以內改用十秒微調，才設得出 00:50、00:10 這種長度；
+            // 按鍵文字跟著現在的跳幅走，按之前就知道按一下會少多少。
+            let fine = self.timer.nudge_is_fine();
             let nudges: [(&str, &str, f64); 2] = if self.timer.mode == Mode::Date {
                 [("-1天", "timer-minus", -1.0), ("+1天", "timer-plus", 1.0)]
+            } else if fine {
+                [("-10秒", "timer-minus", -10.0), ("+10秒", "timer-plus", 10.0)]
             } else {
                 [("-1分", "timer-minus", -1.0), ("+1分", "timer-plus", 1.0)]
             };
@@ -646,10 +657,10 @@ impl App {
                 let (response, inner) = capsule(c, x, 112.0, 32.0, 24.0, id, theme::BTN, theme::BTN_HOVER);
                 inner.text(x + 16.0, 126.0, label, 9.5, W::Semibold, theme::GRAY, H::Center);
                 if response.clicked() {
-                    if self.timer.mode == Mode::Date {
-                        self.timer.nudge_days(*amount, now);
-                    } else {
-                        self.timer.nudge_minutes(*amount);
+                    match self.timer.mode {
+                        Mode::Date => self.timer.nudge_days(*amount, now),
+                        Mode::Countdown if fine => self.timer.nudge_seconds(*amount),
+                        _ => self.timer.nudge_minutes(*amount),
                     }
                     self.timer.save();
                 }
