@@ -407,6 +407,7 @@ mod tests {
     #[test]
     fn nudge_seconds_sets_short_countdowns() {
         let mut timer = Timer::default();
+        timer.mode = Mode::Countdown;
         timer.duration = 60.0;
         timer.nudge_seconds(-10.0);
         assert_eq!(timer.duration, 50.0);
