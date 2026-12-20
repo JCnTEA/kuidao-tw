@@ -4777,6 +4777,9 @@ impl App {
                                     field
                                 });
                                 settings_hint(ui,"島上「計時器」頁可切換碼錶、倒數與指定日期；倒數結束會提醒一次。");
+                                ui.separator();
+                                setting_row(ui,"到點響鈴","倒數或指定日期到點時響三聲，隔一秒半一聲",&mut self.settings.timer_sound);
+                                settings_hint(ui,"關掉只留島上提示與系統通知，完全不出聲。");
                             });
                         });
                         ui.add_space(12.0);

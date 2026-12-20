@@ -2133,6 +2133,24 @@ impl App {
     }
 
     /// 目前這一頁是不是內建的倒數計時頁；那一頁本身就有一個計時，番茄鐘的常駐倒數先讓位。
+    /// 倒數或指定日期到點：三音上行的短鈴，隔一秒半再響兩次，
+    /// 戴耳機或離座時比較不會漏掉；設定裡可以整個關掉。
+    pub(crate) fn timer_chime(&self) {
+        if !self.settings.timer_sound {
+            return;
+        }
+        #[cfg(windows)]
+        {
+            crate::tray::play_timer_sound();
+            std::thread::spawn(|| {
+                for _ in 0..2 {
+                    std::thread::sleep(std::time::Duration::from_millis(1500));
+                    crate::tray::play_timer_sound();
+                }
+            });
+        }
+    }
+
     /// 收起狀態是否要在島上露出計時器一格。
     pub(crate) fn timer_bar_visible(&self) -> bool {
         self.module_on(TIMER_PAGE) && self.timer.active(crate::timer::now_epoch())
@@ -4824,11 +4842,13 @@ impl App {
         if self.timer.advance(elapsed as f64) {
             let text = self.timer.end_text.clone();
             self.alert("計時器", text, 1, true);
+            self.timer_chime();
             self.timer.save();
         }
         if self.timer.date_due(crate::timer::now_epoch()) {
             let text = self.timer.end_text.clone();
             self.alert("計時器", text, 1, true);
+            self.timer_chime();
             self.timer.save();
         }
         self.ring_shown.target = (self.pomo.remaining / self.phase_secs(self.pomo.phase)).clamp(0.0, 1.0);
