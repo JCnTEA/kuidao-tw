@@ -260,11 +260,8 @@ impl Timer {
         self.finished = false;
     }
 
-    /// 一分鐘以內、或已經不是整分鐘的長度，就用十秒微調；
-    /// 這樣設完 70 秒再按也還在十秒模式，不會突然跳回一分鐘一跳。
-    pub fn nudge_is_fine(&self) -> bool {
-        self.duration <= 60.0 || self.duration % 60.0 != 0.0
-    }
+    /// 倒數時長加減秒數：介面固定用「−1 分／−1 秒／+1 秒／+1 分」四顆，
+    /// 秒數與分鐘都走這條，才設得出 00:10、01:01 這種長度。
 
     /// 日期模式加減天數。
     pub fn nudge_days(&mut self, days: f64, now: f64) {
@@ -416,11 +413,17 @@ mod tests {
         assert_eq!(timer.duration, MIN_DURATION, "最短十秒");
         timer.nudge_seconds(10.0);
         assert_eq!(timer.display(0.0), "00:20");
-        assert!(timer.nudge_is_fine(), "一分鐘以內走十秒微調");
-        timer.duration = 300.0;
-        assert!(!timer.nudge_is_fine(), "整分鐘的長度走一分鐘一跳");
-        timer.duration = 70.0;
-        assert!(timer.nudge_is_fine(), "不是整分就一直能十秒微調");
+        // 固定步幅：秒鍵一次一秒，分鍵一次一分，兩者可以交錯按。
+        timer.duration = 60.0;
+        timer.nudge_seconds(-1.0);
+        assert_eq!(timer.display(0.0), "00:59", "−1 秒要能設出 59 秒");
+        timer.nudge_seconds(1.0);
+        timer.nudge_seconds(1.0);
+        assert_eq!(timer.display(0.0), "01:01", "+1 秒可以讓整分變成 1 分 1 秒");
+        timer.nudge_minutes(1.0);
+        assert_eq!(timer.display(0.0), "02:01", "+1 分只動分鐘，保留秒數");
+        timer.nudge_minutes(-2.0);
+        assert_eq!(timer.display(0.0), "00:10", "分鍵往下仍受十秒下限保護");
     }
 
     #[test]

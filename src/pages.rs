@@ -626,41 +626,56 @@ impl App {
                 .ui
                 .ctx()
                 .animate_bool_with_time(egui::Id::new("timer-run"), self.timer.running, 0.25);
-            let (button, inner) = capsule(c, 148.0, 112.0, 86.0, 24.0, "timer-start", theme::RED, Color32::from_rgb(255, 82, 98));
-            paint::play_pause(&inner, 191.0, 124.0, 10.5, run, theme::WHITE);
+            // 播放鍵縮到剛好包住圖示，把橫向空間讓給右邊的分／秒加減鍵。
+            let (button, inner) = capsule(c, 148.0, 112.0, 40.0, 24.0, "timer-start", theme::RED, Color32::from_rgb(255, 82, 98));
+            paint::play_pause(&inner, 168.0, 124.0, 10.5, run, theme::WHITE);
             let button = button.on_hover_text(if self.timer.running { "暫停" } else { "開始" });
             if button.clicked() {
                 self.timer.start_stop();
                 self.timer.save();
             }
         }
-        let (reset, reset_inner) = capsule(c, 242.0, 112.0, 64.0, 24.0, "timer-reset", theme::BTN, theme::BTN_HOVER);
-        reset_inner.text(274.0, 126.5, "歸零", 10.5, W::Semibold, theme::WHITE, H::Center);
+        let (reset, reset_inner) = capsule(c, 192.0, 112.0, 44.0, 24.0, "timer-reset", theme::BTN, theme::BTN_HOVER);
+        reset_inner.text(214.0, 126.5, "歸零", 10.0, W::Semibold, theme::WHITE, H::Center);
         if reset.clicked() {
             self.timer.reset();
             self.timer.save();
         }
-        // 倒數／日期模式右側的微調鍵；碼錶沒有時間長度可調，就不擺這兩顆免得誤按。
+        // 倒數／日期模式右側的加減鍵；碼錶沒有時間長度可調，就不擺免得誤按。
         if self.timer.mode != Mode::Stopwatch {
-            // 倒數一分鐘以內改用十秒微調，才設得出 00:50、00:10 這種長度；
-            // 按鍵文字跟著現在的跳幅走，按之前就知道按一下會少多少。
-            let fine = self.timer.nudge_is_fine();
-            let nudges: [(&str, &str, f64); 2] = if self.timer.mode == Mode::Date {
-                [("-1天", "timer-minus", -1.0), ("+1天", "timer-plus", 1.0)]
-            } else if fine {
-                [("-10秒", "timer-minus", -10.0), ("+10秒", "timer-plus", 10.0)]
+            // 倒數固定四顆、每顆一個步幅：−1 分、−1 秒、+1 秒、+1 分。
+            // 不再依長度自動換檔，想加一分鐘或只多一秒都按得到，
+            // 按鍵文字就是步幅，按之前就知道按一下會變多少。
+            let nudges: [(&str, &str, f64, bool); 4] = if self.timer.mode == Mode::Date {
+                [
+                    ("-1天", "timer-minus", -1.0, false),
+                    ("+1天", "timer-plus", 1.0, false),
+                    ("", "", 0.0, false),
+                    ("", "", 0.0, false),
+                ]
             } else {
-                [("-1分", "timer-minus", -1.0), ("+1分", "timer-plus", 1.0)]
+                [
+                    ("-1分", "timer-minus-min", -1.0, true),
+                    ("-1秒", "timer-minus", -1.0, false),
+                    ("+1秒", "timer-plus", 1.0, false),
+                    ("+1分", "timer-plus-min", 1.0, true),
+                ]
             };
-            for (index, (label, id, amount)) in nudges.iter().enumerate() {
-                let x = 314.0 + index as f32 * 36.0;
-                let (response, inner) = capsule(c, x, 112.0, 32.0, 24.0, id, theme::BTN, theme::BTN_HOVER);
-                inner.text(x + 16.0, 126.0, label, 9.5, W::Semibold, theme::GRAY, H::Center);
+            for (index, (label, id, amount, minutes)) in nudges.iter().enumerate() {
+                if label.is_empty() {
+                    continue;
+                }
+                // 日期模式只有兩顆，靠右對齊到和倒數模式同樣的位置。
+                let base = if self.timer.mode == Mode::Date { 318.0 } else { 242.0 };
+                let x = base + index as f32 * 38.0;
+                let (response, inner) = capsule(c, x, 112.0, 34.0, 24.0, id, theme::BTN, theme::BTN_HOVER);
+                inner.text(x + 17.0, 126.0, label, 9.0, W::Semibold, theme::GRAY, H::Center);
                 if response.clicked() {
                     match self.timer.mode {
                         Mode::Date => self.timer.nudge_days(*amount, now),
-                        Mode::Countdown if fine => self.timer.nudge_seconds(*amount),
-                        _ => self.timer.nudge_minutes(*amount),
+                        Mode::Countdown if *minutes => self.timer.nudge_minutes(*amount),
+                        Mode::Countdown => self.timer.nudge_seconds(*amount),
+                        Mode::Stopwatch => {}
                     }
                     self.timer.save();
                 }
@@ -668,8 +683,8 @@ impl App {
         }
         if self.timer.mode == Mode::Date && self.timer.target <= 0.0 {
             // 還沒指定日期時，原本「開始」的位置換成設定日期，按一下從今天往後三十天。
-            let (set_date, inner) = capsule(c, 148.0, 112.0, 86.0, 24.0, "timer-set-date", theme::BTN, theme::BTN_HOVER);
-            inner.text(191.0, 126.0, "設定日期", 10.5, W::Semibold, theme::WHITE, H::Center);
+            let (set_date, inner) = capsule(c, 148.0, 112.0, 56.0, 24.0, "timer-set-date", theme::BTN, theme::BTN_HOVER);
+            inner.text(176.0, 126.0, "設定日期", 10.5, W::Semibold, theme::WHITE, H::Center);
             if set_date.clicked() {
                 self.timer.target = now + crate::timer::DEFAULT_DATE_DAYS * 86_400.0;
                 self.timer.finished = false;
