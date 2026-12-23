@@ -2590,11 +2590,14 @@ fn island_lyric_uses_the_fixed_solid_color() {
     h.app.set_lyrics("測試歌曲","歌手",120.0,crate::lyrics::parse_lrc("[00:01]測試歌詞"));
     for _ in 0..40 { h.frame(Vec::new()); }
     assert!(h.app.island_lyrics_active(),"測試前提：島上歌詞要在顯示狀態");
-    // 每個頂點都是同一種暖色（琥珀黃被畫布透明度縮放後，比例仍是 R>G>B）。
+    // 文字層是同一種暖色（琥珀黃被畫布透明度縮放後，比例仍是 R>G>B）；
+    // 描邊那層是半透明黑，同一個網格裡一定也找得到，所以只看「有足夠多的暖色頂點」。
     let amber=h.shapes.iter().find_map(|shape|match &shape.shape{
-        egui::Shape::Mesh(mesh)=>if mesh.vertices.is_empty(){None}else{
-            mesh.vertices.iter().all(|v|v.color.r()>150&&v.color.r()>=v.color.g()&&v.color.g()>v.color.b()&&v.color.b()<120)
-                .then(||mesh.clone())
+        egui::Shape::Mesh(mesh)=>{
+            let warm=mesh.vertices.iter()
+                .filter(|v|v.color.r()>150&&v.color.r()>=v.color.g()&&v.color.g()>v.color.b()&&v.color.b()<120)
+                .count();
+            (warm>=6).then(||mesh.clone())
         },
         _=>None,
     });

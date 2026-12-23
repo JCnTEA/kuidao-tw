@@ -303,7 +303,8 @@ fn append_rows_flat(
                     color.r(),
                     color.g(),
                     color.b(),
-                    v.color.a(),
+                    // 描邊一層是半透明黑，不能拿字的全不透明蓋掉，否則細字畫會被黑邊吃掉。
+                    color.a().min(v.color.a()),
                 ),
             });
         }
