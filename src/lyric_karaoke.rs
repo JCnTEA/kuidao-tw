@@ -1,8 +1,9 @@
 //! 歌詞導唱外掛（卡拉 OK 逐字亮起）。
 //!
-//! 這是一個獨立、可關閉的模組，和「整句固定漸層」互不影響：
-//! 播放到哪裡，歌詞就從左到右逐字亮起，已唱過的字使用色盤漸層，
-//! 還沒唱到的字保持灰暗，前緣用一小段柔和過渡，看起來像導唱光帶。
+//! 導唱和歌詞顏色是「疊在一起」用的，不是二選一：
+//! 白字、固定色、整句漸層決定「這句是什麼顏色」，導唱只決定「唱到哪裡」。
+//! 播放到哪裡，歌詞就從左到右逐字亮起：已唱過的字用目前選的顏色，
+//! 還沒唱到的字同一個色調壓暗，前緣用一小段柔和過渡，看起來像導唱光帶。
 //!
 //! 除了內建樣式，也支援外掛樣式包：
 //! `%APPDATA%\Kuidao\lyric-karaoke\*.json`，欄位如下（皆可省略）：
@@ -139,15 +140,47 @@ pub fn glow_weight(progress: f32, glyph: usize, total: usize, edge: f32) -> f32 
     ((front - glyph as f32 + edge) / (2.0 * edge)).clamp(0.0, 1.0)
 }
 
-/// 已唱字的顏色：沿用整句漸層的可讀取色，依字序在色盤上取樣。
-pub fn lit_color(style: &Style, glyph: usize, total: usize) -> Color32 {
-    let t = if total <= 1 { 0.0 } else { glyph as f32 / (total - 1) as f32 };
-    lyric_gradient::readable_text_color(style.preset, (t + style.shift).rem_euclid(1.0))
+/// 導唱的底色：歌詞本來應該是什麼顏色。導唱只加「唱到哪裡」的明暗，不改顏色。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Base {
+    /// 沒開固定色也沒開漸層：白字。
+    White,
+    /// 固定色：整句同一個顏色。
+    Solid(Color32),
+    /// 整句漸層：依字序在色盤上取樣。
+    Gradient { preset: usize, shift: f32 },
 }
 
-/// 未唱字的顏色：低亮度灰，但仍看得見歌詞內容。
+impl Base {
+    /// 已唱字（或整句基準色）的顏色。
+    pub fn lit(&self, glyph: usize, total: usize) -> Color32 {
+        match self {
+            Self::White => Color32::WHITE,
+            Self::Solid(color) => *color,
+            Self::Gradient { preset, shift } => {
+                let t = if total <= 1 { 0.0 } else { glyph as f32 / (total - 1) as f32 };
+                lyric_gradient::readable_text_color(*preset, (t + *shift).rem_euclid(1.0))
+            }
+        }
+    }
+
+    /// 未唱字的顏色：同一個色調壓暗；白字沿用樣式包的灰階亮度。
+    pub fn dim(&self, style: &Style, glyph: usize, total: usize) -> Color32 {
+        match self {
+            Self::White => Color32::from_rgb(style.dim, style.dim, style.dim),
+            _ => lyric_gradient::dim_variant(self.lit(glyph, total)),
+        }
+    }
+}
+
+/// 已唱字的顏色（漸層底），保留舊介面給測試與外部樣式包使用。
+pub fn lit_color(style: &Style, glyph: usize, total: usize) -> Color32 {
+    Base::Gradient { preset: style.preset, shift: style.shift }.lit(glyph, total)
+}
+
+/// 未唱字的顏色（白字底）。
 pub fn dim_color(style: &Style) -> Color32 {
-    Color32::from_rgb(style.dim, style.dim, style.dim)
+    Base::White.dim(style, 0, 0)
 }
 
 #[inline]
@@ -164,6 +197,7 @@ pub fn sweep_mesh(
     pos: Pos2,
     galley: &egui::Galley,
     style: &Style,
+    base_color: Base,
     progress: f32,
     font_tex_size: [f32; 2],
 ) -> Mesh {
@@ -189,7 +223,7 @@ pub fn sweep_mesh(
             };
             let glyph = glyph_base + local;
             let weight = glow_weight(progress, glyph, total, style.edge);
-            let color = mix(dim_color(style), lit_color(style, glyph, total), weight);
+            let color = mix(base_color.dim(style, glyph, total), base_color.lit(glyph, total), weight);
             out.vertices.push(egui::epaint::Vertex {
                 pos: v.pos + pos.to_vec2(),
                 uv: Pos2::new(
@@ -265,19 +299,43 @@ mod tests {
     fn lit_text_is_brighter_than_unsung_text() {
         for preset in 0..lyric_gradient::PALETTE_COUNT {
             let style = Style::builtin(preset, 0.0);
+            let base = Base::Gradient { preset, shift: 0.0 };
             for glyph in 0..6 {
-                let lit = lum(lit_color(&style, glyph, 6));
-                assert!(lit > lum(dim_color(&style)), "色盤 {preset} 已唱字不夠亮");
+                let lit = lum(base.lit(glyph, 6));
+                assert!(lit > lum(base.dim(&style, glyph, 6)), "色盤 {preset} 已唱字不夠亮");
             }
         }
+        // 白字底的未唱字是樣式包給的灰階。
+        assert!(lum(Base::White.lit(0, 3)) > lum(Base::White.dim(&Style::builtin(0, 0.0), 0, 3)));
+    }
+
+    #[test]
+    fn fixed_color_base_keeps_one_hue_bright_and_dim() {
+        let color = lyric_gradient::solid_color(0xFFC94A);
+        let base = Base::Solid(color);
+        let style = Style::builtin(0, 0.0);
+        for glyph in 0..8 {
+            assert_eq!(base.lit(glyph, 8), color, "固定色底整句應同一個顏色");
+            let dim = base.dim(&style, glyph, 8);
+            assert!(lum(dim) < lum(color), "未唱字應比已唱字暗");
+            // 壓暗只降亮度，色相不能跑掉：暖色仍是 R>G>B。
+            assert!(dim.r() >= dim.g() && dim.g() >= dim.b(), "未唱字色相跑掉了：{dim:?}");
+        }
+    }
+
+    #[test]
+    fn gradient_and_solid_dim_share_the_same_hue_family() {
+        let amber = lyric_gradient::solid_color(0xFFC94A);
+        let dim = lyric_gradient::dim_variant(amber);
+        assert!(lum(dim) < lum(amber));
     }
 
     #[test]
     fn lit_colors_keep_a_gradient_across_the_line() {
         // 色盤已縮成兩組粉彩，逐一驗證每一組在整句上仍有可見的顏色差，而不是固定挑某一組。
         for preset in 0..lyric_gradient::PALETTE_COUNT {
-            let style = Style::builtin(preset, 0.0);
-            let lit = [0usize, 4, 7].map(|glyph| lum(lit_color(&style, glyph, 8)));
+            let base = Base::Gradient { preset, shift: 0.0 };
+            let lit = [0usize, 4, 7].map(|glyph| lum(base.lit(glyph, 8)));
             assert!(
                 (lit[0] - lit[2]).abs() > 2.0 || (lit[1] - lit[2]).abs() > 2.0,
                 "色盤 {preset} 整句應有可見漸層：{lit:?}"

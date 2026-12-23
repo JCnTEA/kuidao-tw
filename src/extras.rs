@@ -2835,7 +2835,6 @@ fn solid_color_row(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
             if resp.on_hover_text(name).clicked() {
                 settings.lyric_solid = true;
                 settings.lyric_gradient = false;
-                settings.lyric_karaoke = false;
                 settings.lyric_solid_rgb = rgb;
                 open = false;
             }
@@ -2895,7 +2894,6 @@ fn lyric_solid_picker(ui: &mut egui::Ui, settings: &mut crate::model::Settings) 
         ) {
             settings.lyric_solid = true;
             settings.lyric_gradient = false;
-            settings.lyric_karaoke = false;
             settings.lyric_solid_rgb = rgb_from_color(color);
         }
     });
@@ -2924,7 +2922,29 @@ fn lyric_color_preview(ui: &mut egui::Ui, settings: &crate::model::Settings) {
             let img = f.image();
             [img.width() as f32, img.height() as f32]
         });
-    if settings.lyric_solid {
+    if settings.lyric_karaoke {
+        // 導唱開著就畫一段「唱到一半」的樣子：前半亮、後半同色調壓暗。
+        let style = crate::lyric_karaoke::resolve(
+            &settings.lyric_karaoke_style,
+            settings.lyric_gradient_preset,
+            settings.lyric_gradient_shift,
+        );
+        let base = if settings.lyric_solid {
+            crate::lyric_karaoke::Base::Solid(crate::lyric_gradient::solid_color(
+                settings.lyric_solid_rgb,
+            ))
+        } else if settings.lyric_gradient {
+            crate::lyric_karaoke::Base::Gradient {
+                preset: style.preset,
+                shift: style.shift,
+            }
+        } else {
+            crate::lyric_karaoke::Base::White
+        };
+        painter.add(egui::Shape::Mesh(std::sync::Arc::new(
+            crate::lyric_karaoke::sweep_mesh(pos, &galley, &style, base, 0.55, font_tex_size),
+        )));
+    } else if settings.lyric_solid {
         let color = crate::lyric_gradient::solid_color(settings.lyric_solid_rgb);
         painter.add(egui::Shape::Mesh(std::sync::Arc::new(
             crate::lyric_gradient::solid_text_mesh(
@@ -2965,7 +2985,7 @@ pub(crate) fn lyric_gradient_editor(ui: &mut egui::Ui, settings: &mut crate::mod
         settings_hint(
             ui,
             &format!(
-                "目前固定用{}；點別顆色點可換色，點色輪可挑自己的顏色。",
+                "目前固定用{}；點別顆色點可換色，點色輪可挑自己的顏色；導唱開著會疊在這個顏色上。",
                 solid_name(settings.lyric_solid_rgb)
             ),
         );
@@ -3068,16 +3088,12 @@ pub(crate) fn lyric_gradient_editor(ui: &mut egui::Ui, settings: &mut crate::mod
 /// 歌詞導唱外掛：開關與樣式（內建或 `%APPDATA%\Kuidao\lyric-karaoke` 的樣式包）。
 pub(crate) fn lyric_karaoke_editor(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
     ui.separator();
-    let was_karaoke = settings.lyric_karaoke;
     setting_row(
         ui,
         "歌詞導唱",
-        "跟播放進度逐字亮起：已唱的字走漸層色，未唱的字變暗，前緣柔和過渡（開啟後會關掉固定色）",
+        "跟播放進度逐字亮起：已唱的字用目前選的顏色（白字／固定色／漸層），未唱的字同色調壓暗，前緣柔和過渡",
         &mut settings.lyric_karaoke,
     );
-    if settings.lyric_karaoke && !was_karaoke {
-        settings.lyric_solid = false;
-    }
     if settings.lyric_karaoke {
         let names = crate::lyric_karaoke::style_names();
         if !names
@@ -3112,7 +3128,7 @@ pub(crate) fn lyric_karaoke_editor(ui: &mut egui::Ui, settings: &mut crate::mode
         });
         settings_hint(
             ui,
-            "導唱與上面的整句漸層可各自開關；導唱只作用在目前這一句，不會顯示譯文。",
+            "導唱是疊在顏色上的：上面的固定色或整句漸層決定這句是什麼顏色，導唱只決定唱到哪裡亮；只作用在目前這一句，不會顯示譯文。",
         );
         settings_hint(ui,"自訂樣式包：把 JSON 放進 %APPDATA%\\Kuidao\\lyric-karaoke\\ 後重新啟動，名稱就會出現在上面；格式錯誤會被忽略，不影響內建樣式。");
     }

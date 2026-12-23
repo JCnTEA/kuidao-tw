@@ -4170,8 +4170,16 @@ impl App {
                 .filter(|_|self.settings.lyric_karaoke);
             if let Some(progress)=karaoke {
                 let style=crate::lyric_karaoke::resolve(&self.settings.lyric_karaoke_style,self.settings.lyric_gradient_preset,self.settings.lyric_gradient_shift);
+                // 導唱疊在目前選的顏色上：固定色整句同色、漸層照色盤、都沒開就是白字。
+                let base=if self.settings.lyric_solid {
+                    crate::lyric_karaoke::Base::Solid(crate::lyric_gradient::solid_color(self.settings.lyric_solid_rgb))
+                } else if self.settings.lyric_gradient {
+                    crate::lyric_karaoke::Base::Gradient{preset:style.preset,shift:style.shift}
+                } else {
+                    crate::lyric_karaoke::Base::White
+                };
                 let font_tex_size=c.painter.ctx().fonts(|f|{let img=f.image();[img.width() as f32,img.height() as f32]});
-                let mesh=crate::lyric_karaoke::sweep_mesh(position,&galley,&style,progress,font_tex_size);
+                let mesh=crate::lyric_karaoke::sweep_mesh(position,&galley,&style,base,progress,font_tex_size);
                 c.painter.add(egui::Shape::Mesh(std::sync::Arc::new(mesh)));
             } else if self.settings.lyric_solid {
                 // 固定色：整句同一個顏色，蓋過漸層；描邊跟著漸層那顆開關。

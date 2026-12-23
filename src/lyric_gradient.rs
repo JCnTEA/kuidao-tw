@@ -277,6 +277,24 @@ pub fn solid_color(rgb: u32) -> Color32 {
     )
 }
 
+/// 導唱時「還沒唱到」的字：保留原本的色相與飽和度，只壓低亮度，
+/// 整句因此仍是同一條漸層（或同一個固定色），只是前半亮、後半暗。
+pub fn dim_variant(color: Color32) -> Color32 {
+    const DIM_L_MAX: f32 = 0.52;
+    let (h, s, l) = rgb_to_hsl(
+        color.r() as f32 / 255.0,
+        color.g() as f32 / 255.0,
+        color.b() as f32 / 255.0,
+    );
+    let l = (l * 0.45).clamp(0.2, DIM_L_MAX);
+    let (r, g, b) = hsl_to_rgb(h, s, l);
+    Color32::from_rgb(
+        (r * 255.0).round().clamp(0.0, 255.0) as u8,
+        (g * 255.0).round().clamp(0.0, 255.0) as u8,
+        (b * 255.0).round().clamp(0.0, 255.0) as u8,
+    )
+}
+
 /// 把 Galley 的文字網格疊到 `out`，整層同一個顏色，保留頂點原本的透明度。
 fn append_rows_flat(
     out: &mut Mesh,

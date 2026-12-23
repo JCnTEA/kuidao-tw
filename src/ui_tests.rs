@@ -14,7 +14,7 @@ mod lyrics_switch;
 mod health_reminder;
 #[path="settings_redesign_ui_tests.rs"]
 mod settings_redesign;
-use eframe::egui::{self, Pos2, Rect, Vec2};
+use eframe::egui::{self, Color32, Pos2, Rect, Vec2};
 use std::sync::Mutex;
 
 pub(crate) static ENV_LOCK: Mutex<()> = Mutex::new(());
@@ -2602,6 +2602,36 @@ fn island_lyric_uses_the_fixed_solid_color() {
         _=>None,
     });
     assert!(amber.is_some(),"島上歌詞沒有用固定色畫出來");
+}
+
+/// 導唱和固定色要疊在一起：已唱的字是琥珀黃、未唱的字是同色調壓暗，不是退回灰字或漸層。
+#[test]
+fn island_lyric_karaoke_lays_over_the_fixed_color() {
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings.island_lyrics=true;
+    h.app.settings.lyric_gradient=false;
+    h.app.settings.lyric_solid=true;
+    h.app.settings.lyric_solid_rgb=0xFFC94A;
+    h.app.settings.lyric_karaoke=true;
+    h.media=crate::smtc::NowPlaying{title:"測試歌曲".into(),artist:"歌手".into(),playing:true,
+        duration:120.0,playback_type:crate::smtc::MediaKind::Music,..Default::default()};
+    h.app.set_lyrics("測試歌曲","歌手",120.0,crate::lyrics::parse_lrc("[00:01]測試歌詞一句比較長的句子"));
+    // 唱到一半：前面已唱的字亮、後面未唱的字暗。
+    h.media.position=3.0;h.media.sampled_at=Some(std::time::Instant::now());h.app.lyric_clock.reset();
+    for _ in 0..40 { h.frame(Vec::new()); }
+    assert!(h.app.island_lyrics_active(),"測試前提：島上歌詞要在顯示狀態");
+    let warm:Vec<Color32>=h.shapes.iter().filter_map(|shape|match &shape.shape{
+        egui::Shape::Mesh(mesh)=>Some(mesh.vertices.iter().filter(|v|{
+            let c=v.color;c.r() as i32-c.b() as i32>20&&c.r()>=c.g()&&c.g()>=c.b()
+        }).map(|v|v.color).collect::<Vec<_>>()),
+        _=>None,
+    }).flatten().collect();
+    assert!(warm.len()>=8,"島上歌詞沒有用固定色的暖色畫出來");
+    let brightest=warm.iter().map(|c|c.r()).max().unwrap();
+    let dimmest=warm.iter().map(|c|c.r()).min().unwrap();
+    assert!(brightest>200,"已唱的字應該是亮的琥珀黃（最亮 r={brightest}）");
+    assert!(dimmest<150,"未唱的字應該是同色調壓暗（最暗 r={dimmest}）");
 }
 
 #[test]

@@ -385,6 +385,14 @@ impl App {
         }
         let Some(focus)=blocks.iter().position(|b|b.slot==focus_slot) else{self.ly.lyrics=Some(lyrics);return;};
         let active_y=64.0-blocks[focus].total/2.0+(focus_slot as f32-position)*26.0;
+        // 導唱疊在目前選的顏色上（固定色／漸層／白字），不是二選一。
+        let base=if self.settings.lyric_solid {
+            crate::lyric_karaoke::Base::Solid(crate::lyric_gradient::solid_color(self.settings.lyric_solid_rgb))
+        } else if self.settings.lyric_gradient {
+            crate::lyric_karaoke::Base::Gradient{preset:self.settings.lyric_gradient_preset,shift:self.settings.lyric_gradient_shift}
+        } else {
+            crate::lyric_karaoke::Base::White
+        };
         // 導唱外掛：目前這一句跟著播放進度逐字亮起；沒有時軸或關閉外掛時維持單色。
         let karaoke=if self.settings.lyric_karaoke && synced {
             Some((crate::lyric_karaoke::resolve(&self.settings.lyric_karaoke_style,self.settings.lyric_gradient_preset,self.settings.lyric_gradient_shift),
@@ -397,7 +405,7 @@ impl App {
             if block.active {
                 if let Some((style,progress))=&karaoke {
                     let font_tex_size=row.painter.ctx().fonts(|f|{let img=f.image();[img.width() as f32,img.height() as f32]});
-                    let mesh=crate::lyric_karaoke::sweep_mesh(at,&block.galley,style,*progress,font_tex_size);
+                    let mesh=crate::lyric_karaoke::sweep_mesh(at,&block.galley,style,base,*progress,font_tex_size);
                     row.painter.add(egui::Shape::Mesh(std::sync::Arc::new(mesh)));
                     drawn_as_mesh=true;
                 }
