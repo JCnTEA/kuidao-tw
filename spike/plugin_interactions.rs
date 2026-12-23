@@ -513,6 +513,8 @@ impl LocalPlugins {
                     return None;
                 }
                 self.records.insert(id.clone(), record);
+                // 先把跳轉旗標取出來：後面會把 notice 的欄位逐個搬進 Completion。
+                let open_page = notice.open_page();
                 Some(Event::Completed(Completion {
                     source: format!("sdk:{id}"),
                     name,
@@ -521,7 +523,7 @@ impl LocalPlugins {
                     markdown: notice.body.unwrap_or_default(),
                     title: Some(notice.title),
                     action_label: None,
-                    open_page: notice.open_page(),
+                    open_page,
                 }))
             })
             .collect()
