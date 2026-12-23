@@ -2835,6 +2835,7 @@ fn solid_color_row(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
             if resp.on_hover_text(name).clicked() {
                 settings.lyric_solid = true;
                 settings.lyric_gradient = false;
+                settings.lyric_karaoke = false;
                 settings.lyric_solid_rgb = rgb;
                 open = false;
             }
@@ -2894,6 +2895,7 @@ fn lyric_solid_picker(ui: &mut egui::Ui, settings: &mut crate::model::Settings) 
         ) {
             settings.lyric_solid = true;
             settings.lyric_gradient = false;
+            settings.lyric_karaoke = false;
             settings.lyric_solid_rgb = rgb_from_color(color);
         }
     });
@@ -3066,12 +3068,16 @@ pub(crate) fn lyric_gradient_editor(ui: &mut egui::Ui, settings: &mut crate::mod
 /// 歌詞導唱外掛：開關與樣式（內建或 `%APPDATA%\Kuidao\lyric-karaoke` 的樣式包）。
 pub(crate) fn lyric_karaoke_editor(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
     ui.separator();
+    let was_karaoke = settings.lyric_karaoke;
     setting_row(
         ui,
         "歌詞導唱",
-        "跟播放進度逐字亮起：已唱的字走漸層色，未唱的字變暗，前緣柔和過渡",
+        "跟播放進度逐字亮起：已唱的字走漸層色，未唱的字變暗，前緣柔和過渡（開啟後會關掉固定色）",
         &mut settings.lyric_karaoke,
     );
+    if settings.lyric_karaoke && !was_karaoke {
+        settings.lyric_solid = false;
+    }
     if settings.lyric_karaoke {
         let names = crate::lyric_karaoke::style_names();
         if !names

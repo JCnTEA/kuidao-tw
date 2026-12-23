@@ -2576,6 +2576,31 @@ fn music_lyric_timing_follows_saved_delay_and_preserves_playback_position(){
     }
 }
 
+/// 固定色必須真的畫到島上那句歌詞：整句同一色（琥珀黃），不退回白字、也不走漸層。
+#[test]
+fn island_lyric_uses_the_fixed_solid_color() {
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.settings.island_lyrics=true;
+    h.app.settings.lyric_gradient=false;
+    h.app.settings.lyric_solid=true;
+    h.app.settings.lyric_solid_rgb=0xFFC94A;
+    h.media=crate::smtc::NowPlaying{title:"測試歌曲".into(),artist:"歌手".into(),playing:true,
+        duration:120.0,playback_type:crate::smtc::MediaKind::Music,..Default::default()};
+    h.app.set_lyrics("測試歌曲","歌手",120.0,crate::lyrics::parse_lrc("[00:01]測試歌詞"));
+    for _ in 0..40 { h.frame(Vec::new()); }
+    assert!(h.app.island_lyrics_active(),"測試前提：島上歌詞要在顯示狀態");
+    // 每個頂點都是同一種暖色（琥珀黃被畫布透明度縮放後，比例仍是 R>G>B）。
+    let amber=h.shapes.iter().find_map(|shape|match &shape.shape{
+        egui::Shape::Mesh(mesh)=>if mesh.vertices.is_empty(){None}else{
+            mesh.vertices.iter().all(|v|v.color.r()>150&&v.color.r()>=v.color.g()&&v.color.g()>v.color.b()&&v.color.b()<120)
+                .then(||mesh.clone())
+        },
+        _=>None,
+    });
+    assert!(amber.is_some(),"島上歌詞沒有用固定色畫出來");
+}
+
 #[test]
 fn music_lyric_timing_controls_match_focus_save_and_fit_the_small_settings_window(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
