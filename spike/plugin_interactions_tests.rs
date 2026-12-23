@@ -270,7 +270,7 @@ function refresh(input) {
     };
 }
 "#)?;
-    let host = fixture.host()?;
+    let mut host = fixture.host()?;
     assert_eq!(shown(&host), "認得跳轉", "有 notice 與 status.page 就要回報支援跳轉");
     let taken = host.take_script_notices(true, 0);
     assert!(matches!(&taken[..], [Event::Completed(notice)] if notice.open_page), "openPage 要傳到提醒層");
