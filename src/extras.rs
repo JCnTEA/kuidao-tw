@@ -2812,18 +2812,19 @@ fn hue_wheel_mesh(rect: egui::Rect) -> egui::Mesh {
     mesh
 }
 
-/// 四顆常用色 + 細分隔線 + 色輪。點色點＝固定用這個顏色；點色輪＝開取色面板挑自己的顏色。
+/// 四顆常用色 + 細分隔線 + 色輪。點色點＝固定用這個顏色；點色輪＝展開取色面板挑自己的顏色。
 fn solid_color_row(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
     let wheel_open = egui::Id::new("lyric-solid-wheel-open");
     let mut open = ui.ctx().data_mut(|d| d.get_temp::<bool>(wheel_open).unwrap_or(false));
-    let mut anchor = None;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(9.0, 4.0);
         for (name, rgb) in crate::lyric_gradient::SOLID_PRESETS {
-            let (rect, resp) =
-                ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::click());
-            ui.painter()
-                .circle_filled(rect.center(), SOLID_DOT, crate::lyric_gradient::solid_color(rgb));
+            let (rect, resp) = ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::click());
+            ui.painter().circle_filled(
+                rect.center(),
+                SOLID_DOT,
+                crate::lyric_gradient::solid_color(rgb),
+            );
             if settings.lyric_solid && settings.lyric_solid_rgb == rgb {
                 ui.painter().circle_stroke(
                     rect.center(),
@@ -2862,57 +2863,90 @@ fn solid_color_row(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
             .clicked()
         {
             open = !open;
-            anchor = Some(rect.left_bottom() + egui::vec2(-120.0, 8.0));
         }
     });
     ui.ctx().data_mut(|d| d.insert_temp(wheel_open, open));
-    if open {
-        let screen = ui.ctx().input(|i| i.screen_rect());
-        let pos = anchor
-            .unwrap_or_else(|| {
-                ui.ctx()
-                    .input(|i| i.pointer.hover_pos())
-                    .unwrap_or_else(|| ui.max_rect().left_top())
-            })
-            .clamp(
-                screen.left_top() + egui::vec2(8.0, 8.0),
-                screen.right_bottom() - egui::vec2(248.0, 220.0),
+}
+
+/// 取色面板：直接展開在固定色那一列下面，不用浮動視窗，避免被設定視窗蓋住而看不見。
+fn lyric_solid_picker(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
+    let key = egui::Id::new("lyric-solid-wheel-open");
+    if !ui.ctx().data(|d| d.get_temp::<bool>(key).unwrap_or(false)) {
+        return;
+    }
+    let mut close = false;
+    ui.add_space(2.0);
+    egui::Frame::group(ui.style()).show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new("色輪：拉色相、飽和度、亮度，也可以直接打色碼")
+                    .small(),
             );
+            if ui.small_button("收起").clicked() {
+                close = true;
+            }
+        });
         let mut color = color_from_rgb(settings.lyric_solid_rgb);
-        let mut close = false;
-        let mut changed = false;
-        let mut window = egui::Window::new("挑歌詞顏色")
-            .id(egui::Id::new("lyric-solid-picker"))
-            .title_bar(false)
-            .collapsible(false)
-            .resizable(false);
-        window = if anchor.is_some() {
-            window.current_pos(pos)
-        } else {
-            window.default_pos(pos)
-        };
-        window
-            .show(ui.ctx(), |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("選好就固定成歌詞顏色").small());
-                    if ui.button("關閉").clicked() {
-                        close = true;
-                    }
-                });
-                changed = egui::color_picker::color_picker_color32(
-                    ui,
-                    &mut color,
-                    egui::color_picker::Alpha::Opaque,
-                );
-            });
-        if changed {
+        if egui::color_picker::color_picker_color32(
+            ui,
+            &mut color,
+            egui::color_picker::Alpha::Opaque,
+        ) {
             settings.lyric_solid = true;
             settings.lyric_gradient = false;
             settings.lyric_solid_rgb = rgb_from_color(color);
         }
-        if close {
-            ui.ctx().data_mut(|d| d.insert_temp(wheel_open, false));
-        }
+    });
+    if close {
+        ui.ctx().data_mut(|d| d.insert_temp(key, false));
+    }
+}
+
+/// 一行示範歌詞：用島上同一套上色方式畫，選色當下就看得到效果（沒在播歌時也看得到）。
+fn lyric_color_preview(ui: &mut egui::Ui, settings: &crate::model::Settings) {
+    let text = "你那麼愛她　為什麼不把她留下";
+    let font = theme::font(11.0, W::Semibold);
+    let galley = ui
+        .ctx()
+        .fonts(|f| f.layout_no_wrap(text.to_owned(), font, Color32::WHITE));
+    let (rect, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::hover());
+    let pos = egui::pos2(
+        rect.center().x - galley.size().x / 2.0,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    let painter = ui.painter();
+    let font_tex_size = painter
+        .ctx()
+        .fonts(|f| {
+            let img = f.image();
+            [img.width() as f32, img.height() as f32]
+        });
+    if settings.lyric_solid {
+        let color = crate::lyric_gradient::solid_color(settings.lyric_solid_rgb);
+        painter.add(egui::Shape::Mesh(std::sync::Arc::new(
+            crate::lyric_gradient::solid_text_mesh(
+                pos,
+                &galley,
+                color,
+                font_tex_size,
+                settings.lyric_gradient_outline,
+            ),
+        )));
+    } else if settings.lyric_gradient {
+        painter.add(egui::Shape::Mesh(std::sync::Arc::new(
+            crate::lyric_gradient::gradient_text_mesh(
+                pos,
+                &galley,
+                settings.lyric_gradient_preset,
+                settings.lyric_gradient_shift,
+                font_tex_size,
+                settings.lyric_gradient_angle,
+                settings.lyric_gradient_outline,
+            ),
+        )));
+    } else {
+        painter.galley(pos, galley, theme::WHITE);
     }
 }
 
@@ -2923,6 +2957,8 @@ pub(crate) fn lyric_gradient_editor(ui: &mut egui::Ui, settings: &mut crate::mod
         ui.add_space(4.0);
         solid_color_row(ui, settings);
     });
+    lyric_solid_picker(ui, settings);
+    lyric_color_preview(ui, settings);
     if settings.lyric_solid {
         settings_hint(
             ui,
