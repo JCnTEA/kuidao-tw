@@ -247,6 +247,71 @@ struct GradientParams {
     font_tex_size: [f32; 2],
 }
 
+/// 固定色的常用色：沿用參考圖那排四顆（琥珀黃、珊瑚橘、湖水綠、鈷藍紫）。
+pub const SOLID_PRESETS: [(&str, u32); 4] = [
+    ("琥珀黃", 0xFFC94A),
+    ("珊瑚橘", 0xF4644E),
+    ("湖水綠", 0x16A08C),
+    ("鈷藍紫", 0x4C55E0),
+];
+
+/// 固定色的最低亮度：比漸層寬鬆一點（漸層要壓暗部，單色不必），
+/// 但仍抬得住純黑，避免選了深色整句看不到。
+const SOLID_L_MIN: f32 = 0.45;
+
+/// 把 `0xRRGGBB` 還原成顏色；太暗的色抬到可讀亮度，色相與飽和度保留，
+/// 所以在黑底藥丸上不會糊成一團黑。
+pub fn solid_color(rgb: u32) -> Color32 {
+    let (r, g, b) = (
+        ((rgb >> 16) & 0xFF) as f32 / 255.0,
+        ((rgb >> 8) & 0xFF) as f32 / 255.0,
+        (rgb & 0xFF) as f32 / 255.0,
+    );
+    let (h, s, l) = rgb_to_hsl(r, g, b);
+    let l = l.clamp(SOLID_L_MIN, READ_L_MAX);
+    let (r, g, b) = hsl_to_rgb(h, s, l);
+    Color32::from_rgb(
+        (r * 255.0).round().clamp(0.0, 255.0) as u8,
+        (g * 255.0).round().clamp(0.0, 255.0) as u8,
+        (b * 255.0).round().clamp(0.0, 255.0) as u8,
+    )
+}
+
+/// 把 Galley 的文字網格疊到 `out`，整層同一個顏色，保留頂點原本的透明度。
+fn append_rows_flat(
+    out: &mut Mesh,
+    galley: &egui::Galley,
+    pos: Pos2,
+    offset: egui::Vec2,
+    color: Color32,
+    font_tex_size: [f32; 2],
+) {
+    for row in &galley.rows {
+        let src = &row.visuals.mesh;
+        if !src.vertices.is_empty() {
+            out.texture_id = src.texture_id;
+        }
+        let base = out.vertices.len() as u32;
+        for v in &src.vertices {
+            out.vertices.push(egui::epaint::Vertex {
+                pos: v.pos + pos.to_vec2() + offset,
+                uv: Pos2::new(
+                    (v.uv.x / font_tex_size[0]).clamp(0.0, 1.0),
+                    (v.uv.y / font_tex_size[1]).clamp(0.0, 1.0),
+                ),
+                color: Color32::from_rgba_unmultiplied(
+                    color.r(),
+                    color.g(),
+                    color.b(),
+                    v.color.a(),
+                ),
+            });
+        }
+        out.indices.extend(src.indices.iter().map(|i| i + base));
+    }
+}
+
+/// 固定色歌詞網格：整句同色，`outline` 為真時先鋪一層細描邊，和漸層共用同一種收尾。
 /// 把 Galley 的文字網格疊到 `out`；`tint` 有值時整層換成該顏色（描邊用）。
 fn append_rows(
     out: &mut Mesh,
@@ -351,6 +416,30 @@ pub fn gradient_text_mesh(
     out
 }
 
+/// 固定色歌詞：整句同一個顏色，描邊與漸層版一致（四方向偏移 1 像素）。
+pub fn solid_text_mesh(
+    pos: Pos2,
+    galley: &egui::Galley,
+    color: Color32,
+    font_tex_size: [f32; 2],
+    outline: bool,
+) -> Mesh {
+    let mut out = Mesh::default();
+    if outline {
+        let rim = Color32::from_black_alpha(170);
+        for offset in [
+            egui::vec2(-1.0, 0.0),
+            egui::vec2(1.0, 0.0),
+            egui::vec2(0.0, -1.0),
+            egui::vec2(0.0, 1.0),
+        ] {
+            append_rows_flat(&mut out, galley, pos, offset, rim, font_tex_size);
+        }
+    }
+    append_rows_flat(&mut out, galley, pos, egui::Vec2::ZERO, color, font_tex_size);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -371,6 +460,19 @@ mod tests {
             let light: u16 = palette[5].iter().map(|c| *c as u16).sum();
             assert!(dark < light);
         }
+    }
+
+    #[test]
+    fn solid_color_lifts_dark_choices_but_keeps_hue() {
+        // 純黑會被抬到看得見，不會整句消失。
+        let lifted = solid_color(0x000000);
+        assert!(lifted.r() as u16 + lifted.g() as u16 + lifted.b() as u16 > 300);
+        // 亮色原樣保留，不動使用者挑的色。
+        let amber = solid_color(0xFFC94A);
+        assert_eq!([amber.r(), amber.g(), amber.b()], [0xFF, 0xC9, 0x4A]);
+        // 偏暗的湖水綠只提亮、不變色相：綠仍然最高、藍次之、紅最低。
+        let teal = solid_color(0x16A08C);
+        assert!(teal.g() > teal.b() && teal.b() > teal.r());
     }
 
     #[test]

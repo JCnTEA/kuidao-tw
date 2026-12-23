@@ -360,6 +360,10 @@ pub struct Settings {
     pub lyric_gradient_outline:bool,
     /// 首次使用漸層時顯示一次拖曳引導，互動後轉為 false。
     pub lyric_gradient_hint:bool,
+    /// 歌詞改用固定單色（預設關閉）；開啟時蓋過漸層。
+    pub lyric_solid:bool,
+    /// 固定單色的 `0xRRGGBB`（預設琥珀黃）。
+    pub lyric_solid_rgb:u32,
     /// 歌詞導唱外掛：跟播放進度逐字亮起（外掛形式，預設關閉，可單獨開啟）。
     pub lyric_karaoke:bool,
     /// 導唱樣式名稱；`內建` 表示沿用上面的色盤與相位，其餘對應外掛樣式包。
@@ -414,7 +418,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { display_id: String::new(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, browser_minimal: false, avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,true,true,false,true,true], page_order: [0,1,2,3,4,5,6,7,8,9,10,11,12,13], show_page_shortcuts: true, show_clock: true, resident_date: ResidentDate::Off, show_battery: true, show_weather: true, show_performance: true, performance_bar: Default::default(), performance_metrics: 7, performance_view: Default::default(), clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, bluetooth_notifications: true, show_bluetooth:true, bluetooth_pinned:Vec::new(), bluetooth_resident_style:0, bluetooth_resident_custom:false, bluetooth_battery_notifications:true, bluetooth_hidden:Vec::new(), bluetooth_show_offline:false, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, qq_only:false, notification_preview:false, notifications: true, system_notify: true, sound: false, timer_sound: true, lyrics_enabled:true, island_lyrics:false, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), render_compat: false, render_compat_reason: String::new(), power_mode: crate::power::PowerMode::Auto, gradient_brightness: 80, gradient_brightness_on: true, listen_id: true, mascot: crate::mascot::Mascot::default(), social_order: crate::social::Social::default_order(), line_channel_id: String::new(), line_redirect_uri: crate::line_login::DEFAULT_REDIRECT.into(), lyrics_translate: false, lyric_gradient: false, lyric_gradient_preset: 0, lyric_gradient_shift: 0.0, lyric_gradient_angle: 0.0, lyric_gradient_outline: true, lyric_gradient_hint: true, lyric_karaoke: false, lyric_karaoke_style: crate::lyric_karaoke::BUILTIN.into() }
+        Self { display_id: String::new(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, browser_minimal: false, avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,true,true,false,true,true], page_order: [0,1,2,3,4,5,6,7,8,9,10,11,12,13], show_page_shortcuts: true, show_clock: true, resident_date: ResidentDate::Off, show_battery: true, show_weather: true, show_performance: true, performance_bar: Default::default(), performance_metrics: 7, performance_view: Default::default(), clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, bluetooth_notifications: true, show_bluetooth:true, bluetooth_pinned:Vec::new(), bluetooth_resident_style:0, bluetooth_resident_custom:false, bluetooth_battery_notifications:true, bluetooth_hidden:Vec::new(), bluetooth_show_offline:false, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, qq_only:false, notification_preview:false, notifications: true, system_notify: true, sound: false, timer_sound: true, lyrics_enabled:true, island_lyrics:false, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), render_compat: false, render_compat_reason: String::new(), power_mode: crate::power::PowerMode::Auto, gradient_brightness: 80, gradient_brightness_on: true, listen_id: true, mascot: crate::mascot::Mascot::default(), social_order: crate::social::Social::default_order(), line_channel_id: String::new(), line_redirect_uri: crate::line_login::DEFAULT_REDIRECT.into(), lyrics_translate: false, lyric_gradient: false, lyric_gradient_preset: 0, lyric_gradient_shift: 0.0, lyric_gradient_angle: 0.0, lyric_gradient_outline: true, lyric_gradient_hint: true, lyric_solid: false, lyric_solid_rgb: 0xFFC94A, lyric_karaoke: false, lyric_karaoke_style: crate::lyric_karaoke::BUILTIN.into() }
     }
 }
 
@@ -540,6 +544,8 @@ impl Settings {
                 "lyric_gradient_angle" => s.lyric_gradient_angle=v.parse::<f32>().map(crate::lyric_gradient::clamp_angle).unwrap_or(0.0),
                 "lyric_gradient_outline" => s.lyric_gradient_outline=v!="0",
                 "lyric_gradient_hint" => s.lyric_gradient_hint=v!="0",
+                "lyric_solid" => s.lyric_solid=v=="1",
+                "lyric_solid_rgb" => s.lyric_solid_rgb=v.trim_start_matches("0x").parse::<u32>().map(|x|x&0xFFFFFF).unwrap_or(0xFFC94A),
                 "lyric_karaoke" => s.lyric_karaoke=v=="1",
                 "lyric_karaoke_style" => s.lyric_karaoke_style=v,
                 "hide_fullscreen" => {hide_fullscreen_seen=true;s.hide_fullscreen = v != "0";}
@@ -673,6 +679,8 @@ impl Settings {
                 ("lyric_gradient_angle".into(),crate::lyric_gradient::clamp_angle(self.lyric_gradient_angle).to_string()),
                 ("lyric_gradient_outline".into(),(self.lyric_gradient_outline as u8).to_string()),
                 ("lyric_gradient_hint".into(),(self.lyric_gradient_hint as u8).to_string()),
+                ("lyric_solid".into(),(self.lyric_solid as u8).to_string()),
+                ("lyric_solid_rgb".into(),format!("0x{:06X}",self.lyric_solid_rgb&0xFFFFFF)),
                 ("lyric_karaoke".into(),(self.lyric_karaoke as u8).to_string()),
                 ("lyric_karaoke_style".into(),self.lyric_karaoke_style.clone()),
                 ("hide_fullscreen".into(), (self.hide_fullscreen as u8).to_string()),

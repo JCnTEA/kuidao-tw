@@ -4173,6 +4173,12 @@ impl App {
                 let font_tex_size=c.painter.ctx().fonts(|f|{let img=f.image();[img.width() as f32,img.height() as f32]});
                 let mesh=crate::lyric_karaoke::sweep_mesh(position,&galley,&style,progress,font_tex_size);
                 c.painter.add(egui::Shape::Mesh(std::sync::Arc::new(mesh)));
+            } else if self.settings.lyric_solid {
+                // 固定色：整句同一個顏色，蓋過漸層；描邊跟著漸層那顆開關。
+                let font_tex_size=c.painter.ctx().fonts(|f|{let img=f.image();[img.width() as f32,img.height() as f32]});
+                let color=crate::lyric_gradient::solid_color(self.settings.lyric_solid_rgb);
+                let mesh=crate::lyric_gradient::solid_text_mesh(position,&galley,color,font_tex_size,self.settings.lyric_gradient_outline);
+                c.painter.add(egui::Shape::Mesh(std::sync::Arc::new(mesh)));
             } else if self.settings.lyric_gradient {
                 let font_tex_size=c.painter.ctx().fonts(|f|{let img=f.image();[img.width() as f32,img.height() as f32]});
                 let mesh=crate::lyric_gradient::gradient_text_mesh(position,&galley,self.settings.lyric_gradient_preset,self.settings.lyric_gradient_shift,font_tex_size,self.settings.lyric_gradient_angle,self.settings.lyric_gradient_outline);

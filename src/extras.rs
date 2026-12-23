@@ -2758,14 +2758,193 @@ impl App {
     }
 }
 
-/// 歌詞顏色：開關、色盤選取與可拖曳的漸層色帶（含一次性拖曳引導）。
+/// 固定色常用色點的半徑與點距；沿用參考圖那排：四顆色點、一條細分隔線、一顆色輪。
+const SOLID_DOT: f32 = 10.0;
+
+/// `0xRRGGBB` ↔ `Color32`（存設定用整數，畫之前再過一次可讀亮度）。
+fn rgb_from_color(color: Color32) -> u32 {
+    ((color.r() as u32) << 16) | ((color.g() as u32) << 8) | color.b() as u32
+}
+
+fn color_from_rgb(rgb: u32) -> Color32 {
+    Color32::from_rgb(
+        ((rgb >> 16) & 0xFF) as u8,
+        ((rgb >> 8) & 0xFF) as u8,
+        (rgb & 0xFF) as u8,
+    )
+}
+
+/// 固定色的顯示名稱；自選色不在四顆常用色裡就寫「自選色」。
+fn solid_name(rgb: u32) -> &'static str {
+    crate::lyric_gradient::SOLID_PRESETS
+        .iter()
+        .find(|(_, known)| *known == rgb)
+        .map(|(name, _)| *name)
+        .unwrap_or("自選色")
+}
+
+/// 色輪：中心白、外圈色相環，用三角扇畫成一個圓。
+fn hue_wheel_mesh(rect: egui::Rect) -> egui::Mesh {
+    let center = rect.center();
+    let radius = rect.width().min(rect.height()) / 2.0 - 0.5;
+    let segments = 48u32;
+    let mut mesh = egui::Mesh::default();
+    mesh.vertices.push(egui::epaint::Vertex {
+        pos: center,
+        uv: egui::epaint::WHITE_UV,
+        color: Color32::WHITE,
+    });
+    for i in 0..=segments {
+        let t = i as f32 / segments as f32;
+        let angle = t * std::f32::consts::TAU;
+        let color = Color32::from(egui::ecolor::Rgba::from(egui::ecolor::Hsva::new(
+            t, 1.0, 1.0, 1.0,
+        )));
+        mesh.vertices.push(egui::epaint::Vertex {
+            pos: center + egui::vec2(angle.cos(), angle.sin()) * radius,
+            uv: egui::epaint::WHITE_UV,
+            color,
+        });
+    }
+    for i in 0..segments {
+        mesh.indices.extend([0, i + 1, i + 2]);
+    }
+    mesh
+}
+
+/// 四顆常用色 + 細分隔線 + 色輪。點色點＝固定用這個顏色；點色輪＝開取色面板挑自己的顏色。
+fn solid_color_row(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
+    let wheel_open = egui::Id::new("lyric-solid-wheel-open");
+    let mut open = ui.ctx().data_mut(|d| d.get_temp::<bool>(wheel_open).unwrap_or(false));
+    let mut anchor = None;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(9.0, 4.0);
+        for (name, rgb) in crate::lyric_gradient::SOLID_PRESETS {
+            let (rect, resp) =
+                ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::click());
+            ui.painter()
+                .circle_filled(rect.center(), SOLID_DOT, crate::lyric_gradient::solid_color(rgb));
+            if settings.lyric_solid && settings.lyric_solid_rgb == rgb {
+                ui.painter().circle_stroke(
+                    rect.center(),
+                    SOLID_DOT + 1.6,
+                    egui::Stroke::new(1.8, Color32::WHITE),
+                );
+            }
+            if resp.on_hover_text(name).clicked() {
+                settings.lyric_solid = true;
+                settings.lyric_gradient = false;
+                settings.lyric_solid_rgb = rgb;
+                open = false;
+            }
+        }
+        // 分隔線
+        let (sep, _) = ui.allocate_exact_size(egui::vec2(1.0, 22.0), egui::Sense::hover());
+        ui.painter()
+            .rect_filled(sep, 0.0, Color32::from_white_alpha(70));
+        // 色輪
+        let (rect, resp) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::click());
+        ui.painter().add(egui::Shape::Mesh(std::sync::Arc::new(
+            hue_wheel_mesh(rect),
+        )));
+        let custom = crate::lyric_gradient::SOLID_PRESETS
+            .iter()
+            .all(|(_, rgb)| *rgb != settings.lyric_solid_rgb);
+        if settings.lyric_solid && custom {
+            ui.painter().circle_stroke(
+                rect.center(),
+                SOLID_DOT + 4.6,
+                egui::Stroke::new(1.8, Color32::WHITE),
+            );
+        }
+        if resp
+            .on_hover_text("打開色輪，挑自己的顏色固定下來")
+            .clicked()
+        {
+            open = !open;
+            anchor = Some(rect.left_bottom() + egui::vec2(-120.0, 8.0));
+        }
+    });
+    ui.ctx().data_mut(|d| d.insert_temp(wheel_open, open));
+    if open {
+        let screen = ui.ctx().input(|i| i.screen_rect());
+        let pos = anchor
+            .unwrap_or_else(|| {
+                ui.ctx()
+                    .input(|i| i.pointer.hover_pos())
+                    .unwrap_or_else(|| ui.max_rect().left_top())
+            })
+            .clamp(
+                screen.left_top() + egui::vec2(8.0, 8.0),
+                screen.right_bottom() - egui::vec2(248.0, 220.0),
+            );
+        let mut color = color_from_rgb(settings.lyric_solid_rgb);
+        let mut close = false;
+        let mut changed = false;
+        let mut window = egui::Window::new("挑歌詞顏色")
+            .id(egui::Id::new("lyric-solid-picker"))
+            .title_bar(false)
+            .collapsible(false)
+            .resizable(false);
+        window = if anchor.is_some() {
+            window.current_pos(pos)
+        } else {
+            window.default_pos(pos)
+        };
+        window
+            .show(ui.ctx(), |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("選好就固定成歌詞顏色").small());
+                    if ui.button("關閉").clicked() {
+                        close = true;
+                    }
+                });
+                changed = egui::color_picker::color_picker_color32(
+                    ui,
+                    &mut color,
+                    egui::color_picker::Alpha::Opaque,
+                );
+            });
+        if changed {
+            settings.lyric_solid = true;
+            settings.lyric_gradient = false;
+            settings.lyric_solid_rgb = rgb_from_color(color);
+        }
+        if close {
+            ui.ctx().data_mut(|d| d.insert_temp(wheel_open, false));
+        }
+    }
+}
+
+/// 歌詞顏色：固定色（四顆常用色＋色輪）與漸層兩種模式，同一時間只會有一種生效。
 pub(crate) fn lyric_gradient_editor(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
+    ui.horizontal(|ui| {
+        ui.label("歌詞固定色");
+        ui.add_space(4.0);
+        solid_color_row(ui, settings);
+    });
+    if settings.lyric_solid {
+        settings_hint(
+            ui,
+            &format!(
+                "目前固定用{}；點別顆色點可換色，點色輪可挑自己的顏色。",
+                solid_name(settings.lyric_solid_rgb)
+            ),
+        );
+    }
+    let was_gradient = settings.lyric_gradient;
     setting_row(
         ui,
         "歌詞漸層",
-        "以拖曳方式讓島上歌詞在色盤上漸變換色",
+        "以拖曳方式讓島上歌詞在色盤上漸變換色（開啟後會關掉上面的固定色）",
         &mut settings.lyric_gradient,
     );
+    if settings.lyric_gradient && !was_gradient {
+        settings.lyric_solid = false;
+    }
+    if settings.lyric_solid {
+        return;
+    }
     if settings.lyric_gradient {
         ui.separator();
         // 色盤色塊，點擊選取；選中項加白色外框。
