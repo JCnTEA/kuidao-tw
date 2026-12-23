@@ -440,7 +440,14 @@ function refresh({settings}) {
 
 清單聲明 `event` 並列出 `"events":["focus.finished"]`。每次專注計時結束只投遞一次。同一個插件已有調用時，事件按順序等候。插件停用或所屬模塊關閉期間的事件不補發。全局函數 `event(input)` 收到與 `refresh` 相同的通用字段及 `event:{name, id, at, minutes}`，`at` 為 Unix 秒，`minutes` 為本輪配置的專注分鐘數。
 
-聲明 `notice` 後，三個腳本入口都可返回 `notice:{id, title, body?}`。ID 為 1 至 128 字，標題為 1 至 40 字，正文可省略，最多 120 字。每個插件同一 ID 只顯示一次，60 秒內最多發出一條。提醒顯示和正文遵循島仔現有的通知開關。
+聲明 `notice` 後，三個腳本入口都可返回 `notice:{id, title, body?, openPage?}`。ID 為 1 至 128 字，標題為 1 至 40 字，正文可省略，最多 120 字。每個插件同一 ID 只顯示一次，60 秒內最多發出一條。提醒顯示和正文遵循島仔現有的通知開關。
+
+同時聲明 `notice` 和 `status.page` 的插件，可在 `input.supports_notice_open_page === true` 時給單條提醒加 `openPage: true`：點開這條提醒直接進入來源插件自己的狀態頁，只換頁，不替插件觸發動作、不送表單、不開連結。省略欄位時維持原本的詳情卡；帶 `false`、帶了卻沒有 `status.page`，或宿主沒回報支援就硬帶，都會被當成格式錯誤並回中文原因。
+
+```js
+const notice = { id: "shift-end", title: "班次提醒", body: "請選擇今天的下班時間" };
+if (input.supports_notice_open_page === true) notice.openPage = true;
+```
 
 三個腳本入口共用每插件單次運行的限制，以及 30 ms、4 MiB 和 16 KiB 的展示輸出上限，包含畫布時展示上限為 64 KiB。可在本地試裝[便條樣例](../../spike/examples/sticky-notes/plugin.json)。
 

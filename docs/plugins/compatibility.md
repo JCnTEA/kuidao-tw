@@ -15,6 +15,9 @@
   `fields`、`list`、`chart`、`text`、`badge`、`counter`、`clock`、`countdown`、`canvas`，
   另加鬼島自己的 `timer`。
 - 訂閱事件：`focus.finished`。
+- 腳本提醒的 `openPage`：聲明 `notice` 與 `status.page` 時，腳本輸入會多一個
+  `supports_notice_open_page: true`；帶 `openPage: true` 的提醒點開後直接進插件自己的狀態頁，
+  不先開詳情卡。只換頁，不替插件觸發動作或開連結。
 
 ## 還沒支援
 

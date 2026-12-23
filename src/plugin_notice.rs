@@ -44,6 +44,8 @@ pub(crate) struct Completion {
     pub markdown: String,
     pub title: Option<String>,
     pub action_label: Option<String>,
+    /// 腳本提醒帶了 openPage：點開時直接進插件自己的狀態頁，不開詳情卡。
+    pub open_page: bool,
 }
 
 #[derive(Debug)]
@@ -141,6 +143,7 @@ impl CardInput {
             markdown: self.markdown.unwrap_or_default(),
             session: self.session,
             action_label: self.action_label,
+            open_page: false,
         })
     }
 }
@@ -367,6 +370,7 @@ impl State {
                     markdown: markdown.unwrap_or_default(),
                     title: None,
                     action_label: None,
+                    open_page: false,
                 };
                 if let Err(error) = self.queue_notice(card, now) {
                     return failure(error);

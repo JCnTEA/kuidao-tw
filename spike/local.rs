@@ -1030,6 +1030,11 @@ impl Package {
         logs: &mut Vec<String>,
     ) -> Result<(Output, String)> {
         let mut input = json!({"settings":values,"storage":storage,"today":today});
+        // 讓插件先問「這台宿主認不認 openPage」，認得才在提醒裡帶，
+        // 舊版宿主收到就不會誤帶一個它看不懂的欄位。
+        if self.manifest.has_capability("notice") && self.manifest.is_status_page() {
+            input["supports_notice_open_page"] = Value::Bool(true);
+        }
         let now = match mock.and_then(|mock| mock.now) {
             Some(millis) => chrono::DateTime::from_timestamp_millis(millis)
                 .ok_or_else(|| fail("模擬輸入 now 超出 Unix 毫秒時間戳的範圍"))?,
@@ -1129,6 +1134,14 @@ impl Package {
             !self.manifest.has_capability("notice") || !notice.valid()
         }) {
             return Err(fail("插件提醒需要 notice 能力以及格式有效的 id、title 和 body"));
+        }
+        if let Some(notice) = &output.notice {
+            if notice.open_page_rejected() {
+                return Err(fail("提醒的 openPage 只能是 true，不需要跳轉就省略這個欄位"));
+            }
+            if notice.open_page() && !self.manifest.is_status_page() {
+                return Err(fail("提醒要跳轉（openPage）需要插件同時聲明 status.page"));
+            }
         }
         if output.pinned.as_ref().is_some_and(|pinned| !has(Surface::IslandPinned) || !pinned.valid()) {
             return Err(fail("常駐位需要聲明 island.pinned 並返回符合格式的 pinned"));

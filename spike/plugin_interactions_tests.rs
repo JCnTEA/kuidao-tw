@@ -245,6 +245,38 @@ fn duplicate_focus_event_is_discarded_and_disabled_plugins_do_not_replay_it() ->
     Ok(())
 }
 
+#[test]
+fn notice_open_page_only_counts_when_true() {
+    let on: ScriptNotice = serde_json::from_value(json!({"id": "a", "title": "班次", "openPage": true})).unwrap();
+    assert!(on.open_page() && !on.open_page_rejected());
+    let off: ScriptNotice = serde_json::from_value(json!({"id": "a", "title": "班次"})).unwrap();
+    assert!(!off.open_page() && !off.open_page_rejected(), "省略欄位就沿用好幾版前的行為");
+    let wrong: ScriptNotice = serde_json::from_value(json!({"id": "a", "title": "班次", "openPage": false})).unwrap();
+    assert!(wrong.open_page_rejected(), "帶 false 要擋下來，不能當成沒帶");
+    assert!(serde_json::from_value::<ScriptNotice>(json!({"id": "a", "title": "班次", "openPage": "yes"})).is_err());
+}
+
+#[cfg(windows)]
+#[test]
+fn notice_open_page_reports_host_support_and_jumps_to_the_status_page() -> Result<()> {
+    use crate::plugin_notice::Event;
+    let fixture = Fixture::new()?;
+    fs::write(fixture.root.join("main.js"), r#"
+function refresh(input) {
+    const label = input.supports_notice_open_page === true ? "認得跳轉" : "不認得跳轉";
+    return {
+        status: {state: "idle", label},
+        notice: {id: "shift-end", title: "班次提醒", body: "到下班時間了", openPage: true}
+    };
+}
+"#)?;
+    let host = fixture.host()?;
+    assert_eq!(shown(&host), "認得跳轉", "有 notice 與 status.page 就要回報支援跳轉");
+    let taken = host.take_script_notices(true, 0);
+    assert!(matches!(&taken[..], [Event::Completed(notice)] if notice.open_page), "openPage 要傳到提醒層");
+    Ok(())
+}
+
 #[cfg(windows)]
 #[test]
 fn notices_respect_disable_deduplication_cooldown_and_restart() -> Result<()> {

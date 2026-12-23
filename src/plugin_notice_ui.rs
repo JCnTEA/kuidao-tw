@@ -215,6 +215,18 @@ impl App {
         if self.plugin_notice_ui.opening.iter().any(|(s, i)| s == source && i == id) {
             return;
         }
+        // 腳本提醒帶了 openPage：點開直接切到插件自己的狀態頁，不先開詳情卡。
+        // 只換頁，不替插件觸發動作、不送出表單、不開連結。
+        #[cfg(feature = "sdk-js")]
+        if self.plugin_notice_ui.find(source, id).is_some_and(|notice| notice.open_page) {
+            if let Some(plugin) = source.strip_prefix("sdk:") {
+                if !self.plugin_notice_ui.is_status(source, id) {
+                    self.mark_plugin_notice_read(source, id);
+                }
+                self.show_status_page(plugin);
+                return;
+            }
+        }
         let session = self.plugin_notice_ui.find(source, id).and_then(|notice| notice.session.clone());
         if let Some(session) = session.filter(|value| !value.is_empty()) {
             self.plugin_notice_ui.opening.push((source.into(), id.into()));
@@ -230,12 +242,14 @@ impl App {
         c.centered_text(42.0, 14.0, &c.fit(&alert.title, 11.0, W::Semibold, 84.0), 11.0, W::Semibold, theme::WHITE, H::Left);
         let preview = self.settings.notification_preview && !notice.markdown.trim().is_empty();
         let session = notice.session.is_some();
+        // 帶了 openPage 的提醒也給一顆「打開插件」，按了直接跳插件頁。
+        let jump = session || notice.open_page;
         let caption = notice_title(notice, false);
-        let caption_width = if session && preview { 84.0 } else if session || preview { 154.0 } else { 223.0 };
+        let caption_width = if jump && preview { 84.0 } else if jump || preview { 154.0 } else { 223.0 };
         c.centered_text(42.0, 30.0, &c.fit(caption, 10.5, W::Regular, caption_width), 10.5, W::Regular, theme::GRAY, H::Left);
-        let open = session && button(c, 204.0, 10.0, 64.0, action_label(notice, false), ("notice-banner-open", source, id));
+        let open = jump && button(c, 204.0, 10.0, 64.0, action_label(notice, false), ("notice-banner-open", source, id));
         let details_label = if notice.title.is_some() { "查看詳情" } else { "查看回復" };
-        let details = preview && button(c, if session { 132.0 } else { 204.0 }, 10.0, 66.0, details_label, ("notice-banner-body", source, id));
+        let details = preview && button(c, if jump { 132.0 } else { 204.0 }, 10.0, 66.0, details_label, ("notice-banner-body", source, id));
         let close = button(c, 274.0, 10.0, 47.0, "關閉", ("notice-banner-close", source, id));
         if close {
             self.notice = None;
@@ -360,7 +374,17 @@ fn notice_title(notice: &Completion, status: bool) -> &str {
 }
 
 fn action_label(notice: &Completion, status: bool) -> &str {
-    notice.action_label.as_deref().unwrap_or(if status { "執行操作" } else if notice.title.is_some() { "打開" } else { "回會話" })
+    notice.action_label.as_deref().unwrap_or_else(|| {
+        if status {
+            "執行操作"
+        } else if notice.open_page {
+            "打開插件"
+        } else if notice.title.is_some() {
+            "打開"
+        } else {
+            "回會話"
+        }
+    })
 }
 
 fn button(c: &Card, x: f32, y: f32, width: f32, text: &str, id: impl std::hash::Hash) -> bool {
@@ -423,6 +447,7 @@ mod tests {
             markdown: "# 私有回覆".into(),
             title: None,
             action_label: None,
+            open_page: false,
         }
     }
 
@@ -455,6 +480,24 @@ mod tests {
         app.receive_plugin_notice(Event::Opened { source: "example.agent".into(), id: "one".into(), ok: true });
         assert_eq!(app.plugin_notice_ui.unread.len(), 1);
         assert_eq!(app.plugin_notice_ui.unread[0].id, "two");
+    }
+
+    #[test]
+    fn notice_open_page_jumps_to_the_plugin_page_without_a_detail_card() {
+        let _guard = crate::ui_tests::ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let ctx = egui::Context::default();
+        let mut app = App::new(&ctx, Default::default());
+        app.settings.notifications = true;
+        let mut jump = notice("sdk:example.agent", "shift-end");
+        jump.session = None;
+        jump.open_page = true;
+        jump.markdown = "到下班時間了".into();
+        app.receive_plugin_notice(Event::Completed(jump));
+        let mut cmds = Vec::new();
+        app.open_plugin_notice("sdk:example.agent", "shift-end", &mut cmds);
+        assert!(cmds.is_empty(), "跳插件頁不該走會話開啟");
+        assert!(!app.plugin_notice_detail_open(), "帶 openPage 不要先開詳情卡");
+        assert!(app.plugin_notice_ui.unread.is_empty(), "點開就標成已讀");
     }
 
     #[test]

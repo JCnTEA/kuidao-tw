@@ -78,6 +78,10 @@ pub(super) struct ScriptNotice {
     id: String,
     title: String,
     body: Option<String>,
+    /// `openPage: true`：點開這條提醒時直接進來源插件的狀態頁，不先開詳情卡。
+    /// 只在宿主回報支援時才帶；帶 false 或帶了卻沒有 status.page 都算格式錯誤。
+    #[serde(default, rename = "openPage")]
+    open_page: Option<bool>,
 }
 
 impl ScriptNotice {
@@ -87,6 +91,16 @@ impl ScriptNotice {
             && self.body.as_deref().is_none_or(|body| {
                 body.chars().count() <= 120 && body.chars().all(|ch| ch == '\n' || !ch.is_control())
             })
+    }
+
+    /// 提醒要不要直接跳插件頁；只有明確 true 才算數。
+    pub(super) fn open_page(&self) -> bool {
+        self.open_page == Some(true)
+    }
+
+    /// 帶了 openPage 但值不是 true（多半是舊插件照抄了 false）。
+    pub(super) fn open_page_rejected(&self) -> bool {
+        self.open_page == Some(false)
     }
 }
 
@@ -507,6 +521,7 @@ impl LocalPlugins {
                     markdown: notice.body.unwrap_or_default(),
                     title: Some(notice.title),
                     action_label: None,
+                    open_page: notice.open_page(),
                 }))
             })
             .collect()
