@@ -131,18 +131,22 @@ pub enum Skin {
     StarRain,
     /// 上游 v0.6.76：藍紫薄霧與氣泡緩慢浮動。
     DeepSea,
+    /// 上游 v0.6.80：落雪，雪積在下沿、冷白光從內側進來。
+    Snow,
+    /// 上游 v0.6.80：細雨，雨絲落到下沿的水面。
+    Rain,
 }
 
 impl Skin {
-    pub const ALL: [Skin; 14] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow, Skin::StarRain, Skin::DeepSea];
+    pub const ALL: [Skin; 16] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow, Skin::StarRain, Self::DeepSea, Self::Snow, Self::Rain];
     pub fn key(self) -> &'static str {
-        match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::GradAurora => "grad_aurora", Self::GradAbyss => "grad_abyss", Self::GradNeon => "grad_neon", Self::GradSunset => "grad_sunset", Self::GradPink => "grad_pink", Self::GradViolet => "grad_violet", Self::GradMeadow => "grad_meadow", Self::StarRain => "star_rain", Self::DeepSea => "deep_sea" }
+        match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::GradAurora => "grad_aurora", Self::GradAbyss => "grad_abyss", Self::GradNeon => "grad_neon", Self::GradSunset => "grad_sunset", Self::GradPink => "grad_pink", Self::GradViolet => "grad_violet", Self::GradMeadow => "grad_meadow", Self::StarRain => "star_rain", Self::DeepSea => "deep_sea", Self::Snow => "snow", Self::Rain => "rain" }
     }
     pub fn parse(value: &str) -> Self {
-        match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "grad_aurora" => Self::GradAurora, "grad_abyss" => Self::GradAbyss, "grad_neon" => Self::GradNeon, "grad_sunset" => Self::GradSunset, "grad_pink" => Self::GradPink, "grad_violet" => Self::GradViolet, "grad_meadow" => Self::GradMeadow, "star_rain" => Self::StarRain, "deep_sea" => Self::DeepSea, _ => Self::Classic }
+        match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "grad_aurora" => Self::GradAurora, "grad_abyss" => Self::GradAbyss, "grad_neon" => Self::GradNeon, "grad_sunset" => Self::GradSunset, "grad_pink" => Self::GradPink, "grad_violet" => Self::GradViolet, "grad_meadow" => Self::GradMeadow, "star_rain" => Self::StarRain, "deep_sea" => Self::DeepSea, "snow" | "daylight" => Self::Snow, "rain" => Self::Rain, _ => Self::Classic }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Classic => "經典", Self::Fluid => "懸浮雲", Self::Cream => "奶油", Self::GlassLight => "毛玻璃·淺", Self::GlassDark => "毛玻璃·深", Self::GradAurora => "懸浮·紫霞", Self::GradAbyss => "懸浮·深海", Self::GradNeon => "懸浮·霓虹", Self::GradSunset => "懸浮·夕陽", Self::GradPink => "懸浮·糖粉", Self::GradViolet => "懸浮·藍紫", Self::GradMeadow => "懸浮·碧野", Self::StarRain => "星雨", Self::DeepSea => "深海" }
+        match self { Self::Classic => "經典", Self::Fluid => "懸浮雲", Self::Cream => "奶油", Self::GlassLight => "毛玻璃·淺", Self::GlassDark => "毛玻璃·深", Self::GradAurora => "懸浮·紫霞", Self::GradAbyss => "懸浮·深海", Self::GradNeon => "懸浮·霓虹", Self::GradSunset => "懸浮·夕陽", Self::GradPink => "懸浮·糖粉", Self::GradViolet => "懸浮·藍紫", Self::GradMeadow => "懸浮·碧野", Self::StarRain => "星雨", Self::DeepSea => "深海", Self::Snow => "落雪", Self::Rain => "細雨" }
     }
     pub fn description(self) -> &'static str {
         match self {
@@ -160,11 +164,13 @@ impl Skin {
             Self::GradMeadow => "藍轉綠再轉黃，像晴天草原的遠景，清爽不刺眼。",
             Self::StarRain => "墨黑底上微光星塵由上往下落，安靜但會動。",
             Self::DeepSea => "藍紫薄霧中，遠處微光與近處氣泡緩慢浮動。",
+            Self::Snow => "冷白的光從內側照進來，雪片慢慢落下、積在島的下沿；停靠哪一邊都一樣。",
+            Self::Rain => "細雨斜斜落下，滴到島下沿的水面，水面跟著泛起薄霧；停靠哪一邊都一樣。",
         }
     }
     pub fn is_glass(self) -> bool { matches!(self, Self::GlassLight | Self::GlassDark) }
     /// 會自己動的皮膚：繪製後要持續排程重繪。
-    pub(crate) fn has_animated_surface(self) -> bool { matches!(self, Self::StarRain | Self::DeepSea) }
+    pub(crate) fn has_animated_surface(self) -> bool { matches!(self, Self::StarRain | Self::DeepSea | Self::Snow | Self::Rain) }
     /// 懸浮漸層系列：底色由色停鋪滿，文字固定白色。
     pub fn is_gradient(self) -> bool { matches!(self, Self::GradAurora | Self::GradAbyss | Self::GradNeon | Self::GradSunset | Self::GradPink | Self::GradViolet | Self::GradMeadow) }
     /// 純色底（非玻璃、非動態）主題，底色直接取調色盤的紙色。
@@ -1272,4 +1278,19 @@ impl NotificationApps {
     }
 }
 
+#[cfg(test)]
+mod weather_skin_tests {
+    use super::Skin;
 
+    #[test]
+    fn snowfall_and_rainfall_round_trip_through_the_settings_key() {
+        for skin in [Skin::Snow, Skin::Rain] {
+            assert_eq!(Skin::parse(skin.key()), skin, "{} 應能從設定檔讀回", skin.key());
+            assert!(skin.has_animated_surface(), "{} 要持續重繪", skin.label());
+            assert!(!skin.is_glass() && !skin.is_gradient() && !skin.is_solid());
+        }
+        assert_eq!(Skin::parse("daylight"), Skin::Snow, "舊名 daylight 也要對到落雪");
+        assert_eq!(Skin::ALL.len(), 16, "皮膚表要含落雪與細雨");
+        assert!(Skin::ALL.contains(&Skin::Snow) && Skin::ALL.contains(&Skin::Rain));
+    }
+}
