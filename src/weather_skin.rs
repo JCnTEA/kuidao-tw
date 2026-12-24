@@ -271,7 +271,7 @@ mod tests {
         let free = Floor::new(rect, 20.0, None);
         assert_eq!((free.at(110.0), free.at(10.0)), (120.0, 100.0));
         let taskbar = Floor::new(rect, 20.0, Some(Dock::Bottom));
-        assert_eq!(taskbar.at(10.0), 120.0, "贴着屏幕下边时没有下圆角");
+        assert_eq!(taskbar.at(10.0), 120.0, "贴着螢幕下边时没有下圆角");
         let left = Floor::new(rect, 20.0, Some(Dock::Left));
         assert!(left.at(10.0) == 120.0 && left.at(210.0) == 100.0);
     }
