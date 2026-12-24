@@ -2604,23 +2604,22 @@ fn island_lyric_uses_the_fixed_solid_color() {
     assert!(amber.is_some(),"島上歌詞沒有用固定色畫出來");
 }
 
-/// 極簡細線收起時，感應區要比 44×4.5 的細線大，貼在螢幕邊才按得到；外觀與點擊穿透不變。
+/// 全螢幕隱藏或螢幕鎖定時，命中區要整個清空，看不見的島不能攔住遊戲的點擊。
 #[test]
-fn minimal_strip_keeps_a_larger_hover_band() {
+fn fullscreen_hidden_island_yields_the_mouse_entirely() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h=H::new();
-    h.app.settings.minimal=true;
-    h.app.settings.island_shape=crate::model::IslandShape::Pill;
+    h.app.settings.hide_fullscreen=true;
     h.frame(Vec::new());
-    assert!(h.app.effective_minimal() && !h.app.open,"測試前提：極簡細線且收起");
-    assert!(h.hit.width()>=crate::app::MINIMAL_HIT.0-0.5,"細線感應區寬度不足：{}",h.hit.width());
-    assert!(h.hit.height()>=crate::app::MINIMAL_HIT.1-0.5,"細線感應區高度不足：{}",h.hit.height());
-    // 展開後仍跟著實際面板，不會被放大區卡住。
-    for _ in 0..40 {h.hover(Pos2::new(WIN_W/2.0,12.0),1.0/60.0);}
-    assert!(h.app.open,"懸停應該要展開");
-    assert!(h.hit.width()>crate::app::MINIMAL_HIT.0-0.5 && h.hit.width()<crate::app::PW+20.0,"展開後感應區應跟隨面板");
+    assert!(h.hit.height()>0.0,"測試前提：一般狀態下細線仍有命中區");
+    h.fullscreen=true;
+    for _ in 0..4 { h.frame(Vec::new()); }
+    assert!(h.hit.width()<=0.0 && h.hit.height()<=0.0,"全螢幕隱藏時命中區應為空：{:?}",h.hit);
+    h.screen_locked=true;
+    h.fullscreen=false;
+    for _ in 0..4 { h.frame(Vec::new()); }
+    assert!(h.hit.width()<=0.0 && h.hit.height()<=0.0,"螢幕鎖定時命中區應為空：{:?}",h.hit);
 }
-
 /// 導唱和固定色要疊在一起：已唱的字是琥珀黃、未唱的字是同色調壓暗，不是退回灰字或漸層。
 #[test]
 fn island_lyric_karaoke_lays_over_the_fixed_color() {

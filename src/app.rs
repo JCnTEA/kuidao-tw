@@ -55,8 +55,6 @@ pub(crate) const HUD_TRACK_X: f32 = 48.0;
 pub(crate) const HUD_TRACK_W: f32 = 150.0;
 pub const BAR_W_MIN: f32 = 44.0; // 極簡小條
 pub const BAR_H_MIN: f32 = 4.5;
-/// 極簡細線收起時的感應區（寬、高）：比細線本身大，貼邊也按得到。
-pub const MINIMAL_HIT: (f32, f32) = (92.0, 20.0);
 pub const FLARE: f32 = 17.6; // 頂部外翻肩寬
 pub const FLARE_H: f32 = 16.0; // 外翻收斂高度
 pub const RAD: f32 = 33.0; // 底部圓角
@@ -3300,10 +3298,6 @@ impl App {
             let (width,height)=self.base_size();
             let width=self.w.pos.min(width);
             let height=self.h.pos.min(height);
-            // 細線只有 44×4.5，貼在螢幕邊上幾乎按不到；感應區放大到 92×20，
-            // 但外觀與點擊穿透都不變（點在感應區仍會交給下層視窗）。
-            let width=width.max(MINIMAL_HIT.0).min(self.w.pos.max(MINIMAL_HIT.0));
-            let height=height.max(MINIMAL_HIT.1);
             Rect::from_min_size(Pos2::new(cx-width/2.0,top),Vec2::new(width,height))
         } else if self.notice.is_some()&&!self.compact_notices()&&!self.open {
             let (w,h)=self.base_size();Rect::from_min_size(Pos2::new(cx-(w+8.0)/2.0,top),Vec2::new(w+8.0,h+6.0))
