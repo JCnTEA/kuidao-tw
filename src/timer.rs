@@ -423,7 +423,7 @@ mod tests {
         timer.nudge_seconds(-100.0);
         assert_eq!(timer.duration, MIN_DURATION, "最短可以歸零到 0 秒");
         timer.nudge_seconds(10.0);
-        assert_eq!(timer.display(0.0), "00:20");
+        assert_eq!(timer.display(0.0), "00:10", "從 0 秒加 10 秒就是 00:10");
         // 固定步幅：秒鍵一次一秒，分鍵一次一分，兩者可以交錯按。
         timer.duration = 60.0;
         timer.nudge_seconds(-1.0);
