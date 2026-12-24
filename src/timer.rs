@@ -42,10 +42,10 @@ impl Mode {
     }
 }
 
-/// 倒數的預設長度（秒）。
-pub const DEFAULT_DURATION: f64 = 5.0 * 60.0;
-/// 倒數最短／最長（秒）：最短 10 秒，最長 24 小時。
-pub const MIN_DURATION: f64 = 10.0;
+/// 倒數的預設長度（秒）：還沒加時間就是 00:00。
+pub const DEFAULT_DURATION: f64 = 0.0;
+/// 倒數最短／最長（秒）：可以歸零到 0，最長 24 小時。
+pub const MIN_DURATION: f64 = 0.0;
 pub const MAX_DURATION: f64 = 24.0 * 60.0 * 60.0;
 /// 未指定日期時的預設距離（天）。
 pub const DEFAULT_DATE_DAYS: f64 = 30.0;
@@ -195,6 +195,10 @@ impl Timer {
         if self.running {
             self.running = false;
         } else {
+            if self.mode == Mode::Countdown && self.duration <= 0.0 {
+                // 00:00 還沒有長度可倒數，先按右邊的 +1 秒／+1 分。
+                return;
+            }
             if self.mode == Mode::Countdown && self.elapsed >= self.duration {
                 self.elapsed = 0.0;
             }
@@ -207,6 +211,13 @@ impl Timer {
         self.running = false;
         self.elapsed = 0.0;
         self.finished = false;
+        // 歸零是「重新來過」，不是「這輪重跑」：倒數的長度、日期的目標一起清掉，
+        // 按下去數字回到 00:00，要重新加時間／重新指定日期。
+        match self.mode {
+            Mode::Countdown => self.duration = DEFAULT_DURATION,
+            Mode::Date => self.target = 0.0,
+            Mode::Stopwatch => {}
+        }
     }
 
     /// 往前推進 `dt` 秒；回傳這次是否剛好到點（呼叫端負責提醒）。
@@ -410,7 +421,7 @@ mod tests {
         assert_eq!(timer.duration, 50.0);
         assert_eq!(timer.display(0.0), "00:50");
         timer.nudge_seconds(-100.0);
-        assert_eq!(timer.duration, MIN_DURATION, "最短十秒");
+        assert_eq!(timer.duration, MIN_DURATION, "最短可以歸零到 0 秒");
         timer.nudge_seconds(10.0);
         assert_eq!(timer.display(0.0), "00:20");
         // 固定步幅：秒鍵一次一秒，分鍵一次一分，兩者可以交錯按。
@@ -432,4 +443,38 @@ mod tests {
             assert_eq!(Mode::parse(mode.key()), mode);
         }
     }
+
+    #[test]
+    fn reset_clears_the_countdown_length_back_to_zero() {
+        let mut timer = Timer::default();
+        timer.mode = Mode::Countdown;
+        timer.duration = 10.0;
+        timer.elapsed = 4.0;
+        timer.running = true;
+        timer.reset();
+        assert!(!timer.running);
+        assert_eq!(timer.duration, 0.0, "歸零要把倒數長度清掉");
+        assert_eq!(timer.display(0.0), "00:00", "歸零後主數字回到 00:00");
+        // 00:00 按開始不會偷偷倒數，要先加時間。
+        timer.start_stop();
+        assert!(!timer.running, "沒有長度就不啟動");
+        timer.nudge_seconds(1.0);
+        assert_eq!(timer.display(0.0), "00:01", "加一秒就從零開始算");
+        timer.start_stop();
+        assert!(timer.running);
+        timer.reset();
+        assert_eq!(timer.display(0.0), "00:00");
+    }
+
+    #[test]
+    fn date_reset_forgets_the_target() {
+        let mut timer = Timer::default();
+        timer.mode = Mode::Date;
+        timer.target = 1_000.0;
+        timer.finished = true;
+        timer.reset();
+        assert_eq!(timer.target, 0.0, "歸零後回到未指定日期");
+        assert_eq!(timer.display(0.0), "未設定");
+    }
+
 }

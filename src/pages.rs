@@ -606,6 +606,9 @@ impl App {
                     "倒數中".to_string()
                 } else if self.timer.elapsed > 0.0 {
                     "已暫停".to_string()
+                } else if total <= 0.0 {
+                    // 歸零後是 00:00：先按右邊的 +1 秒／+1 分把長度加起來再開始。
+                    "先加時間".to_string()
                 } else {
                     // 一分鐘以內把秒數講出來，不然設 10 秒會顯示成「共 0 分」。
                     let (minutes, seconds) = ((total / 60.0).floor(), total % 60.0);
