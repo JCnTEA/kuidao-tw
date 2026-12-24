@@ -434,7 +434,7 @@ mod tests {
         timer.nudge_minutes(1.0);
         assert_eq!(timer.display(0.0), "02:01", "+1 分只動分鐘，保留秒數");
         timer.nudge_minutes(-2.0);
-        assert_eq!(timer.display(0.0), "00:10", "分鍵往下仍受十秒下限保護");
+        assert_eq!(timer.display(0.0), "00:01", "分鍵往下扣到 0 秒為止，這裡剩 1 秒");
     }
 
     #[test]
