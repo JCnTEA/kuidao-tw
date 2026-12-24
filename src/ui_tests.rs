@@ -2614,11 +2614,11 @@ fn fullscreen_hidden_island_yields_the_mouse_entirely() {
     assert!(h.hit.height()>0.0,"測試前提：一般狀態下細線仍有命中區");
     h.fullscreen=true;
     for _ in 0..4 { h.frame(Vec::new()); }
-    assert!(h.hit.width()<=0.0 && h.hit.height()<=0.0,"全螢幕隱藏時命中區應為空：{:?}",h.hit);
+    assert!(h.hit.is_finite() && h.hit.width()<=0.0 && h.hit.height()<=0.0,"全螢幕隱藏時命中區應為空：{:?}",h.hit);
     h.screen_locked=true;
     h.fullscreen=false;
     for _ in 0..4 { h.frame(Vec::new()); }
-    assert!(h.hit.width()<=0.0 && h.hit.height()<=0.0,"螢幕鎖定時命中區應為空：{:?}",h.hit);
+    assert!(h.hit.is_finite() && h.hit.width()<=0.0 && h.hit.height()<=0.0,"螢幕鎖定時命中區應為空：{:?}",h.hit);
 }
 /// 導唱和固定色要疊在一起：已唱的字是琥珀黃、未唱的字是同色調壓暗，不是退回灰字或漸層。
 #[test]

@@ -3234,7 +3234,8 @@ impl App {
             .min(canvas_repaint.map(|delay: std::time::Duration| if eco {delay.max(std::time::Duration::from_secs_f64(1.0/30.0))} else {delay}).unwrap_or(std::time::Duration::MAX));
         cmds.append(&mut self.pending);
         // 全螢幕隱藏或螢幕鎖定時整個視窗都不該接收滑鼠，否則看不到的島仍會攔住遊戲點擊。
-        let next_hit=if env.fullscreen_hidden || env.screen_locked {Rect::NOTHING} else if side {self.side_hit_rect(win,self.progress(),self.page_height.pos).translate(offset)} else {orient(self.hit_rect(cx,top,self.progress()))};
+        // 用零面積矩形而不是 Rect::NOTHING：NOTHING 是 ±inf，換算成相對座標會變 NaN。
+        let next_hit=if env.fullscreen_hidden || env.screen_locked {Rect::ZERO} else if side {self.side_hit_rect(win,self.progress(),self.page_height.pos).translate(offset)} else {orient(self.hit_rect(cx,top,self.progress()))};
         #[cfg(feature="sdk-js")]
         if page_before!=self.page || !self.open || self.page<PAGE_NAMES.len()
             || self.status_values_blocked(env) {
