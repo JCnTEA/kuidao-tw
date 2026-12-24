@@ -55,6 +55,8 @@ pub(crate) const HUD_TRACK_X: f32 = 48.0;
 pub(crate) const HUD_TRACK_W: f32 = 150.0;
 pub const BAR_W_MIN: f32 = 44.0; // 極簡小條
 pub const BAR_H_MIN: f32 = 4.5;
+/// 極簡細線收起時的感應區（寬、高）：比細線本身大，貼邊也按得到。
+pub const MINIMAL_HIT: (f32, f32) = (92.0, 20.0);
 pub const FLARE: f32 = 17.6; // 頂部外翻肩寬
 pub const FLARE_H: f32 = 16.0; // 外翻收斂高度
 pub const RAD: f32 = 33.0; // 底部圓角
@@ -3233,7 +3235,8 @@ impl App {
         let repaint_after: std::time::Duration=crate::power::frame_interval(eco,transitioning,ambient,pet_visible,self.pet.state==PetState::Sleeping)
             .min(canvas_repaint.map(|delay: std::time::Duration| if eco {delay.max(std::time::Duration::from_secs_f64(1.0/30.0))} else {delay}).unwrap_or(std::time::Duration::MAX));
         cmds.append(&mut self.pending);
-        let next_hit=if side {self.side_hit_rect(win,self.progress(),self.page_height.pos).translate(offset)} else {orient(self.hit_rect(cx,top,self.progress()))};
+        // 全螢幕隱藏或螢幕鎖定時整個視窗都不該接收滑鼠，否則看不到的島仍會攔住遊戲點擊。
+        let next_hit=if env.fullscreen_hidden || env.screen_locked {Rect::NOTHING} else if side {self.side_hit_rect(win,self.progress(),self.page_height.pos).translate(offset)} else {orient(self.hit_rect(cx,top,self.progress()))};
         #[cfg(feature="sdk-js")]
         if page_before!=self.page || !self.open || self.page<PAGE_NAMES.len()
             || self.status_values_blocked(env) {
@@ -3292,11 +3295,15 @@ impl App {
         if self.settings.island_shape==model::IslandShape::Pill {Rect::from_min_max(Pos2::new(r.left(),r.top()-PILL_GAP),r.max)} else {r}
     }
 
-    fn hit_rect_base(&self, cx: f32, top: f32, p: f32) -> Rect {
+    pub(crate) fn hit_rect_base(&self, cx: f32, top: f32, p: f32) -> Rect {
         if self.effective_minimal() && !self.open {
             let (width,height)=self.base_size();
             let width=self.w.pos.min(width);
             let height=self.h.pos.min(height);
+            // 細線只有 44×4.5，貼在螢幕邊上幾乎按不到；感應區放大到 92×20，
+            // 但外觀與點擊穿透都不變（點在感應區仍會交給下層視窗）。
+            let width=width.max(MINIMAL_HIT.0).min(self.w.pos.max(MINIMAL_HIT.0));
+            let height=height.max(MINIMAL_HIT.1);
             Rect::from_min_size(Pos2::new(cx-width/2.0,top),Vec2::new(width,height))
         } else if self.notice.is_some()&&!self.compact_notices()&&!self.open {
             let (w,h)=self.base_size();Rect::from_min_size(Pos2::new(cx-(w+8.0)/2.0,top),Vec2::new(w+8.0,h+6.0))
