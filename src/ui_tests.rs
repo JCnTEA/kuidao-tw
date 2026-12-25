@@ -868,7 +868,7 @@ fn v0649_settings_and_mail_accounts_survive_upgrade(){
         let saved=std::fs::read_to_string(directory.join("settings.txt")).unwrap();
         for line in legacy.lines().filter(|line|!line.starts_with("visible_pages=")&&!line.starts_with("page_order=")){assert!(saved.lines().any(|value|value==line),"升級儲存不能改變舊設定：{line}");}
         assert!(saved.lines().any(|value|value=="visible_pages=10111111111011"),"舊頁面開關應保留，並預設開啟天氣頁與計時器頁");
-        assert!(saved.lines().any(|value|value=="page_order=5,2,0,1,3,4,6,7,8,9,10,11,12,13"),"舊順序應保留，並把天氣頁與計時器頁接在最後");
+        assert!(saved.lines().any(|value|value=="page_order=5,2,0,1,3,4,6,7,8,9,10,11,12,13,14"),"舊順序應保留，並把天氣頁與計時器頁接在最後");
     }
     std::fs::write(directory.join("mail-accounts.json"),br#"[{"email":"OldUser@qq.com","provider":"qq","enabled":true},{"email":"old@icloud.com","provider":"icloud","enabled":false}]"#).unwrap();
     let accounts=crate::mail::load_accounts();
@@ -3238,7 +3238,7 @@ fn hold_open_header_controls_do_not_overlap_during_page_transitions() {
 fn music_header_shortcut_returns_from_every_page_without_controlling_playback() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     for playing in [true,false] {
-        let mut h=H::new();h.app.settings.page_order=[5,2,0,1,3,4,6,7,8,9,10,11,12,13];
+        let mut h=H::new();h.app.settings.page_order=[5,2,0,1,3,4,6,7,8,9,10,11,12,13,14];
         h.media=crate::smtc::NowPlaying{source:"cloudmusic.exe".into(),title:"Track".into(),artist:"Artist".into(),playing,duration:120.0,..Default::default()};
         h.app.set_page_visible(crate::app::PERFORMANCE_PAGE,true);
         h.app.set_page_visible(11,true);h.app.set_page_visible(12,true);
@@ -4228,7 +4228,7 @@ fn quota_accounts_switch_independently_and_hide_with_the_page() {
 fn page_visibility_is_saved_and_sets_the_starting_page() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h=H::new();
-    assert_eq!(h.app.settings.visible_pages,[true,true,true,true,true,true,true,true,true,true,true,false,true,true]);
+    assert_eq!(h.app.settings.visible_pages,[true,true,true,true,true,true,true,true,true,true,true,false,true,true,true]);
     assert!(h.app.settings.show_battery);
     h.app.settings.show_battery=false;
     h.app.set_page_visible(0,false);
@@ -4236,17 +4236,17 @@ fn page_visibility_is_saved_and_sets_the_starting_page() {
     h.app.settings.save();
     let settings=crate::model::Settings::load();
     assert!(!settings.show_battery);
-    assert_eq!(settings.visible_pages,[false,true,true,false,true,true,true,true,true,true,true,false,true,true]);
+    assert_eq!(settings.visible_pages,[false,true,true,false,true,true,true,true,true,true,true,false,true,true,true]);
     let restarted=App::new(&h.ctx,Options{fetch_lyrics:false,pet_idle:1e9});
     assert_eq!(restarted.page(),1);
     assert_eq!(restarted.settings.visible_pages,settings.visible_pages);
     assert!(!restarted.settings.show_battery);
     std::fs::write(crate::model::config_dir().join("settings.txt"),"visible_pages=000000\n").unwrap();
-    assert_eq!(crate::model::Settings::load().visible_pages,[false,false,false,false,false,false,false,false,false,false,false,false,true,true],"舊版存檔全關時，新增的無線裝置頁按預設開啟，已有頁面可見");
+    assert_eq!(crate::model::Settings::load().visible_pages,[false,false,false,false,false,false,false,false,false,false,false,false,true,true,true],"舊版存檔全關時，新增的無線裝置頁按預設開啟，已有頁面可見");
     std::fs::write(crate::model::config_dir().join("settings.txt"),"visible_pages=1000000\n").unwrap();
-    assert_eq!(crate::model::Settings::load().visible_pages,[true,false,false,false,false,false,false,true,true,true,true,false,true,true],"舊版頁面開關應保留，並開啟新增的行程頁與天氣頁");
+    assert_eq!(crate::model::Settings::load().visible_pages,[true,false,false,false,false,false,false,true,true,true,true,false,true,true,true],"舊版頁面開關應保留，並開啟新增的行程頁與天氣頁");
     std::fs::write(crate::model::config_dir().join("settings.txt"),"visible_pages=invalid\n").unwrap();
-    assert_eq!(crate::model::Settings::load().visible_pages,[true,true,true,true,true,true,true,true,true,true,true,false,true,true]);
+    assert_eq!(crate::model::Settings::load().visible_pages,[true,true,true,true,true,true,true,true,true,true,true,false,true,true,true]);
 }
 
 #[test]
@@ -7855,7 +7855,7 @@ fn page_management_resident_switches_follow_their_modules(){
     h.app.settings.show_clock=true;
     h.app.settings.show_battery=true;
     h.app.settings.show_weather=true;
-    h.app.settings.visible_pages=[true;14];
+    h.app.settings.visible_pages=[true;15];
     h.app.settings.show_bluetooth=false;
     h.app.quota.config.compact=true;
     h.app.quota.config.save();
@@ -8125,10 +8125,10 @@ fn calendar_sync_result_does_not_enqueue_another_sync() {
 fn page_order_persists_and_controls_navigation() {
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     let mut h=H::new();
-    h.app.settings.page_order=[5,2,0,1,3,4,6,7,8,9,10,11,12,13];
+    h.app.settings.page_order=[5,2,0,1,3,4,6,7,8,9,10,11,12,13,14];
     h.app.settings.save();
     let settings=crate::model::Settings::load();
-    assert_eq!(settings.page_order,[5,2,0,1,3,4,6,7,8,9,10,11,12,13]);
+    assert_eq!(settings.page_order,[5,2,0,1,3,4,6,7,8,9,10,11,12,13,14]);
     let restarted=App::new(&h.ctx,Options{fetch_lyrics:false,pet_idle:1e9});
     assert_eq!(restarted.page(),5);
     for page in [1,3,4,6,7,8,9,10,11,12,13] {h.app.set_page_visible(page,false);}
@@ -8144,7 +8144,7 @@ fn page_order_persists_and_controls_navigation() {
     assert_eq!(h.app.page,5);
     for invalid in ["0,0,1,2,3,4,5,6","8,1,2,3,4,5,6,7","0,1","invalid"] {
         std::fs::write(crate::model::config_dir().join("settings.txt"),format!("page_order={invalid}\n")).unwrap();
-        assert_eq!(crate::model::Settings::load().page_order,[0,1,2,3,4,5,6,7,8,9,10,11,12,13]);
+        assert_eq!(crate::model::Settings::load().page_order,[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]);
     }
 }
 
@@ -8171,9 +8171,9 @@ fn page_order_drag_applies_on_release_and_saves() {
     draw(&mut h,vec![egui::Event::PointerMoved(from),button(from,true)]);
     draw(&mut h,vec![egui::Event::PointerMoved(from+egui::vec2(0.0,10.0))]);
     draw(&mut h,vec![egui::Event::PointerMoved(to)]);
-    assert_eq!(h.app.settings.page_order,[0,1,2,3,4,5,6,7,8,9,10,11,12,13]);
+    assert_eq!(h.app.settings.page_order,[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]);
     draw(&mut h,vec![button(to,false)]);
-    assert_eq!(h.app.settings.page_order,[1,2,0,3,4,5,6,7,8,9,10,11,12,13]);
+    assert_eq!(h.app.settings.page_order,[1,2,0,3,4,5,6,7,8,9,10,11,12,13,14]);
     assert_eq!(crate::model::Settings::load().page_order,h.app.settings.page_order);
 }
 
@@ -11823,3 +11823,10 @@ fn clock_slot_keeps_the_period_prefix_so_the_wave_keeps_its_room(){
 #[cfg(all(windows, feature = "sdk-js"))]
 #[path = "plugin_status_ui_tests.rs"]
 mod plugin_status_ui_tests;
+
+#[test]
+fn time_island_page_has_its_own_settings_tab() {
+    assert_eq!(crate::app::PAGE_NAMES[crate::app::TIME_ISLAND_PAGE], "時光島");
+    assert_eq!(crate::app::PAGE_SETTINGS_TABS[crate::app::TIME_ISLAND_PAGE], crate::extras::SETTINGS_TAB_TIME_ISLAND);
+    assert_eq!(crate::time_island::Theme::ALL.len(), 4);
+}

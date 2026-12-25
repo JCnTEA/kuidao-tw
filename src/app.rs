@@ -43,6 +43,8 @@ pub const GAME_PAGE: usize = 11;
 /// 電量頁：手機、耳機、滑鼠、鍵盤等會回報電量的裝置。
 pub const POWER_PAGE: usize = 12;
 pub const TIMER_PAGE: usize = 13;
+/// 時光島：時間、逐小時天氣與接下來的事，合在同一頁。
+pub const TIME_ISLAND_PAGE: usize = 14;
 pub(crate) const WEATHER_H: f32 = 232.0;
 pub(crate) const CALENDAR_H: f32 = 216.0;
 pub(crate) const GAME_H: f32 = 204.0;
@@ -89,12 +91,12 @@ fn pill_shadow(painter:&egui::Painter,rect:Rect,radius:f32,strength:f32){
         painter.rect_filled(r,radius+grow*0.8,Color32::from_black_alpha((255.0*a*strength) as u8));
     }
 }
-pub(crate) const PAGE_NAMES: [&str; 14] = ["音樂", "專注", "健康", "置物架", "待辦", "信箱與行程", "AI 額度", "行程", "天氣", "系統性能", "無線裝置", "遊戲", "電量", "計時器"];
+pub(crate) const PAGE_NAMES: [&str; 15] = ["音樂", "專注", "健康", "置物架", "待辦", "信箱與行程", "AI 額度", "行程", "天氣", "系統性能", "無線裝置", "遊戲", "電量", "計時器", "時光島"];
 pub(crate) const PAGE_SHORTCUT_KEYS: [&str; PAGE_NAMES.len()] = [
     "music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather",
-    "performance", "wireless", "games", "power", "timer",
+    "performance", "wireless", "games", "power", "timer", "timeisland",
 ];
-pub(crate) const PAGE_SETTINGS_TABS: [usize; 14] = [1,2,3,5,4,7,11,8,12,15,crate::extras::SETTINGS_TAB_WIRELESS,crate::extras::SETTINGS_TAB_PAGES,crate::extras::SETTINGS_TAB_PAGES,2];
+pub(crate) const PAGE_SETTINGS_TABS: [usize; 15] = [1,2,3,5,4,7,11,8,12,15,crate::extras::SETTINGS_TAB_WIRELESS,crate::extras::SETTINGS_TAB_PAGES,crate::extras::SETTINGS_TAB_PAGES,2,crate::extras::SETTINGS_TAB_TIME_ISLAND];
 
 // ---------- 動效參數 ----------
 /// 懸停意圖緩衝：光標停留這麼久才真正展開（期間藥丸輕微脹大作為反饋），防誤觸。
@@ -2562,7 +2564,7 @@ impl App {
             }
             if self.page==TODO_PAGE && self.plugins.has_card(){return PH+46.0;}
         }
-        if self.page==PERFORMANCE_PAGE {crate::performance_ui::PAGE_H}else if self.page==BLUETOOTH_PAGE {194.0}else if self.page==GAME_PAGE {GAME_H}else if self.page==POWER_PAGE {POWER_H}else if self.page==MAIL_PAGE && self.mail_view==1 {CALENDAR_H}else if self.page==WEATHER_PAGE {WEATHER_H}else if self.page==6{176.0}else if self.page==5&&self.mail.open_uid.is_some(){236.0}else{PH}
+        if self.page==PERFORMANCE_PAGE {crate::performance_ui::PAGE_H}else if self.page==BLUETOOTH_PAGE {194.0}else if self.page==GAME_PAGE {GAME_H}else if self.page==POWER_PAGE {POWER_H}else if self.page==MAIL_PAGE && self.mail_view==1 {CALENDAR_H}else if self.page==WEATHER_PAGE {WEATHER_H}else if self.page==TIME_ISLAND_PAGE {crate::time_island::PAGE_H}else if self.page==6{176.0}else if self.page==5&&self.mail.open_uid.is_some(){236.0}else{PH}
     }
 
     // ---------------------------------------------------------------
@@ -4603,6 +4605,7 @@ impl App {
             GAME_PAGE => ("遊戲", "庫", theme::SOFT_GREEN),
             POWER_PAGE => ("電量", "裝置", theme::GREEN),
             TIMER_PAGE => ("計時", "器", theme::CYAN),
+            TIME_ISLAND_PAGE => ("時光", "島", theme::CYAN),
             _ => ("島仔", "設定", theme::WHITE),
         };
         let wa = c.text(15.0, base, a, size::TITLE, W::Bold, theme::WHITE, H::Left);
@@ -4791,6 +4794,7 @@ impl App {
             GAME_PAGE => self.page_games(c),
             POWER_PAGE => self.page_power(c, env),
             TIMER_PAGE => self.page_timer(c, header, env),
+            TIME_ISLAND_PAGE => self.page_time_island(c, header, env),
             CALENDAR_PAGE => self.page_calendar(c,header,env),
             _ => self.page_settings(c),
         }

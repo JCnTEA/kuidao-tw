@@ -297,8 +297,8 @@ pub struct Settings {
     pub browser_minimal: bool,
     pub avoid_browsers: bool,
     pub avoid_apps: Vec<(String,String)>,
-    pub visible_pages: [bool; 14],
-    pub page_order: [usize; 14],
+    pub visible_pages: [bool; 15],
+    pub page_order: [usize; 15],
     pub show_page_shortcuts: bool,
     pub show_clock: bool,
     pub resident_date: ResidentDate,
@@ -420,6 +420,12 @@ pub struct Settings {
     pub render_compat_reason: String,
     /// 效能節奏：自動（i3／筆電省電）、完整效能、省電優先。
     pub power_mode: crate::power::PowerMode,
+    /// 時光島底色主題（潮線／晨光／暮色／玻璃）。
+    pub time_island_theme: crate::time_island::Theme,
+    /// 時光島要不要列出逐小時天氣。
+    pub time_island_hourly: bool,
+    /// 逐小時列幾格（3–8）。
+    pub time_island_hourly_count: usize,
     /// 開發版「NEW」標記：換版時記下版號與時間，三天內在設定頁標示這一版新加的東西。
     pub new_badge_stamp: String,
     pub new_badge_since: i64,
@@ -427,7 +433,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { display_id: String::new(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, browser_minimal: false, avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,true,true,false,true,true], page_order: [0,1,2,3,4,5,6,7,8,9,10,11,12,13], show_page_shortcuts: true, show_clock: true, resident_date: ResidentDate::Off, show_battery: true, show_weather: true, show_performance: true, performance_bar: Default::default(), performance_metrics: 7, performance_view: Default::default(), clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, bluetooth_notifications: true, show_bluetooth:true, bluetooth_pinned:Vec::new(), bluetooth_resident_style:0, bluetooth_resident_custom:false, bluetooth_battery_notifications:true, bluetooth_hidden:Vec::new(), bluetooth_show_offline:false, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, qq_only:false, notification_preview:false, notifications: true, system_notify: true, sound: false, timer_sound: true, lyrics_enabled:true, island_lyrics:false, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), render_compat: false, render_compat_reason: String::new(), power_mode: crate::power::PowerMode::Auto, gradient_brightness: 80, gradient_brightness_on: true, listen_id: true, mascot: crate::mascot::Mascot::default(), social_order: crate::social::Social::default_order(), line_channel_id: String::new(), line_redirect_uri: crate::line_login::DEFAULT_REDIRECT.into(), lyrics_translate: false, lyric_gradient: false, lyric_gradient_preset: 0, lyric_gradient_shift: 0.0, lyric_gradient_angle: 0.0, lyric_gradient_outline: true, lyric_gradient_hint: true, lyric_solid: false, lyric_solid_rgb: 0xFFC94A, lyric_karaoke: false, lyric_karaoke_style: crate::lyric_karaoke::BUILTIN.into(), new_badge_stamp: String::new(), new_badge_since: 0 }
+        Self { display_id: String::new(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, browser_minimal: false, avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,true,true,false,true,true,true], page_order: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14], show_page_shortcuts: true, show_clock: true, resident_date: ResidentDate::Off, show_battery: true, show_weather: true, show_performance: true, performance_bar: Default::default(), performance_metrics: 7, performance_view: Default::default(), clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, bluetooth_notifications: true, show_bluetooth:true, bluetooth_pinned:Vec::new(), bluetooth_resident_style:0, bluetooth_resident_custom:false, bluetooth_battery_notifications:true, bluetooth_hidden:Vec::new(), bluetooth_show_offline:false, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, qq_only:false, notification_preview:false, notifications: true, system_notify: true, sound: false, timer_sound: true, lyrics_enabled:true, island_lyrics:false, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), render_compat: false, render_compat_reason: String::new(), power_mode: crate::power::PowerMode::Auto, gradient_brightness: 80, gradient_brightness_on: true, listen_id: true, mascot: crate::mascot::Mascot::default(), social_order: crate::social::Social::default_order(), line_channel_id: String::new(), line_redirect_uri: crate::line_login::DEFAULT_REDIRECT.into(), lyrics_translate: false, lyric_gradient: false, lyric_gradient_preset: 0, lyric_gradient_shift: 0.0, lyric_gradient_angle: 0.0, lyric_gradient_outline: true, lyric_gradient_hint: true, lyric_solid: false, lyric_solid_rgb: 0xFFC94A, lyric_karaoke: false, lyric_karaoke_style: crate::lyric_karaoke::BUILTIN.into(), time_island_theme: crate::time_island::Theme::Tide, time_island_hourly: true, time_island_hourly_count: 6, new_badge_stamp: String::new(), new_badge_since: 0 }
     }
 }
 
@@ -513,7 +519,7 @@ impl Settings {
                 "performance_bar" => s.performance_bar = crate::performance::BarStyle::parse(&v),
                 "performance_metrics" => s.performance_metrics = v.parse::<u16>().unwrap_or(s.performance_metrics) & 0x3ff,
                 "performance_view" => s.performance_view = crate::performance::View::parse(&v),
-                "visible_pages" if (6..=14).contains(&v.len()) && v.bytes().all(|b| b==b'0' || b==b'1') => {
+                "visible_pages" if (6..=15).contains(&v.len()) && v.bytes().all(|b| b==b'0' || b==b'1') => {
                     for (enabled,value) in s.visible_pages.iter_mut().zip(v.bytes()) { *enabled=value==b'1'; }
                     for enabled in s.visible_pages[..11].iter_mut().skip(v.len()){*enabled=v.bytes().any(|b|b==b'1');}
                 }
@@ -590,6 +596,9 @@ impl Settings {
                 "render_compat" => s.render_compat = v == "1",
                 "render_compat_reason" => s.render_compat_reason = v.chars().filter(|c| !c.is_control()).take(200).collect(),
                 "power_mode" => s.power_mode = crate::power::PowerMode::parse(&v),
+                "time_island_theme" => s.time_island_theme = crate::time_island::Theme::parse(&v),
+                "time_island_hourly" => s.time_island_hourly = v != "0",
+                "time_island_hourly_count" => s.time_island_hourly_count = v.parse::<usize>().unwrap_or(6).clamp(3, 8),
                 "new_badge_stamp" => s.new_badge_stamp = v.chars().filter(|c| !c.is_control()).take(32).collect(),
                 "new_badge_since" => s.new_badge_since = v.trim().parse().unwrap_or(0),
                 _ => {}
@@ -729,6 +738,9 @@ impl Settings {
                 ("render_compat".into(), (self.render_compat as u8).to_string()),
                 ("render_compat_reason".into(), self.render_compat_reason.clone()),
                 ("power_mode".into(), self.power_mode.key().into()),
+                ("time_island_theme".into(), self.time_island_theme.key().into()),
+                ("time_island_hourly".into(), (self.time_island_hourly as u8).to_string()),
+                ("time_island_hourly_count".into(), self.time_island_hourly_count.clamp(3,8).to_string()),
                 ("new_badge_stamp".into(), self.new_badge_stamp.clone()),
                 ("new_badge_since".into(), self.new_badge_since.to_string()),
             ],

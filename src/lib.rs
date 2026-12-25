@@ -40,6 +40,7 @@ mod plugin_notice_settings;
 mod plugin_notice_ui;
 pub mod poll_clock;
 pub mod new_badge;
+pub mod time_island;
 pub mod power;
 pub mod resources;
 pub mod anim;

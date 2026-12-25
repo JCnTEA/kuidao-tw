@@ -4130,6 +4130,8 @@ pub(crate) const SETTINGS_TAB_APPEARANCE: usize = 13;
 pub(crate) const SETTINGS_TAB_POSITION: usize = 14;
 pub(crate) const SETTINGS_TAB_PAGES: usize = 10;
 pub(crate) const SETTINGS_TAB_WIRELESS: usize = 16;
+/// 時光島：時間、逐小時天氣與接下來的事。
+pub(crate) const SETTINGS_TAB_TIME_ISLAND: usize = 21;
 #[cfg_attr(not(feature="sdk-js"),allow(dead_code))]
 pub(crate) const SETTINGS_TAB_PLUGINS: usize = 19;
 #[cfg(feature="sdk-js")]
@@ -4137,9 +4139,9 @@ pub(crate) const SETTINGS_TAB_PLUGIN_DETAIL: usize = 20;
 /// 側欄：一項就是一頁，不再有頁內子標籤。專注與健康（2、3）、待辦與置物（4、5）各合成一頁；
 /// 插件和關於固定在左下角，上方一條細線和功能頁分開。
 /// 第四列是這一項之前的分組標題。
-const SETTINGS_GROUPS: [(&str,usize,usize,&str);16 + cfg!(feature="sdk-js") as usize] = [
+const SETTINGS_GROUPS: [(&str,usize,usize,&str);17 + cfg!(feature="sdk-js") as usize] = [
     ("通用",0,0,"島仔"), ("外觀",SETTINGS_TAB_APPEARANCE,SETTINGS_TAB_APPEARANCE,""), ("位置",SETTINGS_TAB_POSITION,SETTINGS_TAB_POSITION,""), ("頁面管理",SETTINGS_TAB_PAGES,SETTINGS_TAB_PAGES,""),
-    ("天氣",12,12,"功能"), ("音樂",1,1,""), ("行程",8,8,""), ("待辦與置物",4,5,""), ("專注與健康",2,3,""), ("訊息提醒",6,6,""), ("信箱",7,7,""), ("AI 額度",11,11,""), ("系統性能",15,15,""), ("無線裝置",SETTINGS_TAB_WIRELESS,SETTINGS_TAB_WIRELESS,""),
+    ("天氣",12,12,"功能"), ("時光島",SETTINGS_TAB_TIME_ISLAND,SETTINGS_TAB_TIME_ISLAND,""), ("音樂",1,1,""), ("行程",8,8,""), ("待辦與置物",4,5,""), ("專注與健康",2,3,""), ("訊息提醒",6,6,""), ("信箱",7,7,""), ("AI 額度",11,11,""), ("系統性能",15,15,""), ("無線裝置",SETTINGS_TAB_WIRELESS,SETTINGS_TAB_WIRELESS,""),
     ("贊助",SETTINGS_TAB_SUPPORT,SETTINGS_TAB_SUPPORT,""),
     ("關於",9,9,""),
     #[cfg(feature="sdk-js")] ("插件",SETTINGS_TAB_PLUGINS,SETTINGS_TAB_PLUGINS,""),
@@ -4236,6 +4238,7 @@ impl App {
             6=>egui::include_image!("../assets/settings-icons/system/notifications.svg"),
             15=>egui::include_image!("../assets/settings-icons/system/performance.svg"),
             12=>egui::include_image!("../assets/settings-icons/system/weather.svg"),
+            SETTINGS_TAB_TIME_ISLAND=>egui::include_image!("../assets/settings-icons/system/weather.svg"),
             7=>egui::include_image!("../assets/settings-icons/system/mail.svg"),
             8=>egui::include_image!("../assets/settings-icons/system/calendar.svg"),
             SETTINGS_TAB_APPEARANCE=>egui::include_image!("../assets/settings-icons/system/appearance.svg"),
@@ -4561,6 +4564,33 @@ impl App {
                         if let Some(route)=self.plugins.manage(ui,on,calendar_on,quota_on,
                             #[cfg(all(windows,feature="sdk-material"))] self.material_active_id.as_deref().filter(|_| self.material_capture_forced),
                         ){self.apply_settings_navigation(route);}
+                    }
+                    SETTINGS_TAB_TIME_ISLAND=>{
+                        let on=self.settings_feature_header(ui,crate::app::TIME_ISLAND_PAGE,"一眼看完現在時間、逐小時天氣與接下來的事",|_,_|{});
+                        ui.add_space(4.0);
+                        ui.add_enabled_ui(on,|ui|{
+                            settings_label(ui,"天氣");
+                            settings_card(ui,|ui|{
+                                setting_row(ui,"逐小時預報","列出接下來幾小時的溫度與降雨機率",&mut self.settings.time_island_hourly);
+                                if self.settings.time_island_hourly {
+                                    settings_separator(ui);
+                                    ui.horizontal(|ui|{
+                                        ui.label(egui::RichText::new("顯示格數").size(12.5).color(settings_color(&ui.ctx().clone(),Color32::from_gray(225),Color32::from_gray(55))));
+                                        let options=[(4usize,"4"),(5,"5"),(6,"6"),(7,"7"),(8,"8")];
+                                        let mut value=self.settings.time_island_hourly_count.clamp(3,8);
+                                        if settings_segmented(ui,&mut value,&options,34.0) {
+                                            self.settings.time_island_hourly_count=value;
+                                        }
+                                    });
+                                }
+                            });
+                            settings_label(ui,"主題");
+                            settings_card(ui,|ui|{
+                                let options:Vec<(crate::time_island::Theme,&str)>=crate::time_island::Theme::ALL.iter().map(|theme|(*theme,theme.label())).collect();
+                                settings_segmented(ui,&mut self.settings.time_island_theme,&options,62.0);
+                                ui.label(egui::RichText::new("只換底色與強調色，版面不動；四套都適合深色島體。").size(11.0).color(settings_color(&ui.ctx().clone(),Color32::from_gray(160),Color32::from_gray(90))));
+                            });
+                        });
                     }
                     12=>{
                         let on=self.settings_feature_header(ui,crate::app::WEATHER_PAGE,"當地天氣與七日預報",|_,_|{});
