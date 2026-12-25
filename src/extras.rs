@@ -3903,7 +3903,7 @@ fn paint_wireless_settings_icon(ui:&egui::Ui,rect:egui::Rect,icon:egui::ImageSou
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn settings_tab_module(tab: usize) -> Option<usize> {
     use crate::app::*;
-    match tab {1=>Some(MUSIC_PAGE),2=>Some(FOCUS_PAGE),3=>Some(WATER_PAGE),4=>Some(TODO_PAGE),5=>Some(SHELF_PAGE),7=>Some(MAIL_PAGE),8=>Some(CALENDAR_PAGE),11=>Some(QUOTA_PAGE),12=>Some(WEATHER_PAGE),15=>Some(PERFORMANCE_PAGE),SETTINGS_TAB_WIRELESS=>Some(BLUETOOTH_PAGE),_=>None}
+    match tab {1=>Some(MUSIC_PAGE),2=>Some(FOCUS_PAGE),3=>Some(WATER_PAGE),4=>Some(TODO_PAGE),5=>Some(SHELF_PAGE),7=>Some(MAIL_PAGE),8=>Some(CALENDAR_PAGE),11=>Some(QUOTA_PAGE),12=>Some(WEATHER_PAGE),15=>Some(PERFORMANCE_PAGE),SETTINGS_TAB_WIRELESS=>Some(BLUETOOTH_PAGE),SETTINGS_TAB_TIME_ISLAND=>Some(TIME_ISLAND_PAGE),_=>None}
 }
 
 pub(crate) fn settings_label(ui: &mut egui::Ui, text: &str) {
@@ -4636,7 +4636,7 @@ impl App {
                             if self.plugins.page_shortcut_settings(ui,&mut self.settings.show_page_shortcuts) {
                                 ui.separator();
                             }
-                            let descriptions=["播放控制與同步歌詞","番茄鐘與休息計時","喝水與久坐提醒","臨時收納檔案位置","任務清單與到期提醒","信箱摘要、驗證碼與同一組 Google 帳號的行程","Agent 剩餘額度和帳號切換","行事曆、郵件邀請與工作行程","當地天氣與七日預報","處理器、顯卡、記憶體、網路與磁碟","藍牙裝置連線狀態與多來源電量","小遊戲與休閒入口","電池與無線裝置電量總覽","碼錶、倒數與指定日期倒數"];
+                            let descriptions=["播放控制與同步歌詞","番茄鐘與休息計時","喝水與久坐提醒","臨時收納檔案位置","任務清單與到期提醒","信箱摘要、驗證碼與同一組 Google 帳號的行程","Agent 剩餘額度和帳號切換","行事曆、郵件邀請與工作行程","當地天氣與七日預報","處理器、顯卡、記憶體、網路與磁碟","藍牙裝置連線狀態與多來源電量","小遊戲與休閒入口","電池與無線裝置電量總覽","碼錶、倒數與指定日期倒數","時間、逐小時天氣與行程待辦"];
                             ui.label(egui::RichText::new("拖動左側手柄調整順序；關閉的功能不在後台運行，不同步也不提醒，已有數據保留。").size(11.5).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
                             #[derive(Clone)]
                             struct PageDrag(usize);
