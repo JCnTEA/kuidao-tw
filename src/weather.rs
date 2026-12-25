@@ -69,6 +69,24 @@ pub fn describe(code: u8) -> &'static str {
     }
 }
 
+/// 逐小時預報的一格：整點時間、氣溫、天氣代碼、降雨機率。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Hour {
+    pub at: i64,
+    pub temp: f32,
+    pub code: u8,
+    pub rain: u32,
+}
+
+impl Hour {
+    /// 當地時間的整點小時（例如「06」）。
+    pub fn hour_label(&self) -> String {
+        chrono::DateTime::from_timestamp(self.at, 0)
+            .map(|t| t.with_timezone(&chrono::Local).format("%H").to_string())
+            .unwrap_or_else(|| "--".into())
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Day {
     pub label: String,
@@ -147,6 +165,9 @@ pub struct Snapshot {
     #[serde(default)]
     pub sun_times: Option<SunTimes>,
     pub days: Vec<Day>,
+    /// 逐小時預報（未來 48 小時，含整點）；舊緩存讀不到時為空。
+    #[serde(default)]
+    pub hourly: Vec<Hour>,
     /// 取得這份數據的 Unix 時間（秒）。
     pub at: i64,
 }
@@ -444,6 +465,8 @@ fn fetch_forecast(agent: &ureq::Agent, position: Position) -> Result<Snapshot, S
         query.append_pair("longitude", &format!("{:.4}", position.lon));
         query.append_pair("current", "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m");
         query.append_pair("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset");
+        query.append_pair("hourly", "temperature_2m,weather_code,precipitation_probability");
+        query.append_pair("forecast_hours", "48");
         query.append_pair("timezone", "auto");
         query.append_pair("forecast_days", &FORECAST_DAYS.to_string());
     }
@@ -506,8 +529,32 @@ pub fn parse(place: &str, value: &Value) -> Result<Snapshot, String> {
         sunset: hhmm(daily["sunset"].as_array()),
         sun_times: parse_sun_times(value),
         days,
+        hourly: parse_hourly(value),
         at: chrono::Utc::now().timestamp(),
     })
+}
+
+/// 逐小時預報：timezone=auto 時 `hourly.time` 是當地時間字串，換算成 Unix 秒。
+fn parse_hourly(value: &Value) -> Vec<Hour> {
+    use chrono::TimeZone;
+    let hourly = &value["hourly"];
+    let times: Vec<&str> = hourly["time"].as_array().map(|items| items.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    let temps = hourly["temperature_2m"].as_array();
+    let codes = hourly["weather_code"].as_array();
+    let rains = hourly["precipitation_probability"].as_array();
+    let mut out = Vec::new();
+    for (index, time) in times.iter().enumerate() {
+        let Some(naive) = chrono::NaiveDateTime::parse_from_str(time, "%Y-%m-%dT%H:%M").ok() else { continue };
+        let Some(at) = chrono::Local.from_local_datetime(&naive).single().map(|dt| dt.timestamp()) else { continue };
+        let pick = |list: Option<&Vec<Value>>| list.and_then(|items| items.get(index)).and_then(Value::as_f64);
+        out.push(Hour {
+            at,
+            temp: pick(temps).unwrap_or_default() as f32,
+            code: codes.and_then(|items| items.get(index)).and_then(Value::as_u64).unwrap_or(2) as u8,
+            rain: rains.and_then(|items| items.get(index)).and_then(Value::as_u64).unwrap_or(0) as u32,
+        });
+    }
+    out
 }
 
 /// `17:42` 形式的更新時間。
