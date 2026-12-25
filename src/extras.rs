@@ -3914,7 +3914,22 @@ pub(crate) fn settings_label(ui: &mut egui::Ui, text: &str) {
         Color32::from_gray(185),
         Color32::from_gray(70),
     )));
+    let badge = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("settings-new-badge")).unwrap_or(false));
+    if badge && crate::new_badge::section_is_new(text) { new_chip(ui); }
     ui.add_space(2.0);
+}
+
+/// 開發版「NEW」小標：紅底白字，跟側欄那個同一套。
+fn new_chip(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(31.0, 14.0), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 4.0, Color32::from_rgb(226, 74, 74));
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        "NEW",
+        egui::FontId::proportional(9.0),
+        Color32::WHITE,
+    );
 }
 fn support_author(ui:&mut egui::Ui){
     let id=egui::Id::new("support-author-open");
@@ -4148,7 +4163,7 @@ pub(crate) fn settings_group_names_for_tests() -> Vec<&'static str> {
 
 fn settings_sidebar_row(
     ui: &mut egui::Ui, name: &str, icon: egui::ImageSource<'static>, row_h: f32,
-    selected: bool, wireless: bool,
+    selected: bool, wireless: bool, new_badge: bool,
     #[cfg(feature="sdk-js")] navigation_icon: Option<&crate::sdk_spike::local::NavigationIcon>,
 ) -> egui::Response {
     let ctx = ui.ctx().clone();
@@ -4190,6 +4205,18 @@ fn settings_sidebar_row(
         egui::pos2(rect.left()+40.0,rect.center().y), egui::Align2::LEFT_CENTER, name,
         egui::FontId::proportional(13.0), color,
     );
+    // 開發版新功能的「NEW」小標，貼在列尾；三天後自動消失。
+    if new_badge {
+        let chip = egui::Rect::from_center_size(
+            egui::pos2(rect.right() - 22.0, rect.center().y),
+            egui::vec2(31.0, 14.0),
+        );
+        ui.painter().rect_filled(chip, 4.0, Color32::from_rgb(226, 74, 74));
+        ui.painter().text(
+            chip.center(), egui::Align2::CENTER_CENTER, "NEW",
+            egui::FontId::proportional(9.0), Color32::WHITE,
+        );
+    }
     response
 }
 
@@ -4221,8 +4248,10 @@ impl App {
         #[cfg(feature="sdk-js")]
         let icon = settings_tab_module(start).and_then(|page|self.plugins.appearance_icon(page,true)).unwrap_or(icon);
         let selected = (start..=end).contains(&self.settings_tab);
+        let new_badge = crate::new_badge::active(&self.settings)
+            && crate::new_badge::NEW_TABS.contains(&start);
         if settings_sidebar_row(
-            ui, name, icon, row_h, selected, start == SETTINGS_TAB_WIRELESS,
+            ui, name, icon, row_h, selected, start == SETTINGS_TAB_WIRELESS, new_badge,
             #[cfg(feature="sdk-js")]
             None,
         ).clicked() && !selected {
@@ -4251,6 +4280,7 @@ impl App {
     fn settings_feature_header(&mut self,ui:&mut egui::Ui,page:usize,description:&str,extra:impl FnOnce(&mut Self,&mut egui::Ui))->bool{
         let ctx=&ui.ctx().clone();
         let on=self.module_on(page);
+        let new_page = crate::new_badge::active(&self.settings) && crate::new_badge::NEW_PAGES.contains(&page);
         let (mut enable,mut open)=(false,false);
         settings_card(ui,|ui|{
             ui.horizontal(|ui|{
@@ -4289,6 +4319,7 @@ impl App {
                                     Color32::from_rgb(30, 34, 41),
                                 )),
                         );
+                        if new_page { new_chip(ui); }
                         ui.add(egui::Label::new(egui::RichText::new(description).size(11.5).color(
                             settings_color(ctx, Color32::from_gray(175), Color32::from_gray(90)),
                         ))
@@ -4328,6 +4359,9 @@ impl App {
         self.module_on(page)
     }
     pub fn settings_ui(&mut self,ctx:&egui::Context,autostart:bool){
+        // 只有打開設定才會走到這裡，NEW 標記也只在這裡出現；沒開設定就完全看不到。
+        let badge_on = crate::new_badge::active(&self.settings);
+        ctx.data_mut(|data| data.insert_temp(egui::Id::new("settings-new-badge"), badge_on));
         // 設定彈窗獨立於頁面的灰顯區域。模塊關掉後撤下彈窗，避免繼續操作。
         if !self.module_on(crate::app::MAIL_PAGE) {self.mail.form.open=false;}
         if !self.module_on(crate::app::CALENDAR_PAGE) {self.calendar.form.dismiss_add_dialog();}
@@ -4407,7 +4441,7 @@ impl App {
                                     let icon = egui::include_image!("../assets/settings-icons/system/pages.svg");
                                     let response = ui.push_id(("plugin-settings-sidebar", id), |ui| {
                                         settings_sidebar_row(
-                                            ui, name, icon, row_h, selected, false,
+                                            ui, name, icon, row_h, selected, false, false,
                                             self.plugins.navigation_icon(id),
                                         ).on_hover_text(name)
                                     }).inner;
