@@ -52,7 +52,9 @@ fn time_island_agenda_merges_overlaps_all_day_and_unscheduled_tasks() {
     assert_eq!(agenda.pending, 3);
     let (page, focus) = agenda.plans[1].target().unwrap();
     app.open_island_plan(page, focus);
-    assert_eq!(app.page(), CALENDAR_PAGE);
+    // 鬼島把行程併進信箱頁：開行程等於信箱頁的「行程」分頁。
+    assert_eq!(app.page(), crate::app::MAIL_PAGE);
+    assert_eq!(app.mail_view, 1);
     assert!(app.calendar.view.scroll_to_focus);
     assert_eq!(app.calendar.view.focus.as_deref(), Some(format!("选片|{at}").as_str()));
     let (page, focus) = agenda.plans[2].target().unwrap();
