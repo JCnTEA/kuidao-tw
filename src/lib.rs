@@ -20,6 +20,13 @@ pub fn display_version() -> &'static str {
         .as_str()
 }
 
+/// 島仔原文用 `tr!` 帶簡繁兩版字串；鬼島只走繁體，取第一段。
+#[macro_export]
+macro_rules! tr {
+    ($fmt:literal, $en:literal; $($arg:expr),* $(,)?) => { format!($fmt, $($arg),*) };
+    ($cn:literal, $en:literal $(,)?) => { $cn };
+}
+
 #[cfg(any(feature="sdk-js",feature="sdk-wasm"))]
 #[path="../spike/mod.rs"]
 pub mod sdk_spike;

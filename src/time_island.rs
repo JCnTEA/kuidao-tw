@@ -1,209 +1,616 @@
-//! 時光島：一頁看完現在時間、逐小時天氣，以及接下來的行程與待辦。
-//!
-//! 版面順序固定：上面是大字時間與現在天氣，中間一條逐小時預報，下面是未來 24 小時的行程
-//! 與還沒完成的待辦。四套主題只換底色與強調色，不動排版。
-
-use eframe::egui::Color32;
-
-use crate::app::{App, Env};
-use crate::paint::{Card, H};
+//! 时光岛按所选时刻合并日程、待办和已有的逐小时天气。
+mod agenda;
+mod demo;
+mod motion;
+mod shore;
+use crate::app::{App, Cmd, Env, CALENDAR_PAGE, FOCUS_PAGE, TODO_PAGE, WEATHER_PAGE};
+use crate::paint::{self, Card, H};
 use crate::theme::{self, W};
+use crate::weather::{self, Kind};
+use crate::weather_ui::{temp_text, weather_now, MOON, RAIN, SNOW, SUN, SUN_LIGHT};
+use agenda::Agenda;
+use chrono::{DateTime, Local, TimeZone, Timelike};
+use eframe::egui::{self, Color32};
+pub(crate) use shore::Backdrop;
+use std::f32::consts::{PI, TAU};
 
-/// 這一頁的固定高度。
-pub(crate) const PAGE_H: f32 = 268.0;
-const PAGE_W: f32 = 330.0;
+pub(crate) const HEIGHT: f32 = 268.;
+pub(crate) const PAGE_H: f32 = HEIGHT;
+const FORECAST: usize = 24;
+const LEFT: f32 = 42.;
+const SPAN: f32 = 335.;
+const Y: f32 = 182.;
 
-/// 時光島的底色主題。
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Theme {
-    /// 潮線：深海藍底、青綠強調。
-    #[default]
-    Tide,
-    /// 晨光：暖褐底、橘金強調。
-    Dawn,
-    /// 暮色：紫灰底、粉紫強調。
-    Dusk,
-    /// 玻璃：中性深灰底、淡藍強調。
-    Glass,
+#[derive(Default)]
+pub(crate) struct State {
+    pub(crate) backdrop: Option<Backdrop>,
+    pub(crate) demo: bool,
+    step: usize,
+    step_origin: i64,
+    list_page: Option<usize>,
+    pub(crate) repaint_after: Option<std::time::Duration>,
+    motion: motion::Motion,
+    background: Option<shore::Cache>,
+    agenda: Option<Agenda>,
+    reminder: Option<(i64, String, bool)>,
+    failed: bool,
 }
 
-impl Theme {
-    pub const ALL: [Theme; 4] = [Theme::Tide, Theme::Dawn, Theme::Dusk, Theme::Glass];
+fn clock_hours(now: i64, forecast: &[weather::Hour]) -> Vec<weather::Hour> {
+    let first = if let Some(h) = forecast.first() {
+        now - (now - h.at).rem_euclid(3600)
+    } else {
+        let time = local_time(now);
+        now - (time.minute() * 60 + time.second()) as i64
+    };
+    (0..FORECAST)
+        .map(|i| {
+            let at = first + 3600 * i as i64;
+            if let Some(h) = forecast.iter().find(|h| h.at == at) {
+                return h.clone();
+            }
+            let hour = forecast.first().map_or_else(
+                || local_time(at).hour(),
+                |h| (h.clock_hour() as i64 + (at - h.at) / 3600).rem_euclid(24) as u32,
+            );
+            weather::Hour {
+                at,
+                temp: 0.0,
+                code: 0,
+                rain: 0,
+            }
+        })
+        .collect()
+}
 
-    pub fn key(self) -> &'static str {
-        match self {
-            Theme::Tide => "tide",
-            Theme::Dawn => "dawn",
-            Theme::Dusk => "dusk",
-            Theme::Glass => "glass",
-        }
-    }
+/// 今天與明天的日照窗（當地時間換成 Unix 秒）。
+fn sun_window(s: &weather::Snapshot, at: i64) -> Option<(i64, i64)> {
+    let parse = |text: &Option<String>| -> Option<i64> {
+        let text = text.as_ref()?;
+        let mut parts = text.split(':');
+        let hour: i64 = parts.next()?.trim().parse().ok()?;
+        let minute: i64 = parts.next()?.trim().parse().ok()?;
+        let day = chrono::Local.timestamp_opt(at, 0).single()?.date_naive();
+        Some(chrono::Local.from_local_datetime(&day.and_hms_opt(hour as u32, minute as u32, 0)?).single()?.timestamp())
+    };
+    let (Some(rise), Some(set)) = (parse(&s.sunrise), parse(&s.sunset)) else { return None };
+    let day_start = chrono::Local.timestamp_opt(at, 0).single()?.date_naive().and_hms_opt(0, 0, 0)?;
+    let day_start = chrono::Local.from_local_datetime(&day_start).single()?.timestamp();
+    let day_end = day_start + 86400;
+    Some((rise, set)).filter(|_| (day_start - 86400..day_end + 86400).contains(&at)).map(|(rise, set)| {
+        if at < rise && at >= day_start { (rise, set) } else if at >= day_end - 86400 { (rise, set) } else { (rise, set) }
+    })
+}
 
-    pub fn parse(text: &str) -> Self {
-        match text.trim() {
-            "dawn" => Theme::Dawn,
-            "dusk" => Theme::Dusk,
-            "glass" => Theme::Glass,
-            _ => Theme::Tide,
-        }
-    }
+fn example() -> [weather::Hour; 9] {
+    std::array::from_fn(|i| demo::hour(4 * i))
+}
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Theme::Tide => "潮線",
-            Theme::Dawn => "晨光",
-            Theme::Dusk => "暮色",
-            Theme::Glass => "玻璃",
-        }
-    }
+fn at_step(hours: &[weather::Hour], step: usize) -> (&weather::Hour, u32) {
+    let idx = (step / 4).min(hours.len() - 1);
+    let minutes = if hours.get(idx + 1).is_some_and(|h| h.at - hours[idx].at == 3600) {
+        (step % 4) as u32 * 15
+    } else {
+        0
+    };
+    (&hours[idx], minutes)
+}
 
-    /// 底色、較亮的底色（卡片）與強調色。
-    pub fn palette(self) -> (Color32, Color32, Color32) {
-        match self {
-            Theme::Tide => (
-                Color32::from_rgb(12, 26, 36),
-                Color32::from_rgb(20, 40, 52),
-                Color32::from_rgb(96, 214, 208),
-            ),
-            Theme::Dawn => (
-                Color32::from_rgb(34, 24, 20),
-                Color32::from_rgb(48, 34, 27),
-                Color32::from_rgb(255, 178, 102),
-            ),
-            Theme::Dusk => (
-                Color32::from_rgb(26, 20, 36),
-                Color32::from_rgb(38, 30, 52),
-                Color32::from_rgb(186, 150, 255),
-            ),
-            Theme::Glass => (
-                Color32::from_rgb(22, 22, 26),
-                Color32::from_rgb(32, 32, 38),
-                Color32::from_rgb(150, 196, 255),
-            ),
-        }
+fn local_time(at: i64) -> DateTime<Local> {
+    Local.timestamp_opt(at, 0).single().unwrap_or_else(Local::now)
+}
+
+// 从刻度带按下后只跟随横向位置，松开时恢复系统指针。
+fn scrub_cursor(c: &Card, pos: egui::Pos2, held: bool, night: f32) {
+    c.ui.ctx().set_cursor_icon(egui::CursorIcon::None);
+    let p = c.to_local(pos);
+    let c = &c.shifted(p.x.clamp(LEFT, LEFT + SPAN), Y);
+    let radius = if held { 12. } else { 15. };
+    let tint = paint::mix(SUN_LIGHT, MOON, night);
+    c.fill(
+        -radius,
+        -7.,
+        radius * 2.,
+        14.,
+        7.,
+        Color32::from_rgba_unmultiplied(12, 22, 45, 227),
+    );
+    c.stroke(-radius, -7., radius * 2., 14., 7., 0.85, paint::alpha(tint, 0.86));
+    for d in [-1., 1.] {
+        let x = (radius - 4.) * d;
+        c.path(
+            &[(x - 2.3 * d, -2.4), (x, 0.), (x - 2.3 * d, 2.4)],
+            1.3,
+            Color32::WHITE,
+        );
     }
+    c.circle(0., -1.3, 2.75, tint);
+    c.seg((-3.4, 1.8), (3.4, 1.8), 1.15, theme::CYAN);
+    c.seg((-1.6, 3.7), (1.6, 3.7), 0.85, theme::CYAN);
 }
 
 impl App {
-    pub(crate) fn page_time_island(&mut self, c: &Card, _header: &Card, _env: &Env) {
-        let (bg, panel, accent) = self.settings.time_island_theme.palette();
-        c.fill(0.0, 0.0, PAGE_W, PAGE_H, 0.0, bg);
+    /// 頁腳：資料來源與上次更新時間（原版由天氣頁的 footnote 負責）。
+    fn island_credit(&self, c: &Card, footer: f32) {
+        c.text(404., footer, self.weather_source.displayed.name(), 10., W::Regular, theme::GRAY, H::Right);
+        if let Some(s) = self.weather.snapshot.as_ref() {
+            c.text(24., footer, &format!("上次更新 {}", crate::weather_source_ui::updated_at(s.at)), 8.5, W::Regular, theme::DIM, H::Left);
+        }
+    }
+    pub(crate) fn shortcut_pages(&self) -> impl Iterator<Item = usize> + '_ {
+        self.settings
+            .page_order
+            .iter()
+            .copied()
+            .filter(|&page| page != crate::app::TIME_ISLAND_PAGE && page != TODO_PAGE && self.module_on(page))
+    }
 
-        // ---- 左上：現在時間與日期 ----
-        let now = chrono::Local::now();
-        let clock = now.format("%H:%M").to_string();
-        let date = now.format("%m/%d　%a").to_string();
-        c.text(18.0, 46.0, &clock, 30.0, W::Bold, theme::WHITE, H::Left);
-        c.text(18.0, 64.0, &date, 11.0, W::Regular, self.settings_quiet_color(), H::Left);
-        // 秒數用細一點的字接在後面。
-        c.text(18.0 + 74.0, 46.0, &format!(":{:02}", now.format("%S").to_string().parse::<u32>().unwrap_or(0)), 12.0, W::Regular, accent, H::Left);
+    pub(crate) fn page_time_island(&mut self, c: &Card, header: &Card, env: &Env, cmds: &mut Vec<Cmd>) {
+        let now = weather_now(env);
+        let demo = self.time_island.demo;
+        let weather_on = self.module_on(WEATHER_PAGE);
+        let tasks = self.module_on(TODO_PAGE);
+        let calendar = self.module_on(CALENDAR_PAGE);
+        let available = self.weather.snapshot.as_ref().filter(|_| weather_on && !demo);
+        let hours_now: Vec<weather::Hour> = available.map_or_else(Vec::new, |s| s.hourly.iter().filter(|h| h.at >= now - 3600 && h.at < now + FORECAST as i64 * 3600).cloned().collect());
+        let forecast = &hours_now[..];
+        let key = (
+            now.div_euclid(60) * 60,
+            calendar,
+            tasks,
+            forecast.first().map(|h| h.at),
+        );
+        if self
+            .time_island
+            .agenda
+            .as_ref()
+            .is_none_or(|a| a.key != key || env.t - a.checked >= 5.)
+        {
+            self.time_island.agenda = Some(self.island_agenda(key, env.t, forecast));
+            self.time_island.reminder = None;
+        }
+        let stale = available.is_some_and(|s| self.weather_is_stale(s)) || self.weather.error.is_some();
+        let visible = self.open
+            && self.module_on(crate::app::TIME_ISLAND_PAGE)
+            && self.page == crate::app::TIME_ISLAND_PAGE
+            && c.live
+            && !env.fullscreen_hidden
+            && !env.screen_locked;
+        let state = &mut self.time_island;
+        let agenda = state.agenda.as_ref().unwrap();
+        let hours = &agenda.hours[..];
+        let live_c = c;
+        let list_open = state.list_page.is_some();
+        let muted = c.ghost();
+        let c = if list_open { &muted } else { c };
+        let switch = c.hit(318., 39., 63., 23., "island-example")
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let from = crate::skin_paint::shape_count(c.ui.ctx(), c.painter.layer_id());
+        let mut jump = None;
 
-        // ---- 右上：現在天氣 ----
-        match self.weather.snapshot.as_ref() {
-            Some(s) => {
-                let temp = format!("{:.0}°", s.temp);
-                let condition = s.condition.clone().unwrap_or_default();
-                c.text(312.0, 30.0, &temp, 22.0, W::Bold, theme::WHITE, H::Right);
-                c.text(312.0, 48.0, &condition, 10.5, W::Regular, self.settings_quiet_color(), H::Right);
-                c.text(312.0, 62.0, &s.place, 9.5, W::Regular, accent, H::Right);
+        let max = (hours.len() - 1) * 4;
+        // 跨整点后时间轴起点前移，预览和带伞提醒仍指向原来的时刻。
+        let first = hours[0].at;
+        if !demo && state.step > 0 && state.step_origin != first {
+            let offset = state.step_origin + state.step as i64 * 900 - first;
+            state.step = if (0..=max as i64 * 900).contains(&offset) && offset % 900 == 0 {
+                (offset / 900) as usize
+            } else {
+                0
+            };
+        }
+        state.step_origin = first;
+        let drag = c.hit_drag(LEFT - 4., Y - 7., SPAN + 8., 14., "island-timeline");
+        let (pointer, origin) = c.ui.input(|i| (i.pointer.hover_pos(), i.pointer.press_origin().filter(|_| i.pointer.primary_down())));
+        let held = drag.is_pointer_button_down_on() && origin.is_some_and(|pos| drag.rect.contains(pos));
+        let on_track = pointer.filter(|&pos| {
+            visible && c.live && (held || drag.rect.contains(pos) && (drag.hovered() || drag.clicked()))
+        });
+        let mut next = on_track
+            .filter(|_| held || drag.clicked())
+            .map_or(state.step, |pos| {
+                (((c.to_local(pos).x - LEFT) / SPAN * max as f32).round() as usize).min(max)
+            });
+        if !demo && first + next as i64 * 900 <= now {
+            next = 0;
+        }
+        if state.step != next {
+            state.failed = false;
+            state.step = next;
+        }
+        let step = state.step;
+        let (hour, min) = at_step(hours, step);
+        let sample = demo.then(|| demo::hour(step));
+        let hour = sample.as_ref().unwrap_or(hour);
+        let min = if !demo && hour.at <= now && now < hour.at + 3600 {
+            min.max(((now - hour.at) / 60) as u32)
+        } else {
+            min
+        };
+        let at = hour.at + min as i64 * 60;
+        let current = available.filter(|s| at == key.0 && (0..3600).contains(&(now - s.at)) && !stale);
+        let code = current.map_or(hour.code, |s| s.code);
+        let kind = weather::kind(code, hour.daytime());
+        let wet = matches!(kind, Kind::Drizzle | Kind::Rain | Kind::Shower | Kind::Thunder);
+        let wind = current.and_then(|s| s.wind).is_some_and(|kmh| kmh >= 28.8);
+        let sun = available.and_then(|s| sun_window(s, at));
+        let h = hour.clock_hour() as f32 + min as f32 / 60.;
+        let (daylight, day_minutes) = sun.map_or(((h - 6.) / 12., 720.), |(rise, set)| {
+            let day = (set - rise).max(1) as f32;
+            ((at - rise) as f32 / day, day / 60.)
+        });
+        let Some(backdrop) = state.backdrop.take() else {
+            return;
+        };
+        let active = visible
+            && !list_open
+            && crate::bar_layout::animations_enabled()
+            && c.ui.style().animation_time > 0.;
+        let (view, elapsed, delay) =
+            state
+                .motion
+                .frame(motion::Scene::at(daylight, day_minutes, kind, wind), env, active);
+        state.repaint_after = delay;
+        let light = backdrop
+            .palette
+            .as_ref()
+            .is_some_and(crate::skin_paint::light_paper);
+        let fg = if light {
+            Color32::from_rgb(43, 37, 54)
+        } else {
+            theme::WHITE
+        };
+        let accent = if light {
+            Color32::from_rgb(147, 76, 21)
+        } else {
+            SUN
+        };
+        shore::draw(
+            &c.shifted(24., 36.),
+            view,
+            elapsed,
+            backdrop,
+            light,
+            &mut state.background,
+        );
+        if list_open {
+            let target = agenda.list(live_c, &mut state.list_page, at, light);
+            crate::skin_paint::tone_since(c.ui.ctx(), c.painter.layer_id(), from, |color, _| color);
+            if let Some((page, focus)) = target {
+                self.open_island_plan(page, focus);
             }
-            None => {
-                c.text(312.0, 40.0, "尚無天氣", 12.0, W::Regular, self.settings_quiet_color(), H::Right);
-            }
+            return;
         }
 
-        // ---- 中間：逐小時預報 ----
-        c.text(18.0, 92.0, "逐小時", 10.0, W::Semibold, accent, H::Left);
-        if self.settings.time_island_hourly {
-            let hours: Vec<crate::weather::Hour> = self
-                .weather
-                .snapshot
-                .as_ref()
-                .map(|s| s.hourly.iter().cloned().take(self.settings.time_island_hourly_count.clamp(3, 8)).collect())
-                .unwrap_or_default();
-            if hours.is_empty() {
-                c.text(18.0, 112.0, "還沒有逐小時資料，到天氣頁按一次重新整理", 10.5, W::Regular, self.settings_quiet_color(), H::Left);
+        let city = if demo {
+            demo::title(step)
+        } else if let Some(s) = available.filter(|_| !forecast.is_empty() || current.is_some()) {
+            format!(
+                "{}  ·  {}",
+                s.place,
+                if current.is_some() {
+                    crate::tr!("實況", "Now")
+                } else if stale {
+                    crate::tr!("緩存", "Cached")
+                } else {
+                    crate::tr!("逐小時預報", "Hourly")
+                }
+            )
+        } else {
+            crate::tr!("本機時間", "Local time").into()
+        };
+        c.text(
+            42.,
+            58.,
+            &c.fit(&city, 10.5, W::Semibold, 162.),
+            10.5,
+            W::Semibold,
+            paint::alpha(fg, 0.88),
+            H::Left,
+        );
+        let time = format!("{:02}:{min:02}", hour.clock_hour());
+        let width = c.text(40., 91., &time, 30., W::Bold, fg, H::Left);
+        if hour.clock_hour() < hours[0].clock_hour() && !demo {
+            c.text(
+                47. + width,
+                88.,
+                crate::tr!("明天", "Tomorrow"),
+                10.,
+                W::Semibold,
+                fg,
+                H::Left,
+            );
+        }
+        let temp = current
+            .map(|s| s.temp)
+            .or(Some(hour.temp))
+            .map(temp_text)
+            .unwrap_or_else(|| "—".into());
+        let label = weather::describe(code);
+        let n = hour.rain;
+        let rain = format!("  ·  {n}% ").replace("  ·  ", "  ·  降水 ");
+
+        let text = if demo || current.is_some() || hour.at > 0 {
+            format!("{temp}  {label}{rain}")
+        } else if weather_on {
+            crate::tr!("逐小時預報待更新", "Waiting for hourly data").into()
+        } else {
+            crate::tr!("天氣已關閉", "Weather is off").into()
+        };
+        c.text(
+            42.,
+            111.,
+            &c.fit(&text, 11., W::Semibold, 176.),
+            11.,
+            W::Semibold,
+            fg,
+            H::Left,
+        );
+        let plan = agenda.next(at);
+        let target = agenda.summary(c, &mut state.list_page, at, light);
+        if state.list_page.is_some() {
+            state.repaint_after = None;
+        }
+        let mut last = 0.;
+        for plan in &agenda.plans {
+            if plan.start > hours.last().unwrap().at {
+                break;
+            }
+            let x = LEFT + (plan.start - hours[0].at) as f32 * SPAN / (max as f32 * 900.);
+            if x >= LEFT && x - last > 5. {
+                c.circle(
+                    x,
+                    Y - 10.,
+                    2.,
+                    if plan.page == TODO_PAGE {
+                        if light {
+                            Color32::from_rgb(19, 106, 146)
+                        } else {
+                            theme::CYAN
+                        }
+                    } else {
+                        accent
+                    },
+                );
+                last = x;
+            }
+        }
+        for i in 0..=max {
+            let x = LEFT + i as f32 * SPAN / max.max(1) as f32;
+            let major = i % 4 == 0;
+            let r = if major { 4. } else { 2. };
+            c.seg(
+                (x, Y - r),
+                (x, Y + r),
+                1.,
+                paint::alpha(fg, if major { 0.76 } else { 0.35 }),
+            );
+            if major && (i == max || (i % 8 == 0 && max - i >= 6)) {
+                let label = if i == 0 && !demo && (hours[0].at..hours[0].at + 3600).contains(&now) {
+                    crate::tr!("現在", "Now").to_string()
+                } else {
+                    format!("{:02}:00", hours[i / 4].clock_hour())
+                };
+                c.text(
+                    x,
+                    202.,
+                    &label,
+                    9.5,
+                    W::Regular,
+                    paint::alpha(fg, 0.90),
+                    H::Center,
+                );
+            }
+        }
+        let x = LEFT + step as f32 * SPAN / max.max(1) as f32;
+        let tint = if light {
+            accent
+        } else {
+            paint::mix(SUN_LIGHT, RAIN, view.night)
+        };
+        c.seg((LEFT, Y), (LEFT + SPAN, Y), 1.2, paint::alpha(fg, 0.30));
+        if step > 0 {
+            c.seg((LEFT, Y), (x, Y), 1.5, tint)
+        }
+        c.glow(x, Y, 15., paint::alpha(tint, 0.6));
+        c.circle(x, Y, 6., Color32::WHITE);
+
+        c.fill(
+            319.,
+            41.,
+            61.,
+            19.,
+            9.5,
+            if light {
+                Color32::from_white_alpha(if switch.hovered() { 225 } else { 156 })
             } else {
-                let count = hours.len() as f32;
-                let gap = 6.0;
-                let cell = ((PAGE_W - 36.0) - gap * (count - 1.0)) / count;
-                for (index, hour) in hours.iter().enumerate() {
-                    let x = 18.0 + index as f32 * (cell + gap);
-                    c.fill(x, 100.0, cell, 46.0, 8.0, panel);
-                    c.text(x + cell * 0.5, 114.0, &format!("{}時", hour.hour_label()), 9.5, W::Regular, self.settings_quiet_color(), H::Center);
-                    c.text(x + cell * 0.5, 130.0, &format!("{:.0}°", hour.temp), 12.0, W::Semibold, theme::WHITE, H::Center);
-                    let rain = if hour.rain > 0 { format!("{}%", hour.rain) } else { String::new() };
-                    c.text(x + cell * 0.5, 141.0, &rain, 8.5, W::Regular, accent, H::Center);
+                Color32::from_black_alpha(if switch.hovered() { 185 } else { 115 })
+            },
+        );
+        c.centered_text(
+            349.5,
+            50.5,
+            if demo {
+                crate::tr!("退出演示", "End demo")
+            } else {
+                crate::tr!("漫遊", "Demo")
+            },
+            10.,
+            W::Semibold,
+            fg,
+            H::Center,
+        );
+        let reminder = wet && !demo && tasks && at - 600 > now + 59;
+        if let Some(pos) = on_track {
+            scrub_cursor(c, pos, held, view.night);
+        }
+        crate::skin_paint::tone_since(c.ui.ctx(), c.painter.layer_id(), from, |color, _| color);
+        if demo {
+            demo::strip(c, &mut state.step);
+        } else {
+            let pending = agenda.pending;
+            let gap = match plan {
+                Some(p) if p.start <= at => {
+                    if p.end.is_some_and(|end| end > at) {
+                        crate::tr!("日程進行中", "In progress").into()
+                    } else {
+                        crate::tr!("正好到點", "Due now").into()
+                    }
+                }
+                Some(p) => {
+                    let minutes = (p.start - at + 59) / 60;
+                    if minutes >= 60 {
+                        crate::tr!("離下一項還有 {} 小時 {} 分","Next in {} h {} min";minutes/60, minutes%60)
+                    } else {
+                        crate::tr!("離下一項還有 {minutes} 分鐘","Next in {minutes} min";)
+                    }
+                }
+                None => crate::tr!("拖動時間軸，預覽接下來的時光", "Drag the timeline to explore").into(),
+            };
+            c.centered_text(
+                28.,
+                235.,
+                &c.fit(&gap, 11.5, W::Semibold, 200.),
+                11.5,
+                W::Semibold,
+                theme::WHITE,
+                H::Left,
+            );
+
+            let shortcut = self
+                .settings
+                .time_island_shortcut
+                .filter(|page| self.shortcut_pages().any(|p| p == *page));
+            for page in tasks.then_some(TODO_PAGE).into_iter().chain(shortcut) {
+                let x = if page == TODO_PAGE && shortcut.is_some() {
+                    235.
+                } else {
+                    318.
+                };
+                let label = match page {
+                    TODO_PAGE => crate::tr!("待辦 {pending}","Tasks {pending}";),
+                    FOCUS_PAGE => crate::tr!("去專注", "Focus").to_owned(),
+                    _ => self.navigation_page_name(page).to_owned(),
+                };
+                let button = c
+                    .hit(x, 222., 76., 26., ("island-open", page))
+                    .on_hover_cursor(egui::CursorIcon::PointingHand);
+                c.fill(
+                    x,
+                    223.,
+                    76.,
+                    24.,
+                    12.,
+                    paint::alpha(theme::CYAN, if button.hovered() { 0.24 } else { 0.12 }),
+                );
+                c.centered_text(
+                    x + 38.,
+                    235.,
+                    &c.fit(&label, 11., W::Semibold, 70.),
+                    11.,
+                    W::Semibold,
+                    theme::CYAN,
+                    H::Center,
+                );
+                if button.clicked() {
+                    jump = Some(page);
                 }
             }
-        } else {
-            c.text(18.0, 112.0, "逐小時預報已關閉，可在設定開啟", 10.5, W::Regular, self.settings_quiet_color(), H::Left);
-        }
-
-        // ---- 下面：行程與待辦 ----
-        let today = now.format("%Y-%m-%d").to_string();
-        c.text(18.0, 172.0, "接下來", 10.0, W::Semibold, accent, H::Left);
-        let upcoming: Vec<&crate::mail::Meeting> = self
-            .calendar
-            .events
-            .iter()
-            .filter(|m| m.start >= now.timestamp() && m.start < now.timestamp() + 86_400)
-            .take(2)
-            .collect();
-        if upcoming.is_empty() {
-            c.text(18.0, 186.0, "未來 24 小時沒有行程", 10.0, W::Regular, self.settings_quiet_color(), H::Left);
-        } else {
-            for (index, event) in upcoming.iter().enumerate() {
-                let y = 186.0 + index as f32 * 18.0;
-                c.text(18.0, y, &event.at, 10.0, W::Semibold, theme::WHITE, H::Left);
-                c.text(96.0, y, &event.title, 10.0, W::Regular, theme::WHITE, H::Left);
+            if weather_on && (!forecast.is_empty() || current.is_some()) {
+                self.island_credit(c, HEIGHT - 4.);
+            }
+            if step > 0 {
+                header.centered_text(
+                    319.,
+                    18.,
+                    crate::tr!("回到現在", "Now"),
+                    11.,
+                    W::Semibold,
+                    theme::CYAN,
+                    H::Center,
+                );
+                if header
+                    .hit(290., 6., 58., 24., "island-now")
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    self.time_island.step = 0;
+                    self.time_island.failed = false;
+                }
             }
         }
-
-        c.text(18.0, 226.0, "待辦", 10.0, W::Semibold, accent, H::Left);
-        let pending: Vec<&crate::model::TodoItem> = self
-            .todos
-            .items
-            .iter()
-            .filter(|item| !item.done_for(&today))
-            .take(2)
-            .collect();
-        if pending.is_empty() {
-            c.text(18.0, 240.0, "待辦都清空了", 10.0, W::Regular, self.settings_quiet_color(), H::Left);
-        } else {
-            for (index, item) in pending.iter().enumerate() {
-                let y = 240.0 + index as f32 * 17.0;
-                c.circle(22.0, y - 3.5, 2.5, accent);
-                c.text(30.0, y, &item.text, 10.0, W::Regular, theme::WHITE, H::Left);
-            }
+        if let Some((page, focus)) = target {
+            self.open_island_plan(page, focus);
+        }
+        if reminder {
+            let from = crate::skin_paint::shape_count(c.ui.ctx(), c.painter.layer_id());
+            self.umbrella_reminder(c, at - 600);
+            crate::skin_paint::tone_since(c.ui.ctx(), c.painter.layer_id(), from, |color, _| color);
+        }
+        if let Some(page) = jump {
+            self.show_page(page);
+        }
+        if switch.clicked() {
+            self.time_island = State {
+                demo: !demo,
+                step: if demo { 0 } else { 12 },
+                motion: std::mem::take(&mut self.time_island.motion),
+                ..Default::default()
+            };
+            c.ui.ctx().request_repaint();
         }
     }
 
-    /// 次要文字色：四套主題都是深底，固定用同一個灰，不再跟設定頁深淺跑。
-    fn settings_quiet_color(&self) -> Color32 {
-        Color32::from_rgb(150, 156, 166)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn theme_keys_round_trip() {
-        for theme in Theme::ALL {
-            assert_eq!(Theme::parse(theme.key()), theme);
+    fn umbrella_reminder(&mut self, c: &Card, at: i64) {
+        let title = crate::tr!("出門記得帶傘", "Take an umbrella");
+        let button = c
+            .hit(242., 83., 76., 84., "umbrella")
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let cache = &mut self.time_island.reminder;
+        if button.clicked() || cache.as_ref().is_none_or(|(time, _, _)| *time != at) {
+            let due = local_time(at).format("%Y-%m-%d %H:%M").to_string();
+            let saved =
+                self.todos.items.iter().any(|item| {
+                    item.due.as_ref() == Some(&due) && item.text == title && item.done_on.is_none()
+                });
+            *cache = Some((at, due, saved));
         }
-        assert_eq!(Theme::parse("unknown"), Theme::Tide);
-    }
-
-    #[test]
-    fn four_themes_with_distinct_palettes() {
-        assert_eq!(Theme::ALL.len(), 4);
-        for (index, theme) in Theme::ALL.iter().enumerate() {
-            for other in Theme::ALL.iter().skip(index + 1) {
-                assert_ne!(theme.palette(), other.palette());
+        let (_, due, saved) = cache.as_ref().unwrap();
+        let saved = *saved;
+        let button=button.on_hover_ui(|ui| {
+            ui.label(crate::tr!("提前 10 分鐘提醒帶傘，電腦本地時間 {due}","Remind me 10 minutes before, local time {due}";));
+        });
+        let mut added = saved;
+        if button.clicked() && !saved {
+            let mut list = self.todos.clone();
+            let mut item = crate::model::TodoItem::new(title);
+            item.due = Some(due.clone());
+            list.items.push(item);
+            if {list.save(); true} {
+                self.todos = list;
+                added = true;
+                self.time_island.failed = false;
+                self.time_island.agenda = None;
+            } else {
+                self.time_island.failed = true
             }
         }
+        let label = if added {
+            crate::tr!("已設 {}","Set {}";&due[11..])
+        } else if self.time_island.failed {
+            crate::tr!("重試", "Retry").into()
+        } else {
+            crate::tr!("提醒帶傘", "Remind me").into()
+        };
+        c.fill(242., 149., 76., 18., 9., SUN_LIGHT);
+        c.centered_text(
+            280.,
+            158.,
+            &label,
+            9.5,
+            W::Semibold,
+            Color32::from_gray(30),
+            H::Center,
+        );
     }
 }

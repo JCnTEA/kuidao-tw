@@ -1157,6 +1157,8 @@ pub struct App {
     pub(crate) quota: crate::quota_ui::State,
     /// 天氣頁的當前數據與後台拉取狀態。
     pub(crate) weather: crate::weather::State,
+    /// 時光島自己的時間軸、海岸背景與演示狀態。
+    pub(crate) time_island: crate::time_island::State,
     pub(crate) weather_source: crate::weather_source_ui::State,
     pub(crate) updates: crate::updates::State,
     pub(crate) supporters: crate::supporters::State,
@@ -1341,6 +1343,7 @@ impl App {
             calendar: CalendarState::load(),
             quota: crate::quota_ui::State::load(),
             weather,
+            time_island: Default::default(),
             weather_source,
             updates: crate::updates::State::load(model::config_dir().join("update-check.json")),
             supporters: crate::supporters::State::new(model::config_dir().join("supporters")),
@@ -2174,7 +2177,7 @@ impl App {
             .chain(PAGE_NAMES.len()..PAGE_NAMES.len()+self.status_page_count())
     }
 
-    fn navigation_page_name(&self, page: usize) -> &str {
+    pub(crate) fn navigation_page_name(&self, page: usize) -> &str {
         if let Some(name)=PAGE_NAMES.get(page) {return name;}
         #[cfg(feature="sdk-js")]
         if let Some((_,name))=self.status_pages.get(page-PAGE_NAMES.len()) {return name;}
@@ -2976,6 +2979,16 @@ impl App {
             } else { egui::Shape::Noop };
             crate::material::Layer::reserve(&painter, ui.max_rect(), body, radius, pc, notch, dock, self.music_artwork.as_ref(), fallback)
         });
+        // 時光島的海岸風景：畫在標題、導覽與裝飾下方，拖動時間軸時仍能按本幀選中的時刻取色。
+        self.time_island.repaint_after=None;
+        if pc>0.45 && (self.page==TIME_ISLAND_PAGE || self.page_from==TIME_ISLAND_PAGE && self.page_e()<PAGE_TURN_DURATION) {
+            self.time_island.backdrop=Some(crate::time_island::Backdrop{
+                slot:painter.add(egui::Shape::Noop),rect:panel,radius,dock,
+                shoulder:(!pill).then_some((flare,flare_h)),palette,
+                translucent:skin.is_glass() || self.glassy() || skin.has_animated_surface()
+                    || skin==model::Skin::Fluid,
+            });
+        }
         if lifted > 0.01 {self.paint_lift_halo(&painter, body, flare, flare_h, radius, lifted.min(1.0));}
         let arrival=1.0-smoothstep(0.0,0.12,(self.t-self.crossed_at) as f32);
         if self.seam_guide>0.01 || arrival>0.0 {
@@ -3234,6 +3247,10 @@ impl App {
         // 省電（i3／筆電自動）：交互 30 幀、環境 15 幀，靜態兩秒，降低 CPU 與耗電。
         let repaint_after: std::time::Duration=crate::power::frame_interval(eco,transitioning,ambient,pet_visible,self.pet.state==PetState::Sleeping)
             .min(canvas_repaint.map(|delay: std::time::Duration| if eco {delay.max(std::time::Duration::from_secs_f64(1.0/30.0))} else {delay}).unwrap_or(std::time::Duration::MAX));
+        // 時光島自己的動畫時鐘：只在停在這一頁時要求重繪，其餘頁面不推進。
+        let repaint_after=if self.open && self.page==TIME_ISLAND_PAGE {
+            repaint_after.min(self.time_island.repaint_after.unwrap_or(std::time::Duration::MAX))
+        } else {repaint_after};
         cmds.append(&mut self.pending);
         // 全螢幕隱藏或螢幕鎖定時整個視窗都不該接收滑鼠，否則看不到的島仍會攔住遊戲點擊。
         // 用零面積矩形而不是 Rect::NOTHING：NOTHING 是 ±inf，換算成相對座標會變 NaN。
@@ -4794,7 +4811,7 @@ impl App {
             GAME_PAGE => self.page_games(c),
             POWER_PAGE => self.page_power(c, env),
             TIMER_PAGE => self.page_timer(c, header, env),
-            TIME_ISLAND_PAGE => self.page_time_island(c, header, env),
+            TIME_ISLAND_PAGE => self.page_time_island(c, header, env, cmds),
             CALENDAR_PAGE => self.page_calendar(c,header,env),
             _ => self.page_settings(c),
         }

@@ -4566,31 +4566,52 @@ impl App {
                         ){self.apply_settings_navigation(route);}
                     }
                     SETTINGS_TAB_TIME_ISLAND=>{
-                        let on=self.settings_feature_header(ui,crate::app::TIME_ISLAND_PAGE,"一眼看完現在時間、逐小時天氣與接下來的事",|_,_|{});
-                        ui.add_space(4.0);
-                        ui.add_enabled_ui(on,|ui|{
-                            settings_label(ui,"天氣");
-                            settings_card(ui,|ui|{
-                                setting_row(ui,"逐小時預報","列出接下來幾小時的溫度與降雨機率",&mut self.settings.time_island_hourly);
-                                if self.settings.time_island_hourly {
-                                    settings_separator(ui);
-                                    ui.horizontal(|ui|{
-                                        ui.label(egui::RichText::new("顯示格數").size(12.5).color(settings_color(&ui.ctx().clone(),Color32::from_gray(225),Color32::from_gray(55))));
-                                        let options=[(4usize,"4"),(5,"5"),(6,"6"),(7,"7"),(8,"8")];
-                                        let mut value=self.settings.time_island_hourly_count.clamp(3,8);
-                                        if settings_segmented(ui,&mut value,&options,34.0) {
-                                            self.settings.time_island_hourly_count=value;
-                                        }
+                        use crate::app::{CALENDAR_PAGE,TIME_ISLAND_PAGE,TODO_PAGE,WEATHER_PAGE};
+                        let on=self.settings_feature_header(ui,TIME_ISLAND_PAGE,"拖動時間軸，查看天氣與安排",|_,_|{});
+                        settings_label(ui,"關聯功能");
+                        ui.add_enabled_ui(on,|ui|settings_card(ui,|ui|{
+                            for (page,description) in [
+                                (WEATHER_PAGE,"顯示逐小時預報，關閉後仍有晝夜風景"),
+                                (CALENDAR_PAGE,"查看未來 24 小時的日程，含全天安排"),
+                                (TODO_PAGE,"查看未完成的待辦，含未設提醒的事項"),
+                            ] {
+                                if page!=WEATHER_PAGE {settings_separator(ui);}
+                                ui.horizontal(|ui|{
+                                    let text_width=(ui.available_width()-150.0).max(120.0);
+                                    ui.vertical(|ui|{
+                                        ui.set_width(text_width);
+                                        ui.spacing_mut().item_spacing.y=2.0;
+                                        ui.label(egui::RichText::new(self.navigation_page_name(page)).size(13.0).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
+                                        ui.label(egui::RichText::new(description).size(11.5).color(settings_color(ctx,Color32::from_gray(160),Color32::from_gray(90))));
                                     });
-                                }
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
+                                        if ui.button("設定 ›").clicked(){self.settings_tab=crate::app::PAGE_SETTINGS_TABS[page];}
+                                        settings_state_chip(ui,self.module_on(page));
+                                    });
+                                });
+                            }
+                            settings_hint(ui,"有多項安排時，點擊島上的日程或待辦可展開列表。");
+                            settings_separator(ui);
+                            let mut shortcut=self.settings.time_island_shortcut;
+                            let hidden="隱藏";
+                            let selected=match shortcut {
+                                Some(page) if !self.module_on(page)=>format!("{}（已關閉）",self.navigation_page_name(page)),
+                                Some(page)=>self.navigation_page_name(page).to_owned(),
+                                None=>hidden.to_owned(),
+                            };
+                            settings_control_row(ui, "快捷入口", SETTINGS_LABEL_W, |ui|{
+                                egui::ComboBox::from_id_salt("time-island-shortcut").width(170.0).selected_text(selected).show_ui(ui,|ui|{
+                                    ui.selectable_value(&mut shortcut,None,hidden);
+                                    let pages:Vec<usize>=self.settings.page_order.iter().copied()
+                                        .filter(|&page|page!=TIME_ISLAND_PAGE&&page!=crate::app::TODO_PAGE&&self.module_on(page)).collect();
+                                    for page in pages {
+                                        ui.selectable_value(&mut shortcut,Some(page),self.navigation_page_name(page));
+                                    }
+                                }).response
                             });
-                            settings_label(ui,"主題");
-                            settings_card(ui,|ui|{
-                                let options:Vec<(crate::time_island::Theme,&str)>=crate::time_island::Theme::ALL.iter().map(|theme|(*theme,theme.label())).collect();
-                                settings_segmented(ui,&mut self.settings.time_island_theme,&options,62.0);
-                                ui.label(egui::RichText::new("只換底色與強調色，版面不動；四套都適合深色島體。").size(11.0).color(settings_color(&ui.ctx().clone(),Color32::from_gray(160),Color32::from_gray(90))));
-                            });
-                        });
+                            settings_hint(ui,"選擇時光島底部的快捷入口。所選頁面關閉後，入口自動隱藏。");
+                            self.settings.time_island_shortcut=shortcut;
+                        }));
                     }
                     12=>{
                         let on=self.settings_feature_header(ui,crate::app::WEATHER_PAGE,"當地天氣與七日預報",|_,_|{});

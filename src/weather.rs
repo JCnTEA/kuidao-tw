@@ -79,6 +79,18 @@ pub struct Hour {
 }
 
 impl Hour {
+    /// 當地時間的整點小時（0–23）。
+    pub fn clock_hour(&self) -> u32 {
+        chrono::DateTime::from_timestamp(self.at, 0)
+            .map(|t| chrono::Timelike::hour(&t.with_timezone(&chrono::Local)))
+            .unwrap_or(0)
+    }
+
+    /// 白天（當地 06–18 時）。
+    pub fn daytime(&self) -> bool {
+        (6..18).contains(&self.clock_hour())
+    }
+
     /// 當地時間的整點小時（例如「06」）。
     pub fn hour_label(&self) -> String {
         chrono::DateTime::from_timestamp(self.at, 0)
@@ -124,7 +136,8 @@ impl SunTimes {
 }
 
 fn parse_sun_times(value:&Value)->Option<SunTimes> {
-    use chrono::TimeZone;
+    use chrono::Timelike;
+use chrono::TimeZone;
     let timezone=value["timezone"].as_str()?;
     let zone=timezone.parse::<chrono_tz::Tz>().ok()?;
     let daily=&value["daily"];

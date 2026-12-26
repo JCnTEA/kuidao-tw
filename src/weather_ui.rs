@@ -6,18 +6,18 @@ use crate::weather::{self, Kind};
 use eframe::egui::{self, Color32};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-const SUN: Color32 = Color32::from_rgb(255, 196, 72);
+pub(crate) const SUN: Color32 = Color32::from_rgb(255, 196, 72);
 const SUN_CORE: Color32 = Color32::from_rgb(255, 168, 44);
-const SUN_LIGHT: Color32 = Color32::from_rgb(255, 224, 120);
-const MOON: Color32 = Color32::from_rgb(246, 236, 196);
+pub(crate) const SUN_LIGHT: Color32 = Color32::from_rgb(255, 224, 120);
+pub(crate) const MOON: Color32 = Color32::from_rgb(246, 236, 196);
 const CLOUD: Color32 = Color32::from_rgb(238, 242, 250);
 const CLOUD_SHADE: Color32 = Color32::from_rgb(160, 174, 200);
 /// 霧帶：深色皮膚下與雲幾乎同色，單列出來是為了淺色皮膚能換成更實的灰藍。
 const FOG: Color32 = Color32::from_rgb(228, 234, 244);
 const STORM: Color32 = Color32::from_rgb(184, 192, 214);
 const STORM_SHADE: Color32 = Color32::from_rgb(110, 118, 146);
-const RAIN: Color32 = Color32::from_rgb(96, 170, 255);
-const SNOW: Color32 = Color32::from_rgb(222, 238, 255);
+pub(crate) const RAIN: Color32 = Color32::from_rgb(96, 170, 255);
+pub(crate) const SNOW: Color32 = Color32::from_rgb(222, 238, 255);
 const BOLT: Color32 = Color32::from_rgb(255, 208, 64);
 const NIGHT: Color32 = Color32::from_rgb(150, 160, 255);
 const WARN: Color32 = Color32::from_rgb(255, 166, 77);
@@ -81,7 +81,7 @@ fn pill_temp_text(snapshot: &crate::weather::Snapshot) -> String {
     temp_text(snapshot.temp)
 }
 
-fn temp_text(value: f32) -> String {
+pub(crate) fn temp_text(value: f32) -> String {
     let value = value.round() as i32;
     format!("{value}°")
 }
@@ -193,7 +193,7 @@ fn crescent(c: &Card, cx: f32, cy: f32, s: f32, color: Color32) {
 }
 
 /// 四角星：夜空點綴。
-fn sparkle(c: &Card, x: f32, y: f32, r: f32, color: Color32) {
+pub(crate) fn sparkle(c: &Card, x: f32, y: f32, r: f32, color: Color32) {
     c.poly(&[(x, y - r), (x + r * 0.28, y), (x, y + r), (x - r * 0.28, y)], color);
     c.poly(&[(x - r, y), (x, y - r * 0.28), (x + r, y), (x, y + r * 0.28)], color);
 }
@@ -349,7 +349,7 @@ fn thermo_glyph(c: &Card, x: f32, y: f32, color: Color32) {
     c.seg((x, y - 2.5), (x, y + 2.0), 1.4, color);
 }
 
-fn wind_glyph(c: &Card, x: f32, y: f32, color: Color32) {
+pub(crate) fn wind_glyph(c: &Card, x: f32, y: f32, color: Color32) {
     c.seg((x - 6.0, y - 2.5), (x + 2.0, y - 2.5), 1.3, color);
     c.arc(x + 2.0, y - 4.5, 2.0, FRAC_PI_2, -PI, 1.3, color);
     c.seg((x - 6.0, y + 1.5), (x + 4.0, y + 1.5), 1.3, color);
@@ -357,7 +357,7 @@ fn wind_glyph(c: &Card, x: f32, y: f32, color: Color32) {
 }
 
 /// 日出圖形：`rise` 讓太陽從地平線後升起（0..1），只畫地平線以上的部分。
-fn sunrise_glyph(c: &Card, x: f32, y: f32, rise: f32, color: Color32) {
+pub(crate) fn sunrise_glyph(c: &Card, x: f32, y: f32, rise: f32, color: Color32) {
     c.clipped(x - 8.0, y - 12.0, 16.0, 14.5).ring(x, y + 2.5 - 2.4 * rise, 4.2, 1.4, color);
     c.seg((x - 6.5, y + 2.5), (x + 6.5, y + 2.5), 1.3, color);
     for a in [-2.36_f32, -1.57, -0.79] { c.seg((x + a.cos() * 5.6, y + 2.5 + a.sin() * 5.6), (x + a.cos() * 7.2, y + 2.5 + a.sin() * 7.2), 1.1, color); }
@@ -378,7 +378,7 @@ fn stat_tile(c: &Card, x: f32, y: f32, w: f32, label: &str, value: &str, glyph: 
     c.text(x + 27.0, y + 28.5, &c.fit(value, 11.5, W::Semibold, w - 31.0), 11.5, W::Semibold, theme::WHITE, H::Left);
 }
 
-fn weather_now(env: &Env) -> i64 {
+pub(crate) fn weather_now(env: &Env) -> i64 {
     use chrono::TimeZone;
     chrono::NaiveDateTime::parse_from_str(&format!("{} {}", env.today, env.clock), "%Y-%m-%d %H:%M:%S").ok()
         .and_then(|time| chrono::Local.from_local_datetime(&time).earliest()).map(|time| time.timestamp())
@@ -639,7 +639,7 @@ fn hero_colors(kind: Kind) -> (Color32, Color32) {
 }
 
 impl App {
-    fn weather_is_stale(&self,snapshot:&weather::Snapshot)->bool {
+    pub(crate) fn weather_is_stale(&self, snapshot:&weather::Snapshot)->bool {
         let (interval,failed)=if self.weather_source.displayed==crate::weather_source_ui::Provider::Qweather {(crate::qweather::CURRENT_INTERVAL,self.weather_source.runtime.current_refresh_failed())}else{(weather::INTERVAL,self.weather.failures>=2)};
         failed&&chrono::Utc::now().timestamp()-snapshot.at>interval*2
     }
