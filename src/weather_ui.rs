@@ -1106,6 +1106,34 @@ impl App {
         let ctx=ui.ctx().clone();
         let accent=color(&ctx,Color32::from_rgb(96,164,255),Color32::from_rgb(34,108,220));
         ui.add_space(4.0);
+        settings_label(ui,"顯示版本");
+        settings_card(ui,|ui|{
+            let before=self.settings.weather_view;
+            ui.horizontal(|ui|{
+                for (value,title,detail) in [
+                    (0u8,"基本版","天氣頁：當地天氣與七日預報"),
+                    (1u8,"時光版","時光島：可拖時間軸、海岸風景與當下的行程待辦"),
+                ] {
+                    let picked=self.settings.weather_view==value;
+                    let text=egui::RichText::new(title).size(12.5).strong()
+                        .color(if picked{Color32::WHITE}else{ui.visuals().text_color()});
+                    let button=egui::Button::new(text)
+                        .fill(if picked{accent}else{ui.visuals().widgets.noninteractive.bg_fill})
+                        .stroke(egui::Stroke::NONE).corner_radius(8.0)
+                        .min_size(egui::vec2(72.0,28.0));
+                    if ui.add(button).on_hover_text(detail).clicked() {self.settings.weather_view=value;}
+                }
+            });
+            if before!=self.settings.weather_view && self.settings.weather_view==1 && !self.module_on(crate::app::TIME_ISLAND_PAGE) {
+                // 選時光版但時光島還沒開：先把模組打開，選了就能用，不用再去頁面管理找一次。
+                self.set_page_visible(crate::app::TIME_ISLAND_PAGE,true);
+            }
+            settings_hint(ui,if self.settings.weather_view==1 {
+                "目前顯示時光版：島上天氣圖標、快捷入口與天氣設定都會打開時光島。基本版的天氣頁仍在，改回這裡就能切回。"
+            } else {
+                "目前顯示基本版（預設）：天氣入口打開天氣頁。切到時光版後，入口改開時光島，雨雪皮膚與時光島設定也在那邊。"
+            });
+        });
         // 當前天氣放在最上面；所選來源還沒應用時不顯示，避免把預設源的數據混進和風草稿。
         let applied=self.weather_source.displayed==self.weather_source.selected;
         if applied {

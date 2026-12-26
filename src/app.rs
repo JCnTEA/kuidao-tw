@@ -1970,7 +1970,9 @@ impl App {
         let calendar = page==CALENDAR_PAGE;
         if calendar {self.mail_view=1;}
         else if page==MAIL_PAGE {self.mail_view=0;}
-        let page=if calendar {MAIL_PAGE} else {page};
+        let mut page=if calendar {MAIL_PAGE} else {page};
+        // 天氣入口選了時光版：所有打開天氣頁的地方都改落時光島，不用各自改一遍。
+        if page==WEATHER_PAGE && self.settings.weather_view==1 && self.module_on(TIME_ISLAND_PAGE) {page=TIME_ISLAND_PAGE;}
         if calendar && !self.module_on(CALENDAR_PAGE) {
             self.open_page_settings(CALENDAR_PAGE);
             return;

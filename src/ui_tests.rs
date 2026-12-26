@@ -460,6 +460,19 @@ fn weather_hidden_page_opens_its_settings_without_panicking(){
 }
 
 #[test]
+fn weather_entry_opens_time_island_once_time_view_is_selected(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    // 預設基本版：天氣入口照舊打開天氣頁。
+    h.app.settings.weather_view=0;h.app.show_page(crate::app::WEATHER_PAGE);
+    assert_eq!(h.app.page,crate::app::WEATHER_PAGE);
+    // 切成時光版：同一個入口改落時光島，設定頁仍留在天氣分頁。
+    h.app.settings.weather_view=1;h.app.set_page_visible(crate::app::TIME_ISLAND_PAGE,true);
+    h.app.show_page(crate::app::WEATHER_PAGE);
+    assert_eq!(h.app.page,crate::app::TIME_ISLAND_PAGE);
+    h.app.settings.save();
+}
+
+#[test]
 fn weather_settings_maps_to_the_module_switch(){
     assert_eq!(crate::extras::settings_tab_module(12),Some(8));
 }
