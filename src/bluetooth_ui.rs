@@ -474,7 +474,11 @@ impl App {
                 let left=x+i as f32*67.0;
                 c.centered_text(left,88.0,label,10.5,W::Regular,theme::DIM,H::Left);
                 let Some(reading)=reading.as_ref().filter(|r|now.saturating_duration_since(r.observed)<=crate::bt::FRESH_FOR) else {
-                    c.centered_text(left,111.0,"未讀到",12.0,W::Semibold,theme::DIM,H::Left);
+                    // 現值過期仍保留最後一次讀數，讓使用者知道大約剩多少，而不是一片空白。
+                    match reading.as_ref() {
+                        Some(old)=>c.centered_text(left,111.0,&format!("上次 {}%",old.percent),11.5,W::Semibold,theme::DIM,H::Left),
+                        None=>c.centered_text(left,111.0,"未讀到",12.0,W::Semibold,theme::DIM,H::Left),
+                    }
                     continue;
                 };
                 if latest.is_none_or(|previous|reading.observed>previous.observed) {latest=Some(reading);}
