@@ -22,7 +22,7 @@ fn time_island_agenda_merges_overlaps_all_day_and_unscheduled_tasks() {
     let mut app = app(&egui::Context::default());
     let day = Local.with_ymd_and_hms(2026, 10, 28, 0, 0, 0).single().unwrap().timestamp();
     let now = day + 9 * 3600;
-    let event = |title: &str, hour: i64, end: Option<i64>| crate::mail::Meeting {join:None,
+    let event = |title: &str, hour: i64, end: Option<i64>| crate::mail::Meeting {
         title: title.into(),
         uid: title.into(),
         start: day + hour * 3600,
@@ -73,7 +73,7 @@ fn time_island_agenda_demo_paginates_returns_and_cannot_open_real_sources() {
     let at = 3 * 3600;
     assert!(agenda.count() > ROWS && agenda.ordered(at).all(|p| p.title != "仅在本机" && p.target().is_none()));
     assert_eq!(agenda.plans.iter().filter(|p| p.start == at).count(), 2);
-    assert_eq!(agenda.hours[4].code, Some(80));
+    assert_eq!(agenda.hours[4].code, 80);
 
     let mut active = None;
     let mut click = |x, y| {
