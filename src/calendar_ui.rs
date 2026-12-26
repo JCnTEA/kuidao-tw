@@ -342,7 +342,8 @@ impl App {
         let month=calendar::month_start(day);
         let next=day.succ_opt().map(calendar::month_start).filter(|&m|m!=month);
         let entries=self.calendar_sources(month).chain(next.into_iter().flat_map(|m|self.calendar_sources(m)));
-        merge_entries(entries.filter(|(e,_)| e.start<=end && (e.start>=start || e.end.is_some_and(|t|t>start) || e.all_day && occurs_on(e,day))))
+        let day_start=chrono::Local.from_local_datetime(&day.and_hms_opt(0,0,0).unwrap()).single().map_or(start,|t|t.timestamp());
+        merge_entries(entries.filter(|(e,_)| e.start<=end && (e.start>=start || e.end.is_some_and(|t|t>start) || e.all_day && e.start>=day_start && e.start<day_start+86400)))
     }
 
     pub(crate) fn calendar_entries(&self, day:NaiveDate)->Vec<Entry<'_>> {
