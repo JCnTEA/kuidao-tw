@@ -7910,7 +7910,8 @@ fn page_management_resident_switches_follow_their_modules(){
 
     // 逐項使用頁面管理的開關，檢查退出當前頁面、儲存以及重新進入。
     for (page,name) in PAGE_NAMES.iter().enumerate() {
-        if page==crate::app::CALENDAR_PAGE {continue;}
+        // 行程併進信箱頁、時光島併進天氣頁：兩者不再在頁面管理裡單獨列出。
+        if page==crate::app::CALENDAR_PAGE||page==crate::app::TIME_ISLAND_PAGE {continue;}
         h.app.show_page(page);
         draw_page_management(&mut h,vec![]);
         let point=switch(&h,name,true).0.center();

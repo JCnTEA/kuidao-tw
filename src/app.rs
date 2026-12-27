@@ -2076,9 +2076,6 @@ impl App {
         if !visible && self.settings.visible_pages.iter().filter(|enabled|**enabled).count()==1
             && self.settings.visible_pages[page] { return; }
         self.settings.visible_pages[page]=visible;
-        // 天氣與時光島是同一個功能的兩個版本：開關任一邊，另一邊跟著動。
-        if page==WEATHER_PAGE {self.settings.visible_pages[TIME_ISLAND_PAGE]=visible;}
-        else if page==TIME_ISLAND_PAGE {self.settings.visible_pages[WEATHER_PAGE]=visible;}
         #[cfg(feature="sdk-js")]
         if !visible {
             match page {
