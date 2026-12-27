@@ -45,6 +45,10 @@ pub const POWER_PAGE: usize = 12;
 pub const TIMER_PAGE: usize = 13;
 /// 時光島：時間、逐小時天氣與接下來的事，合在同一頁。
 pub const TIME_ISLAND_PAGE: usize = 14;
+/// 即時警報頁：地震速報、氣象水文、停班停課與演習。
+pub const ALERT_PAGE: usize = 15;
+/// 警報頁：地震卡＋三筆清單。
+pub(crate) const ALERT_H: f32 = 236.0;
 pub(crate) const WEATHER_H: f32 = 232.0;
 pub(crate) const CALENDAR_H: f32 = 216.0;
 pub(crate) const GAME_H: f32 = 204.0;
@@ -91,12 +95,12 @@ fn pill_shadow(painter:&egui::Painter,rect:Rect,radius:f32,strength:f32){
         painter.rect_filled(r,radius+grow*0.8,Color32::from_black_alpha((255.0*a*strength) as u8));
     }
 }
-pub(crate) const PAGE_NAMES: [&str; 15] = ["音樂", "專注", "健康", "置物架", "待辦", "信箱與行程", "AI 額度", "行程", "天氣", "系統性能", "無線裝置", "遊戲", "電量", "計時器", "時光島"];
+pub(crate) const PAGE_NAMES: [&str; 16] = ["音樂", "專注", "健康", "置物架", "待辦", "信箱與行程", "AI 額度", "行程", "天氣", "系統性能", "無線裝置", "遊戲", "電量", "計時器", "時光島", "警報"];
 pub(crate) const PAGE_SHORTCUT_KEYS: [&str; PAGE_NAMES.len()] = [
     "music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather",
-    "performance", "wireless", "games", "power", "timer", "timeisland",
+    "performance", "wireless", "games", "power", "timer", "timeisland", "alerts",
 ];
-pub(crate) const PAGE_SETTINGS_TABS: [usize; 15] = [1,2,3,5,4,7,11,8,12,15,crate::extras::SETTINGS_TAB_WIRELESS,crate::extras::SETTINGS_TAB_PAGES,crate::extras::SETTINGS_TAB_PAGES,2,crate::extras::SETTINGS_TAB_TIME_ISLAND];
+pub(crate) const PAGE_SETTINGS_TABS: [usize; 16] = [1,2,3,5,4,7,11,8,12,15,crate::extras::SETTINGS_TAB_WIRELESS,crate::extras::SETTINGS_TAB_PAGES,crate::extras::SETTINGS_TAB_PAGES,2,crate::extras::SETTINGS_TAB_TIME_ISLAND,crate::extras::SETTINGS_TAB_PAGES];
 
 // ---------- 動效參數 ----------
 /// 懸停意圖緩衝：光標停留這麼久才真正展開（期間藥丸輕微脹大作為反饋），防誤觸。
@@ -1021,6 +1025,10 @@ pub struct App {
     pub(crate) pomo: Pomo,
     /// 計時器（碼錶／倒數／日期），原生模組。
     pub(crate) timer: crate::timer::Timer,
+    /// 即時警報（地震速報／氣象水文／停班停課／演習）。
+    pub(crate) alert_state: crate::alerts::State,
+    pub(crate) alert_rx: Option<std::sync::mpsc::Receiver<(Vec<crate::alerts::Alert>, String)>>,
+    pub(crate) alert_last_poll: Option<std::time::Instant>,
     pub(crate) settings_editing: bool,
     pub(crate) ring_shown: Spring,
     pub(crate) reset_spin: Spring,
@@ -1190,6 +1198,8 @@ impl App {
         let initial_page=settings.page_order.iter().copied().filter(|page|*page!=CALENDAR_PAGE).find(|page|settings.visible_pages[*page]).unwrap_or(0);
         let weather_source=crate::weather_source_ui::State::load();
         let mut weather=crate::weather::State::load(&settings.weather_city,settings.weather_position.as_ref());
+        let mut alerts=crate::alerts::State::load();
+        if let Some(pos)=settings.weather_position.as_ref() {alerts.home=Some((pos.lat,pos.lon));}
         if weather_source.displayed==crate::weather_source_ui::Provider::Qweather {weather.snapshot=weather_source.runtime.snapshot();}
         #[allow(unused_mut)]
         let mut app = Self {
@@ -1287,7 +1297,11 @@ impl App {
                 #[cfg(feature="sdk-js")]
                 configured_minutes: (focus_seconds/60.0).round() as u32,
             },
-            timer: crate::timer::Timer::load(), settings_editing:false,
+            timer: crate::timer::Timer::load(),
+            alert_state: alerts,
+            alert_rx: None,
+            alert_last_poll: None,
+            settings_editing:false,
             ring_shown: Spring::new(1.0, 160.0, 0.95),
             reset_spin: Spring::new(0.0, 160.0, 0.82),
             adding: false,
@@ -2569,7 +2583,7 @@ impl App {
             }
             if self.page==TODO_PAGE && self.plugins.has_card(){return PH+46.0;}
         }
-        if self.page==PERFORMANCE_PAGE {crate::performance_ui::PAGE_H}else if self.page==BLUETOOTH_PAGE {194.0}else if self.page==GAME_PAGE {GAME_H}else if self.page==POWER_PAGE {POWER_H}else if self.page==MAIL_PAGE && self.mail_view==1 {CALENDAR_H}else if self.page==WEATHER_PAGE {WEATHER_H}else if self.page==TIME_ISLAND_PAGE {crate::time_island::PAGE_H}else if self.page==6{176.0}else if self.page==5&&self.mail.open_uid.is_some(){236.0}else{PH}
+        if self.page==PERFORMANCE_PAGE {crate::performance_ui::PAGE_H}else if self.page==BLUETOOTH_PAGE {194.0}else if self.page==GAME_PAGE {GAME_H}else if self.page==POWER_PAGE {POWER_H}else if self.page==MAIL_PAGE && self.mail_view==1 {CALENDAR_H}else if self.page==WEATHER_PAGE {WEATHER_H}else if self.page==TIME_ISLAND_PAGE {crate::time_island::PAGE_H}else if self.page==ALERT_PAGE {ALERT_H}else if self.page==6{176.0}else if self.page==5&&self.mail.open_uid.is_some(){236.0}else{PH}
     }
 
     // ---------------------------------------------------------------
@@ -2596,6 +2610,7 @@ impl App {
         self.fullscreen_hidden=env.fullscreen_hidden;
         self.quota_tick();
         self.weather_tick();
+        self.alerts_tick(&ctx);
         self.current_hour=env.hour();
         self.system_idle=env.idle_seconds;
         self.dt = dt;
@@ -4625,6 +4640,7 @@ impl App {
             POWER_PAGE => ("電量", "裝置", theme::GREEN),
             TIMER_PAGE => ("計時", "器", theme::CYAN),
             TIME_ISLAND_PAGE => ("時光", "島", theme::CYAN),
+            ALERT_PAGE => ("即時", "警報", theme::RED_TOP),
             _ => ("島仔", "設定", theme::WHITE),
         };
         let wa = c.text(15.0, base, a, size::TITLE, W::Bold, theme::WHITE, H::Left);
@@ -4814,6 +4830,7 @@ impl App {
             POWER_PAGE => self.page_power(c, env),
             TIMER_PAGE => self.page_timer(c, header, env),
             TIME_ISLAND_PAGE => self.page_time_island(c, header, env, cmds),
+            ALERT_PAGE => self.page_alerts(c, header, env),
             CALENDAR_PAGE => self.page_calendar(c,header,env),
             _ => self.page_settings(c),
         }
@@ -5311,6 +5328,50 @@ impl App {
             }
             self.cancel_edit();
             if added {self.open_task_reminder(0);}
+        }
+    }
+}
+
+impl App {
+    /// 每幀呼叫：有需要就在背景抓一次警報，回來後併入並推播。
+    fn alerts_tick(&mut self, ctx: &egui::Context) {
+        let enabled = self.alert_state.enabled && self.settings.visible_pages[ALERT_PAGE];
+        let now = chrono::Utc::now().timestamp() as f64;
+        if !enabled {
+            self.alert_rx = None;
+        } else if let Some(rx) = self.alert_rx.take() {
+            match rx.try_recv() {
+                Ok((items, error)) => {
+                    if error.is_empty() {
+                        let home = self.alert_state.home();
+                        let fresh = self.alert_state.accept(items, now);
+                        for a in fresh.iter().take(3) {
+                            self.alert(a.kind.label().to_string(), a.line(home, now), ALERT_PAGE, true);
+                        }
+                        self.alert_state.save();
+                    } else {
+                        self.alert_state.error = Some(error);
+                    }
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => self.alert_rx = Some(rx),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
+            }
+        }
+        let due = self.alert_last_poll.map(|t| t.elapsed().as_secs_f64() >= crate::alerts::POLL_SECS).unwrap_or(true);
+        if enabled && self.alert_rx.is_none() && due && !cfg!(test) {
+            self.alert_last_poll = Some(std::time::Instant::now());
+            let (tx, rx) = std::sync::mpsc::channel();
+            self.alert_rx = Some(rx);
+            std::thread::spawn(move || {
+                let (items, error) = match crate::alerts::fetch_all() {
+                    Ok(items) => (items, String::new()),
+                    Err(error) => (Vec::new(), error),
+                };
+                let _ = tx.send((items, error));
+            });
+        }
+        if self.page == ALERT_PAGE && self.alert_rx.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(500));
         }
     }
 }
