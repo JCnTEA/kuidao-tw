@@ -424,6 +424,59 @@ fn notice_icon(c: &Card, x: f32, y: f32, a: &Alert) {
 }
 
 impl App {
+    /// 時光島設定：關聯功能三列＋快捷入口。內容併進「天氣」分頁，指到這裡的舊入口也走同一份。
+    pub(crate) fn time_island_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+
+                        use crate::app::{CALENDAR_PAGE,TIME_ISLAND_PAGE,TODO_PAGE,WEATHER_PAGE};
+                        let on=self.settings_feature_header(ui,TIME_ISLAND_PAGE,"拖動時間軸，查看天氣與安排",|_,_|{});
+                        settings_label(ui,"關聯功能");
+                        ui.add_enabled_ui(on,|ui|settings_card(ui,|ui|{
+                            for (page,description) in [
+                                (WEATHER_PAGE,"顯示逐小時預報，關閉後仍有晝夜風景"),
+                                (CALENDAR_PAGE,"查看未來 24 小時的日程，含全天安排"),
+                                (TODO_PAGE,"查看未完成的待辦，含未設提醒的事項"),
+                            ] {
+                                if page!=WEATHER_PAGE {settings_separator(ui);}
+                                ui.horizontal(|ui|{
+                                    let text_width=(ui.available_width()-150.0).max(120.0);
+                                    ui.vertical(|ui|{
+                                        ui.set_width(text_width);
+                                        ui.spacing_mut().item_spacing.y=2.0;
+                                        ui.label(egui::RichText::new(self.navigation_page_name(page)).size(13.0).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
+                                        ui.label(egui::RichText::new(description).size(11.5).color(settings_color(ctx,Color32::from_gray(160),Color32::from_gray(90))));
+                                    });
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
+                                        if ui.button("設定 ›").clicked(){self.settings_tab=crate::app::PAGE_SETTINGS_TABS[page];}
+                                        settings_state_chip(ui,self.module_on(page));
+                                    });
+                                });
+                            }
+                            settings_hint(ui,"有多項安排時，點擊島上的日程或待辦可展開列表。");
+                            settings_separator(ui);
+                            let mut shortcut=self.settings.time_island_shortcut;
+                            let hidden="隱藏";
+                            let selected=match shortcut {
+                                Some(page) if !self.module_on(page)=>format!("{}（已關閉）",self.navigation_page_name(page)),
+                                Some(page)=>self.navigation_page_name(page).to_owned(),
+                                None=>hidden.to_owned(),
+                            };
+                            settings_control_row(ui, "快捷入口", SETTINGS_LABEL_W, |ui|{
+                                egui::ComboBox::from_id_salt("time-island-shortcut").width(170.0).selected_text(selected).show_ui(ui,|ui|{
+                                    ui.selectable_value(&mut shortcut,None,hidden);
+                                    let pages:Vec<usize>=self.settings.page_order.iter().copied()
+                                        .filter(|&page|page!=TIME_ISLAND_PAGE&&page!=crate::app::TODO_PAGE&&self.module_on(page)).collect();
+                                    for page in pages {
+                                        ui.selectable_value(&mut shortcut,Some(page),self.navigation_page_name(page));
+                                    }
+                                }).response
+                            });
+                            settings_hint(ui,"選擇時光島底部的快捷入口。所選頁面關閉後，入口自動隱藏。");
+                            self.settings.time_island_shortcut=shortcut;
+                        }));
+    }
+}
+
+impl App {
     pub(crate) fn health_badges(&self) -> Vec<HealthReminder> {
         if self.fullscreen_hidden || !self.module_on(crate::app::WATER_PAGE) {
             return Vec::new();
@@ -4139,9 +4192,9 @@ pub(crate) const SETTINGS_TAB_PLUGIN_DETAIL: usize = 20;
 /// 側欄：一項就是一頁，不再有頁內子標籤。專注與健康（2、3）、待辦與置物（4、5）各合成一頁；
 /// 插件和關於固定在左下角，上方一條細線和功能頁分開。
 /// 第四列是這一項之前的分組標題。
-const SETTINGS_GROUPS: [(&str,usize,usize,&str);17 + cfg!(feature="sdk-js") as usize] = [
+const SETTINGS_GROUPS: [(&str,usize,usize,&str);16 + cfg!(feature="sdk-js") as usize] = [
     ("通用",0,0,"島仔"), ("外觀",SETTINGS_TAB_APPEARANCE,SETTINGS_TAB_APPEARANCE,""), ("位置",SETTINGS_TAB_POSITION,SETTINGS_TAB_POSITION,""), ("頁面管理",SETTINGS_TAB_PAGES,SETTINGS_TAB_PAGES,""),
-    ("天氣",12,12,"功能"), ("時光島",SETTINGS_TAB_TIME_ISLAND,SETTINGS_TAB_TIME_ISLAND,""), ("音樂",1,1,""), ("行程",8,8,""), ("待辦與置物",4,5,""), ("專注與健康",2,3,""), ("訊息提醒",6,6,""), ("信箱",7,7,""), ("AI 額度",11,11,""), ("系統性能",15,15,""), ("無線裝置",SETTINGS_TAB_WIRELESS,SETTINGS_TAB_WIRELESS,""),
+    ("天氣",12,12,"功能"), ("音樂",1,1,""), ("行程",8,8,""), ("待辦與置物",4,5,""), ("專注與健康",2,3,""), ("訊息提醒",6,6,""), ("信箱",7,7,""), ("AI 額度",11,11,""), ("系統性能",15,15,""), ("無線裝置",SETTINGS_TAB_WIRELESS,SETTINGS_TAB_WIRELESS,""),
     ("贊助",SETTINGS_TAB_SUPPORT,SETTINGS_TAB_SUPPORT,""),
     ("關於",9,9,""),
     #[cfg(feature="sdk-js")] ("插件",SETTINGS_TAB_PLUGINS,SETTINGS_TAB_PLUGINS,""),
@@ -4566,57 +4619,15 @@ impl App {
                         ){self.apply_settings_navigation(route);}
                     }
                     SETTINGS_TAB_TIME_ISLAND=>{
-                        use crate::app::{CALENDAR_PAGE,TIME_ISLAND_PAGE,TODO_PAGE,WEATHER_PAGE};
-                        let on=self.settings_feature_header(ui,TIME_ISLAND_PAGE,"拖動時間軸，查看天氣與安排",|_,_|{});
-                        settings_label(ui,"關聯功能");
-                        ui.add_enabled_ui(on,|ui|settings_card(ui,|ui|{
-                            for (page,description) in [
-                                (WEATHER_PAGE,"顯示逐小時預報，關閉後仍有晝夜風景"),
-                                (CALENDAR_PAGE,"查看未來 24 小時的日程，含全天安排"),
-                                (TODO_PAGE,"查看未完成的待辦，含未設提醒的事項"),
-                            ] {
-                                if page!=WEATHER_PAGE {settings_separator(ui);}
-                                ui.horizontal(|ui|{
-                                    let text_width=(ui.available_width()-150.0).max(120.0);
-                                    ui.vertical(|ui|{
-                                        ui.set_width(text_width);
-                                        ui.spacing_mut().item_spacing.y=2.0;
-                                        ui.label(egui::RichText::new(self.navigation_page_name(page)).size(13.0).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
-                                        ui.label(egui::RichText::new(description).size(11.5).color(settings_color(ctx,Color32::from_gray(160),Color32::from_gray(90))));
-                                    });
-                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                                        if ui.button("設定 ›").clicked(){self.settings_tab=crate::app::PAGE_SETTINGS_TABS[page];}
-                                        settings_state_chip(ui,self.module_on(page));
-                                    });
-                                });
-                            }
-                            settings_hint(ui,"有多項安排時，點擊島上的日程或待辦可展開列表。");
-                            settings_separator(ui);
-                            let mut shortcut=self.settings.time_island_shortcut;
-                            let hidden="隱藏";
-                            let selected=match shortcut {
-                                Some(page) if !self.module_on(page)=>format!("{}（已關閉）",self.navigation_page_name(page)),
-                                Some(page)=>self.navigation_page_name(page).to_owned(),
-                                None=>hidden.to_owned(),
-                            };
-                            settings_control_row(ui, "快捷入口", SETTINGS_LABEL_W, |ui|{
-                                egui::ComboBox::from_id_salt("time-island-shortcut").width(170.0).selected_text(selected).show_ui(ui,|ui|{
-                                    ui.selectable_value(&mut shortcut,None,hidden);
-                                    let pages:Vec<usize>=self.settings.page_order.iter().copied()
-                                        .filter(|&page|page!=TIME_ISLAND_PAGE&&page!=crate::app::TODO_PAGE&&self.module_on(page)).collect();
-                                    for page in pages {
-                                        ui.selectable_value(&mut shortcut,Some(page),self.navigation_page_name(page));
-                                    }
-                                }).response
-                            });
-                            settings_hint(ui,"選擇時光島底部的快捷入口。所選頁面關閉後，入口自動隱藏。");
-                            self.settings.time_island_shortcut=shortcut;
-                        }));
+                        self.time_island_settings(ui,ctx);
                     }
                     12=>{
-                        let on=self.settings_feature_header(ui,crate::app::WEATHER_PAGE,"當地天氣與七日預報",|_,_|{});
+                        let on=self.settings_feature_header(ui,crate::app::WEATHER_PAGE,if self.settings.weather_view==1 {"時光版：可拖時間軸、天氣與當下安排"} else {"當地天氣與七日預報"},|_,_|{});
                         ui.add_space(4.0);
                         ui.add_enabled_ui(on,|ui|self.weather_settings(ui));
+                        // 時光島設定併進天氣分頁：同一個功能只有一頁設定，不再另外開分頁。
+                        ui.add_space(12.0);
+                        self.time_island_settings(ui,ctx);
                     }
                     11=>{
                         let on=self.settings_feature_header(ui,crate::app::QUOTA_PAGE,"每 3 分鐘自動更新剩餘額度",|_,_|{});
@@ -4665,8 +4676,8 @@ impl App {
                             let mut jump=None;
                             let row_w=ui.available_width();
                             for (index,page) in self.settings.page_order.into_iter().enumerate() {
-                                // 行程已併進信箱與行程頁，不再單獨列出。
-                                if page==crate::app::CALENDAR_PAGE {continue;}
+                                // 行程已併進信箱與行程頁；時光島是天氣的另一個版本，都不再單獨列出。
+                                if page==crate::app::CALENDAR_PAGE||page==crate::app::TIME_ISLAND_PAGE {continue;}
                                 if index>0 {ui.separator();}
                                 let mut visible=self.settings.visible_pages[page];
                                 let can_change=!visible || self.settings.visible_pages.iter().filter(|enabled|**enabled).count()>1;

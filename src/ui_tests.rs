@@ -11840,7 +11840,7 @@ mod plugin_status_ui_tests;
 #[test]
 fn time_island_page_has_its_own_settings_tab() {
     assert_eq!(crate::app::PAGE_NAMES[crate::app::TIME_ISLAND_PAGE], "時光島");
-    assert_eq!(crate::app::PAGE_SETTINGS_TABS[crate::app::TIME_ISLAND_PAGE], crate::extras::SETTINGS_TAB_TIME_ISLAND);
-    assert_eq!(crate::extras::settings_tab_module(crate::extras::SETTINGS_TAB_TIME_ISLAND),Some(crate::app::TIME_ISLAND_PAGE));
+    assert_eq!(crate::app::PAGE_SETTINGS_TABS[crate::app::TIME_ISLAND_PAGE], 12);
+    assert_eq!(crate::extras::settings_tab_module(12),Some(crate::app::WEATHER_PAGE));
     assert_eq!(crate::time_island::PAGE_H, 268.0);
 }

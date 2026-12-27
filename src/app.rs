@@ -96,7 +96,7 @@ pub(crate) const PAGE_SHORTCUT_KEYS: [&str; PAGE_NAMES.len()] = [
     "music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather",
     "performance", "wireless", "games", "power", "timer", "timeisland",
 ];
-pub(crate) const PAGE_SETTINGS_TABS: [usize; 15] = [1,2,3,5,4,7,11,8,12,15,crate::extras::SETTINGS_TAB_WIRELESS,crate::extras::SETTINGS_TAB_PAGES,crate::extras::SETTINGS_TAB_PAGES,2,crate::extras::SETTINGS_TAB_TIME_ISLAND];
+pub(crate) const PAGE_SETTINGS_TABS: [usize; 15] = [1,2,3,5,4,7,11,8,12,15,crate::extras::SETTINGS_TAB_WIRELESS,crate::extras::SETTINGS_TAB_PAGES,crate::extras::SETTINGS_TAB_PAGES,2,12];
 
 // ---------- 動效參數 ----------
 /// 懸停意圖緩衝：光標停留這麼久才真正展開（期間藥丸輕微脹大作為反饋），防誤觸。
@@ -2076,6 +2076,9 @@ impl App {
         if !visible && self.settings.visible_pages.iter().filter(|enabled|**enabled).count()==1
             && self.settings.visible_pages[page] { return; }
         self.settings.visible_pages[page]=visible;
+        // 天氣與時光島是同一個功能的兩個版本：開關任一邊，另一邊跟著動。
+        if page==WEATHER_PAGE {self.settings.visible_pages[TIME_ISLAND_PAGE]=visible;}
+        else if page==TIME_ISLAND_PAGE {self.settings.visible_pages[WEATHER_PAGE]=visible;}
         #[cfg(feature="sdk-js")]
         if !visible {
             match page {
