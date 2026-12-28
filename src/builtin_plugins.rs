@@ -52,10 +52,24 @@ mod tests {
         fs::create_dir_all(&plugin_dir).unwrap();
         fs::write(
             plugin_dir.join("plugin.json"),
-            r#"{"id":"tw.kuidao.countdown","name":"倒數計時器","version":"2.1.1","description":"計時","entry":"main.js"}"#,
+            // 清單格式與 assets/builtin-plugins/countdown/plugin.json 一致：Manifest 是
+            // deny_unknown_fields，缺 api／owner 等必填欄位會在 install 時就解析失敗。
+            r#"{"id":"tw.kuidao.countdown","name":"倒數計時器","author":"島仔","version":"2.1.1","api":1,"runtime":"js","entry":"main.js","owner":"status","capabilities":["status.page","timer"],"dataVersion":1,"permissions":{},"refreshSeconds":3600,"settings":[],"cover":"cover.png"}"#,
         )
         .unwrap();
         fs::write(plugin_dir.join("main.js"), "function setup(){}").unwrap();
+        // install 會要求清單聲明的封面真的存在，這裡放一張 1x1 的 PNG。
+        fs::write(
+            plugin_dir.join("cover.png"),
+            [
+                0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+                0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
+                0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78,
+                0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+                0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+            ],
+        )
+        .unwrap();
         let mut plugins = LocalPlugins::open(root.join("local-plugins"));
         plugins.install(&plugin_dir.join("plugin.json")).unwrap();
         assert!(plugins.is_installed(COUNTDOWN_ID));
