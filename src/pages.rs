@@ -519,14 +519,14 @@ impl App {
         }
         // 模式切換：碼錶／倒數／日期。
         for (index, mode) in Mode::ALL.iter().enumerate() {
-            let x = 150.0 + index as f32 * 58.0;
+            let x = 120.0 + index as f32 * 56.0;
             let selected = self.timer.mode == *mode;
             let (response, button) = capsule(
                 c,
                 x,
-                8.0,
-                54.0,
-                21.0,
+                34.0,
+                52.0,
+                18.0,
                 match index {
                     0 => "timer-mode-0",
                     1 => "timer-mode-1",
@@ -536,8 +536,8 @@ impl App {
                 theme::BTN_HOVER,
             );
             button.text(
-                x + 27.0,
-                22.5,
+                x + 26.0,
+                43.0,
                 mode.label(),
                 10.0,
                 W::Semibold,
