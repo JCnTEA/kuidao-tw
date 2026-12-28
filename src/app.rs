@@ -1973,6 +1973,8 @@ impl App {
         let mut page=if calendar {MAIL_PAGE} else {page};
         // 天氣入口選了時光版：所有打開天氣頁的地方都改落時光島，不用各自改一遍。
         if page==WEATHER_PAGE && self.settings.weather_view==1 && self.module_on(TIME_ISLAND_PAGE) {page=TIME_ISLAND_PAGE;}
+        // 反向同理：基本版不給時光島，免得兩個版本同時露臉。
+        else if page==TIME_ISLAND_PAGE && self.settings.weather_view==0 {page=WEATHER_PAGE;}
         if calendar && !self.module_on(CALENDAR_PAGE) {
             self.open_page_settings(CALENDAR_PAGE);
             return;
@@ -2172,9 +2174,21 @@ impl App {
         { false }
     }
 
+    /// 天氣與時光島是同一個功能的兩個版本，同一時間只會出現其中一個。
+    pub(crate) fn weather_view_page(&self) -> usize {
+        if self.settings.weather_view==1 {TIME_ISLAND_PAGE} else {WEATHER_PAGE}
+    }
+
+    /// 測試用：導覽頁面清單（天氣與時光島只會出現其中一個）。
+    #[cfg(test)]
+    pub(crate) fn navigation_pages_for_test(&self) -> impl Iterator<Item=usize> + '_ {self.navigation_pages()}
+
     fn navigation_pages(&self) -> impl Iterator<Item=usize> + '_ {
+        let view=self.weather_view_page();
         self.settings.page_order.iter().copied()
             .filter(|page|*page!=CALENDAR_PAGE)
+            .filter(move |page|*page!=TIME_ISLAND_PAGE||view==TIME_ISLAND_PAGE)
+            .filter(move |page|*page!=WEATHER_PAGE||view==WEATHER_PAGE)
             .filter(|page|self.settings.visible_pages[*page])
             .chain(PAGE_NAMES.len()..PAGE_NAMES.len()+self.status_page_count())
     }

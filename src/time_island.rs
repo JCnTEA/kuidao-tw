@@ -53,11 +53,14 @@ fn clock_hours(now: i64, forecast: &[weather::Hour]) -> Vec<weather::Hour> {
                 || local_time(at).hour(),
                 |h| (h.clock_hour() as i64 + (at - h.at) / 3600).rem_euclid(24) as u32,
             );
+            // 預報只給到當天稍晚時，缺的格子沿用最近一小時的實測值，不要留下 0 度、晴天這種假資料。
+            let near = forecast.iter().min_by_key(|h| (h.at - at).abs()).map(|h| (h.temp, h.code, h.rain));
+            let (temp, code, rain) = near.unwrap_or((0.0, 0, 0));
             weather::Hour {
                 at,
-                temp: 0.0,
-                code: 0,
-                rain: 0,
+                temp,
+                code,
+                rain,
             }
         })
         .collect()

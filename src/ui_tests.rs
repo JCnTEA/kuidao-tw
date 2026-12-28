@@ -473,6 +473,20 @@ fn weather_entry_opens_time_island_once_time_view_is_selected(){
 }
 
 #[test]
+fn weather_and_time_island_never_show_up_together(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    let pages=|app:&crate::app::App|->Vec<usize>{app.navigation_pages_for_test().collect()};
+    h.app.settings.weather_view=0;
+    let list=pages(&h.app);
+    assert!(list.contains(&crate::app::WEATHER_PAGE));
+    assert!(!list.contains(&crate::app::TIME_ISLAND_PAGE));
+    h.app.settings.weather_view=1;
+    let list=pages(&h.app);
+    assert!(list.contains(&crate::app::TIME_ISLAND_PAGE));
+    assert!(!list.contains(&crate::app::WEATHER_PAGE));
+}
+
+#[test]
 fn weather_settings_maps_to_the_module_switch(){
     assert_eq!(crate::extras::settings_tab_module(12),Some(8));
 }
