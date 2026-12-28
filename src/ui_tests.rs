@@ -1336,7 +1336,9 @@ fn settings_keep_dark_buttons_when_system_theme_changes() {
 fn expanded_settings_routes_preserve_inline_controls(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
     for (page,tab) in crate::app::PAGE_SETTINGS_TABS.into_iter().enumerate(){
-        let mut h=H::new();h.app.set_page_visible(page,true);h.app.show_page(page);h.hover(H::local(200.0,40.0),1.0);
+        let mut h=H::new();h.app.set_page_visible(page,true);
+        if page==crate::app::TIME_ISLAND_PAGE {h.app.settings.weather_view=1;}
+        h.app.show_page(page);h.hover(H::local(200.0,40.0),1.0);
         h.click(H::local(394.0,18.0));
         assert!(h.app.settings_open,"頁面 {page} 應打開設定窗口");
         assert_eq!(h.app.settings_tab,tab);
@@ -6853,7 +6855,9 @@ fn page_arrows_stay_at_same_position_across_pages_and_docks() {
         let mut h=H::new();
         h.app.settings.dock=dock;
         h.app.settings.visible_pages.fill(true);
-        let pages:Vec<_>=h.app.settings.page_order.iter().copied().filter(|page|*page!=crate::app::CALENDAR_PAGE).collect();
+        // 基本版下時光島不會出現在翻頁序列，跟實際導覽一致。
+        let pages:Vec<_>=h.app.settings.page_order.iter().copied()
+            .filter(|page|*page!=crate::app::CALENDAR_PAGE&&*page!=crate::app::TIME_ISLAND_PAGE).collect();
         h.app.show_page(pages[0]);
         for _ in 0..100 {frame_control_draw(&mut h,None,vec![]);}
 
