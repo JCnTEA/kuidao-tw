@@ -704,6 +704,63 @@ impl App {
         }
     }
 
+    // ================= 警報 =================
+    pub(crate) fn page_alerts(&mut self, c: &Card, _header: &Card, _env: &Env) {
+        let now = chrono::Utc::now().timestamp() as f64;
+        fn hhmm(epoch: f64) -> String {
+            chrono::DateTime::from_timestamp(epoch as i64, 0)
+                .map(|t| t.with_timezone(&chrono::Local).format("%H:%M").to_string())
+                .unwrap_or_default()
+        }
+        let home = self.alert_state.home();
+        let (refresh, inner) = capsule(c, 348.0, 4.0, 58.0, 22.0, "alerts-refresh", theme::BTN, theme::BTN_HOVER);
+        inner.text(377.0, 15.0, "更新", 10.0, W::Semibold, theme::WHITE, H::Center);
+        if refresh.clicked() {
+            self.alert_last_poll = None;
+            self.alert_state.error = None;
+            self.alert_state.fetched = 0.0;
+        }
+        // 地震速報：倒數還在跑時整塊轉紅，過後轉回一般底色。
+        match self.alert_state.latest_quake(now, 3600.0).cloned() {
+            Some(alert) => {
+                let live = alert.quake.as_ref().map(|q| q.countdown(home, now) > -60.0).unwrap_or(false);
+                c.fill(12.0, 26.0, 395.0, 78.0, 14.0, if live { Color32::from_rgb(52, 26, 30) } else { theme::BTN });
+                let (title, detail, extra) = match alert.quake.as_ref() {
+                    Some(q) => (
+                        format!("M{:.1}　{}", q.magnitude, q.place),
+                        crate::alerts::quake_line(q, home, now),
+                        format!("{} 發震 · 深度 {:.0} km · 最大震度 {}", hhmm(q.origin), q.depth_km, q.max_intensity),
+                    ),
+                    None => (alert.title.clone(), alert.line(home, now), self.alert_state.status_text()),
+                };
+                c.text(26.0, 48.0, &c.fit(&title, 15.0, W::Bold, 360.0), 15.0, W::Bold, theme::WHITE, H::Left);
+                c.text(26.0, 70.0, &c.fit(&detail, 11.0, W::Semibold, 360.0), 11.0, W::Semibold, if live { theme::RED } else { theme::GRAY }, H::Left);
+                c.text(26.0, 90.0, &c.fit(&extra, 9.5, W::Regular, 360.0), 9.5, W::Regular, theme::GRAY, H::Left);
+            }
+            None => {
+                c.fill(12.0, 26.0, 395.0, 78.0, 14.0, theme::BTN);
+                c.text(26.0, 52.0, "目前沒有近期地震速報", 12.0, W::Semibold, theme::WHITE, H::Left);
+                let status = format!("{} · 資料來源 NCDR／中央氣象署", self.alert_state.status_text());
+                c.text(26.0, 74.0, &c.fit(&status, 9.5, W::Regular, 360.0), 9.5, W::Regular, theme::GRAY, H::Left);
+            }
+        }
+        // 其他警報：氣象水文、停班停課、演習。
+        let others = self.alert_state.others(3);
+        if others.is_empty() {
+            c.text(26.0, 130.0, "沒有其他生效中的警報", 11.0, W::Regular, theme::GRAY, H::Left);
+        }
+        for (index, alert) in others.iter().enumerate() {
+            let y = 112.0 + index as f32 * 40.0;
+            let (r, g, b) = alert.kind.rgb();
+            let accent = Color32::from_rgb(r, g, b);
+            c.fill(12.0, y, 395.0, 34.0, 10.0, theme::BTN);
+            c.fill(12.0, y + 9.0, 3.0, 16.0, 1.5, accent);
+            c.text(24.0, y + 17.0, alert.kind.label(), 9.0, W::Semibold, accent, H::Left);
+            c.text(72.0, y + 17.0, &c.fit(&alert.title, 10.5, W::Regular, 250.0), 10.5, W::Regular, theme::WHITE, H::Left);
+            c.text(400.0, y + 17.0, &hhmm(alert.sent), 9.0, W::Regular, theme::GRAY, H::Right);
+        }
+    }
+
     fn set_phase(&mut self, ph: Phase) {
         if self.pomo.phase==ph {return;}
         self.pomo.phase = ph;
