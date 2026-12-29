@@ -713,13 +713,6 @@ impl App {
                 .unwrap_or_default()
         }
         let home = self.alert_state.home();
-        let (refresh, inner) = capsule(c, 348.0, 4.0, 58.0, 22.0, "alerts-refresh", theme::BTN, theme::BTN_HOVER);
-        inner.text(377.0, 15.0, "更新", 10.0, W::Semibold, theme::WHITE, H::Center);
-        if refresh.clicked() {
-            self.alert_last_poll = None;
-            self.alert_state.error = None;
-            self.alert_state.fetched = 0.0;
-        }
         // 地震速報：倒數還在跑時整塊轉紅，過後轉回一般底色。
         match self.alert_state.latest_quake(now, 3600.0).cloned() {
             Some(alert) => {
@@ -733,16 +726,25 @@ impl App {
                     ),
                     None => (alert.title.clone(), alert.line(home, now), self.alert_state.status_text()),
                 };
-                c.text(26.0, 48.0, &c.fit(&title, 15.0, W::Bold, 360.0), 15.0, W::Bold, theme::WHITE, H::Left);
-                c.text(26.0, 70.0, &c.fit(&detail, 11.0, W::Semibold, 360.0), 11.0, W::Semibold, if live { theme::RED } else { theme::GRAY }, H::Left);
-                c.text(26.0, 90.0, &c.fit(&extra, 9.5, W::Regular, 360.0), 9.5, W::Regular, theme::GRAY, H::Left);
+                c.text(40.0, 48.0, &c.fit(&title, 15.0, W::Bold, 250.0), 15.0, W::Bold, theme::WHITE, H::Left);
+                c.text(40.0, 70.0, &c.fit(&detail, 11.0, W::Semibold, 340.0), 11.0, W::Semibold, if live { theme::RED } else { theme::GRAY }, H::Left);
+                c.text(40.0, 90.0, &c.fit(&extra, 9.5, W::Regular, 340.0), 9.5, W::Regular, theme::GRAY, H::Left);
             }
             None => {
                 c.fill(12.0, 26.0, 395.0, 78.0, 14.0, theme::BTN);
-                c.text(26.0, 52.0, "目前沒有近期地震速報", 12.0, W::Semibold, theme::WHITE, H::Left);
+                c.text(40.0, 50.0, "目前沒有近期地震速報", 12.0, W::Semibold, theme::WHITE, H::Left);
                 let status = format!("{} · 資料來源 NCDR／中央氣象署", self.alert_state.status_text());
-                c.text(26.0, 74.0, &c.fit(&status, 9.5, W::Regular, 360.0), 9.5, W::Regular, theme::GRAY, H::Left);
+                c.text(40.0, 72.0, &c.fit(&status, 9.5, W::Regular, 340.0), 9.5, W::Regular, theme::GRAY, H::Left);
             }
+        }
+        // 「更新」放在地震卡右上、標題同高：頂欄右邊是固定齒輪，別再跟它搶位置。
+        let waiting = self.alert_rx.is_some();
+        let (refresh, inner) = capsule(c, 300.0, 36.0, 74.0, 20.0, "alerts-refresh", theme::BTN, theme::BTN_HOVER);
+        inner.text(337.0, 46.0, if waiting { "更新中" } else { "更新" }, 9.5, W::Semibold, if waiting { theme::GRAY } else { theme::WHITE }, H::Center);
+        if refresh.on_hover_text("立刻重抓一次災害示警") .clicked() && !waiting {
+            self.alert_last_poll = None;
+            self.alert_state.error = None;
+            self.alert_state.fetched = 0.0;
         }
         // 其他警報：氣象水文、停班停課、演習。
         let others = self.alert_state.others(3);
