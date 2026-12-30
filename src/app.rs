@@ -2109,7 +2109,9 @@ impl App {
             self.clear_module_reminders(page);
         }
         if !self.module_on(self.page) {
-            if let Some(first)=self.settings.page_order.iter().copied().find(|page|self.settings.visible_pages[*page]) { self.go(first,1.0); }
+            // 落點要在導覽清單裡（排除被版本過濾掉的天氣／時光島頁），不然一樣會卡住。
+            let first=self.navigation_pages().next();
+            if let Some(first)=first { self.go(first,1.0); }
         }
     }
 
@@ -2177,6 +2179,21 @@ impl App {
     /// 天氣與時光島是同一個功能的兩個版本，同一時間只會出現其中一個。
     pub(crate) fn weather_view_page(&self) -> usize {
         if self.settings.weather_view==1 {TIME_ISLAND_PAGE} else {WEATHER_PAGE}
+    }
+
+    /// 天氣版本切換後，把當前頁搬到對應版本的那一頁。
+    /// 舊版本頁已經不在導覽清單裡，停在原頁會讓翻頁找不到位置，滾輪和箭頭就整片卡死。
+    pub(crate) fn apply_weather_view(&mut self) {
+        if self.page!=WEATHER_PAGE && self.page!=TIME_ISLAND_PAGE { return; }
+        let target=self.weather_view_page();
+        if self.page==target { return; }
+        if !self.module_on(target) { self.set_page_visible(target,true); }
+        self.go(target,if target>self.page {1.0} else {-1.0});
+        // 目標頁若還是開不起來（例如剛好是唯一被關掉的模組），退到清單上還看得到的一頁。
+        let pages: Vec<usize>=self.navigation_pages().collect();
+        if !pages.contains(&self.page) {
+            if let Some(fallback)=pages.first().copied() { self.go(fallback,1.0); }
+        }
     }
 
     /// 測試用：導覽頁面清單（天氣與時光島只會出現其中一個）。
@@ -2270,7 +2287,12 @@ impl App {
 
     fn navigate_page(&mut self,next:bool) {
         let pages:Vec<_>=self.navigation_pages().collect();
-        let Some(position)=pages.iter().position(|&page|page==self.page) else {return;};
+        // 當前頁不在清單裡（版本切換、模組剛關）：先落到還看得到的一頁，別讓翻頁死鎖。
+        let Some(position)=pages.iter().position(|&page|page==self.page) else {
+            let fallback=if next {pages.first().copied()} else {pages.last().copied()};
+            if let Some(page)=fallback {self.go(page,if next {1.0}else{-1.0});}
+            return;
+        };
         let offset=if next {1} else {pages.len()-1};
         self.go(pages[(position+offset)%pages.len()],if next {1.0}else{-1.0});
     }

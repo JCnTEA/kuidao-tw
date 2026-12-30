@@ -473,6 +473,23 @@ fn weather_entry_opens_time_island_once_time_view_is_selected(){
 }
 
 #[test]
+fn switching_weather_version_moves_current_page_instead_of_stalling(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    // 停在時光版，切回基本版：當前頁要跟著搬到天氣頁，不能在清單裡找不到而卡住翻頁。
+    h.app.settings.weather_view=1;h.app.set_page_visible(crate::app::TIME_ISLAND_PAGE,true);
+    h.app.show_page(crate::app::TIME_ISLAND_PAGE);
+    assert_eq!(h.app.page,crate::app::TIME_ISLAND_PAGE);
+    h.app.settings.weather_view=0;h.app.apply_weather_view();
+    assert_eq!(h.app.page,crate::app::WEATHER_PAGE);
+    assert!(h.app.navigation_pages_for_test().any(|page|page==h.app.page));
+    // 反向：停在基本版，切到時光版，同樣要落在看得到的時光島。
+    h.app.settings.weather_view=1;h.app.apply_weather_view();
+    assert_eq!(h.app.page,crate::app::TIME_ISLAND_PAGE);
+    assert!(h.app.navigation_pages_for_test().any(|page|page==h.app.page));
+    h.app.settings.save();
+}
+
+#[test]
 fn weather_and_time_island_never_show_up_together(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     let pages=|app:&crate::app::App|->Vec<usize>{app.navigation_pages_for_test().collect()};

@@ -1124,9 +1124,14 @@ impl App {
                     if ui.add(button).on_hover_text(detail).clicked() {self.settings.weather_view=value;}
                 }
             });
-            if before!=self.settings.weather_view && self.settings.weather_view==1 && !self.module_on(crate::app::TIME_ISLAND_PAGE) {
-                // 選時光版但時光島還沒開：先把模組打開，選了就能用，不用再去頁面管理找一次。
-                self.set_page_visible(crate::app::TIME_ISLAND_PAGE,true);
+            if before!=self.settings.weather_view {
+                if self.settings.weather_view==1 && !self.module_on(crate::app::TIME_ISLAND_PAGE) {
+                    // 選時光版但時光島還沒開：先把模組打開，選了就能用，不用再去頁面管理找一次。
+                    self.set_page_visible(crate::app::TIME_ISLAND_PAGE,true);
+                }
+                // 島上正停在另一版本的天氣頁時直接換頁；留在舊頁會翻不動（滾輪、箭頭全卡）。
+                self.apply_weather_view();
+                ctx.request_repaint();
             }
             settings_hint(ui,if self.settings.weather_view==1 {
                 "目前顯示時光版：島上天氣圖標、快捷入口與天氣設定都會打開時光島。基本版的天氣頁仍在，改回這裡就能切回。"
