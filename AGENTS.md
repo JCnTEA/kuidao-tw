@@ -48,3 +48,18 @@
 桌面「島仔－當前測試版」只運行 `test/acceptance` 的編譯結果，快捷方式指向測試分支工作樹 `D:\daozai-build\worktrees\acceptance` 裡的 `target/x86_64-pc-windows-msvc/release/daozai.exe`。任何會話都不用自己的分支或 `main` 直接覆蓋測試版。
 
 交付步驟：把改動合進 `test/acceptance`，在該工作樹跑測試，再以 `DAOZAI_TEST_BUILD=1` 編譯 release。交付前核對快捷方式目標和文件哈希；如果島仔正在運行，切換到新程序並核對進程路徑。後續交付沿用同一入口，不另建臨時交付目錄。
+
+# 發佈通道
+
+開發版與正式版永久分開，只靠標籤名稱區隔，兩軌不共用標籤、不互相覆蓋。
+
+| 通道 | 標籤 | 版號 | 狀態 |
+|---|---|---|---|
+| 正式版 | `v<三段>-tw`，如 `v0.8.6-tw` | 三段 `0.8.6` | 一般發佈 |
+| 開發版 | `v<四段>-tw-dev`，如 `v0.8.6.8-tw-dev` | 四段 `0.8.6.8` | prerelease |
+| 開發版固定位址 | `dev-latest` | 跟隨最新開發版 | prerelease，只放安裝檔 |
+
+- 開發版只在 `-tw-dev` 標籤發，正式版只在 `-tw` 標籤發。
+- 開發版資產固定三件：`Kuidao-Dev-v<四段>-tw-windows-x64.zip`、`KuidaoDev-Setup-TW-x64.exe`、`SHA256SUMS.txt`；正式版資產為 `Kuidao-Setup-TW-x64.exe`、`Kuidao-v<三段>-tw-windows-x64.zip`、`SHA256SUMS.txt`。
+- 同一版號只留一筆 release；重跑建置用 `--clobber` 覆蓋既有資產，不要另開第二筆。
+- 程式內更新檢查按這條規則挑選：開發版認 `prerelease` 且標籤以 `-tw-dev` 結尾、資產名完全相符的那筆，正式版認最新的一般發佈。
