@@ -3737,9 +3737,17 @@ impl App {
         self.settings.skin
     }
 
+    /// 目前建置是否為開發版（建置時帶 `KUIDAO_CHANNEL=dev`）；正式版與測試皆為 false。
+    pub(crate) fn is_dev_channel() -> bool {
+        !cfg!(test) && matches!(option_env!("KUIDAO_CHANNEL"), Some("dev"))
+    }
+
     /// 跨年節日窗口：12/31 23:30 起自動換上「跨年煙火」，1/1 00:45 後回到使用者自選皮膚；
-    /// 只覆蓋顯示，設定裡存的皮膚不變。
+    /// 只覆蓋顯示，設定裡存的皮膚不變。開發版可用設定裡的預覽強制看這款皮膚。
     fn holiday_skin(&self)->Option<model::Skin> {
+        if Self::is_dev_channel() && self.settings.holiday_preview != 0 {
+            return Some(model::Skin::NewYear);
+        }
         let now = chrono::Local::now().naive_local();
         let (day, t) = (now.date(), now.time());
         let in_window = match (day.month(), day.day()) {
@@ -3751,7 +3759,15 @@ impl App {
     }
 
     /// 倒數到 1/1 00:00 的剩餘秒數；僅在 12/31 23:30→00:00 之間回傳，其餘時間為 None。
+    /// 開發版倒數預覽用 30 秒循環展示倒數跳動；慶祝預覽不顯示倒數。
     fn holiday_countdown(&self)->Option<u32> {
+        if Self::is_dev_channel() {
+            match self.settings.holiday_preview {
+                1 => return Some(30 - (self.t as u32 % 30)),
+                2 => return None,
+                _ => {}
+            }
+        }
         let now = chrono::Local::now().naive_local();
         let day = now.date();
         if day.month() == 12 && day.day() == 31 {

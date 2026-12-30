@@ -4878,6 +4878,20 @@ impl App {
                                 setting_row(ui,"背景模糊","需開啟系統“透明效果”；關閉後改為煙燻半透明",&mut blur);
                                 self.settings.glass_blur=blur;
                             }
+                            if Self::is_dev_channel() {
+                                settings_separator(ui);
+                                let mut preview=self.settings.holiday_preview;
+                                settings_control_row_right(ui,"跨年預覽",|ui|{
+                                    let selected=match preview {1=>"倒數中（30 秒）",2=>"煙火慶祝",_=>"正常（即時時間）"};
+                                    egui::ComboBox::from_id_salt("holiday-preview").width(170.0).selected_text(selected).show_ui(ui,|ui|{
+                                        for (val,text) in [(0,"正常（即時時間）"),(1,"倒數中（30 秒）"),(2,"煙火慶祝")] {
+                                            ui.selectable_value(&mut preview,val,text);
+                                        }
+                                    });
+                                });
+                                self.settings.holiday_preview=preview;
+                                settings_hint(ui,"只在開發版出現：預覽跨年煙火皮膚與倒數，不影響實際節日自動切入的時間。");
+                            }
                             #[cfg(all(windows,feature="sdk-js",feature="sdk-material"))]
                             {
                                 let active=self.material_active_id.as_deref().filter(|_| self.material_capture_forced);
