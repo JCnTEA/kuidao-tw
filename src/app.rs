@@ -7,6 +7,7 @@ use crate::extras::{Alert, HealthReminder, PetState};
 use crate::anim::{self, lerp, smoothstep, Spring};
 use crate::bar_layout::{self as bar, Layout};
 use crate::calendar;
+use chrono::Datelike;
 use crate::glass;
 use crate::lyrics;
 use crate::mail;
@@ -3017,8 +3018,9 @@ impl App {
             && bar::animations_enabled();
         if animated_surface {
             let brightness=lerp(if inside {1.0} else {0.78},0.64,pc);
+            let countdown = if skin == model::Skin::NewYear { self.holiday_countdown() } else { None };
             crate::animated_skin::draw(&painter, body, radius, (!pill).then_some((dock,flare,flare_h)),
-                skin, if surface_motion {self.t} else {0.0}, brightness, feather);
+                skin, if surface_motion {self.t} else {0.0}, brightness, feather, countdown);
         }
         #[cfg(all(windows, feature = "sdk-material"))]
         let material_layer = env.material_active.then(|| {
@@ -3731,14 +3733,43 @@ impl App {
     pub fn effective_skin(&self)->model::Skin {
         #[cfg(feature="sdk-js")]
         if let Some(skin)=self.plugins.active_skin() {return skin.base;}
+        if let Some(holiday)=self.holiday_skin() { return holiday; }
         self.settings.skin
+    }
+
+    /// 跨年節日窗口：12/31 23:30 起自動換上「跨年煙火」，1/1 00:45 後回到使用者自選皮膚；
+    /// 只覆蓋顯示，設定裡存的皮膚不變。
+    fn holiday_skin(&self)->Option<model::Skin> {
+        let now = chrono::Local::now().naive_local();
+        let (day, t) = (now.date(), now.time());
+        let in_window = match (day.month(), day.day()) {
+            (12, 31) => t >= chrono::NaiveTime::from_hms_opt(23, 30, 0).unwrap(),
+            (1, 1) => t < chrono::NaiveTime::from_hms_opt(0, 45, 0).unwrap(),
+            _ => false,
+        };
+        in_window.then_some(model::Skin::NewYear)
+    }
+
+    /// 倒數到 1/1 00:00 的剩餘秒數；僅在 12/31 23:30→00:00 之間回傳，其餘時間為 None。
+    fn holiday_countdown(&self)->Option<u32> {
+        let now = chrono::Local::now().naive_local();
+        let day = now.date();
+        if day.month() == 12 && day.day() == 31 {
+            let target = chrono::NaiveDate::from_ymd_opt(day.year() + 1, 1, 1)
+                .map(|d| d.and_time(chrono::NaiveTime::from_hms_opt(0, 0, 0).unwrap()));
+            if let Some(target) = target {
+                let secs = (target - now).num_seconds();
+                if secs > 0 && secs <= 1800 { return Some(secs as u32); }
+            }
+        }
+        None
     }
 
     /// 基礎皮膚的換色調色板，也用於獨立設定窗口的預覽。
     pub(crate) fn skin_palette(&self)->Option<crate::skin_paint::Palette> {
         #[cfg(feature="sdk-js")]
         if let Some(skin)=self.plugins.active_skin() {return Some(skin.palette);}
-        match self.settings.skin {model::Skin::Cream=>Some(crate::skin_paint::CREAM),model::Skin::GlassLight=>Some(crate::skin_paint::GLASS_LIGHT),model::Skin::GlassDark=>Some(crate::skin_paint::GLASS_DARK),model::Skin::Classic|model::Skin::Fluid|model::Skin::GradAurora|model::Skin::GradAbyss|model::Skin::GradNeon|model::Skin::GradSunset|model::Skin::GradPink|model::Skin::GradViolet|model::Skin::GradMeadow|model::Skin::StarRain|model::Skin::DeepSea|model::Skin::Snow|model::Skin::Rain=>None}
+        match self.settings.skin {model::Skin::Cream=>Some(crate::skin_paint::CREAM),model::Skin::GlassLight=>Some(crate::skin_paint::GLASS_LIGHT),model::Skin::GlassDark=>Some(crate::skin_paint::GLASS_DARK),model::Skin::Classic|model::Skin::Fluid|model::Skin::GradAurora|model::Skin::GradAbyss|model::Skin::GradNeon|model::Skin::GradSunset|model::Skin::GradPink|model::Skin::GradViolet|model::Skin::GradMeadow|model::Skin::StarRain|model::Skin::DeepSea|model::Skin::Snow|model::Skin::Rain|model::Skin::NewYear=>None}
     }
 
     /// 設定頁預覽用的島體底色：沒有真實模糊，毛玻璃按較實的玻璃表現。
@@ -3765,7 +3796,7 @@ impl App {
             model::Skin::Cream=>{let [r,g,b]=crate::skin_paint::CREAM.paper;Color32::from_rgb(r,g,b)}
             model::Skin::GradAurora|model::Skin::GradAbyss|model::Skin::GradNeon|model::Skin::GradSunset|model::Skin::GradPink|model::Skin::GradViolet|model::Skin::GradMeadow=>crate::skin_paint::gradient_with_brightness(self.settings.skin,self.settings.gradient_percent()).map_or(Color32::BLACK,|g|g.mid()),
             model::Skin::Classic=>Color32::BLACK,
-            model::Skin::StarRain|model::Skin::DeepSea|model::Skin::Snow|model::Skin::Rain=>crate::animated_skin::BASE,
+            model::Skin::StarRain|model::Skin::DeepSea|model::Skin::Snow|model::Skin::Rain|model::Skin::NewYear=>crate::animated_skin::BASE,
             model::Skin::Fluid=>self.fluid.compose(0.5,0.5,1.0,1.0,0.0),
         }
     }

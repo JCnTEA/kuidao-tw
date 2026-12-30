@@ -14,6 +14,7 @@ pub(crate) fn draw(
     time: f64,
     brightness: f32,
     feather: f32,
+    countdown: Option<u32>,
 ) {
     let radius = radius.min(rect.width().min(rect.height()) * 0.5);
     match skin {
@@ -26,7 +27,91 @@ pub(crate) fn draw(
             draw_bubbles(painter, rect, radius, phase, brightness);
         }
         Skin::Snow | Skin::Rain => crate::weather_skin::draw(painter, rect, radius, notch, skin, time, brightness, feather),
+        Skin::NewYear => draw_new_year(painter, rect, radius, notch, feather, time, brightness, countdown),
         _ => {}
+    }
+}
+
+/// 跨年煙火：夜色漸層底、星星微光，每 6 秒一輪三發金紅與冷色煙火。
+const NY_LOOP: f64 = 6.0;
+const NY_LIFE: f32 = 1.5;
+const NY_COLORS: [[u8; 3]; 4] = [[255, 206, 110], [255, 128, 150], [128, 216, 230], [190, 150, 255]];
+
+fn draw_new_year(
+    painter: &egui::Painter,
+    rect: Rect,
+    radius: f32,
+    notch: Option<(Dock, f32, f32)>,
+    feather: f32,
+    time: f64,
+    brightness: f32,
+    countdown: Option<u32>,
+) {
+    shade_body(painter, rect, radius, notch, feather, &|_x, y| {
+        let top = [14.0, 17.0, 36.0];
+        let bottom = [6.0, 8.0, 15.0];
+        let t = y.clamp(0.0, 1.0);
+        let ch = |i: usize| (top[i] + (bottom[i] - top[i]) * t) as u8;
+        Color32::from_rgb(ch(0), ch(1), ch(2))
+    });
+
+    // 星星微光，各自以不同節奏閃爍。
+    let stars = (rect.width() / 9.0).round().clamp(4.0, 18.0) as u32;
+    for i in 0..stars {
+        let seed = i * 11 + 701;
+        let x = rect.left() + rect.width() * noise(seed);
+        let y = rect.top() + rect.height() * noise(seed + 1);
+        let phase = f64::from(noise(seed + 2)) * 6.28;
+        let tw = 0.35 + 0.65 * (0.5 + 0.5 * (time * 1.7 + phase).sin());
+        let alpha = 0.5 * tw as f32 * brightness * halo_coverage(rect, radius, pos2(x, y), 1.0);
+        if alpha > 0.02 {
+            painter.circle_filled(
+                pos2(x, y),
+                0.7,
+                Color32::from_rgba_unmultiplied(226, 234, 255, (alpha * 255.0) as u8),
+            );
+        }
+    }
+
+    // 三發煙火，錯開時間在島體上空綻放。
+    let reach = (rect.height() * 0.55).clamp(10.0, 30.0);
+    let centers = [(0.24, 0.34), (0.52, 0.26), (0.78, 0.38)];
+    let offsets = [0.2, 2.1, 4.0];
+    for (b, &(cx, cy)) in centers.iter().enumerate() {
+        let age = (time - offsets[b]).rem_euclid(NY_LOOP);
+        if age > NY_LIFE as f64 {
+            continue;
+        }
+        let age_f = age as f32 / NY_LIFE;
+        let center = pos2(rect.left() + rect.width() * cx, rect.top() + rect.height() * cy);
+        let [r, g, bl] = NY_COLORS[b % NY_COLORS.len()];
+        let particles = 12;
+        for j in 0..particles {
+            let ang = std::f32::consts::TAU * j as f32 / particles as f32 + b as f32 * 0.35;
+            let dir = vec2(ang.cos(), ang.sin());
+            let at = center + dir * (age_f * reach);
+            let fade = (1.0 - age_f).powf(1.6);
+            let alpha = fade * brightness * halo_coverage(rect, radius, at, 1.6);
+            if alpha < 0.02 {
+                continue;
+            }
+            painter.circle_filled(at, 1.6, Color32::from_rgba_unmultiplied(r, g, bl, (40.0 * alpha) as u8));
+            painter.circle_filled(at, 0.7, Color32::from_rgba_unmultiplied(r, g, bl, (210.0 * alpha) as u8));
+        }
+    }
+
+    // 倒數計時：右側金色 MM:SS，僅跨年倒數窗口顯示。
+    if let Some(secs) = countdown {
+        let label = format!("{:02}:{:02}", secs / 60, secs % 60);
+        let size = (rect.height() * 0.5).clamp(9.0, 14.0);
+        let alpha = brightness.clamp(0.0, 1.0);
+        painter.text(
+            pos2(rect.right() - 10.0, rect.center().y),
+            egui::Align2::RIGHT_CENTER,
+            label,
+            egui::FontId::proportional(size),
+            Color32::from_rgba_unmultiplied(255, 206, 110, (235.0 * alpha) as u8),
+        );
     }
 }
 
