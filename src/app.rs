@@ -1069,6 +1069,8 @@ pub struct App {
     pub(crate) fluid_origin:Pos2,
     fluid_art:Option<egui::TextureId>,
     fluid_title:String,
+    /// 跨年皮膚的台北 101 剪影紋理，首次需要時才解碼。
+    ny_tower:Option<egui::TextureHandle>,
     screen:Option<Rect>,
     horizontal_width: f32,
     pub(crate) settings_focus_requested:bool,
@@ -1322,7 +1324,7 @@ impl App {
             music_artwork: None,
             #[cfg(feature="sdk-js")]
             settings_plugin:None,
-            forced_open_until:0.0, settings_open:false, settings_window:std::sync::Arc::new(std::sync::Mutex::new(crate::settings_window::State::load())), displays:Vec::new(), browser_at_top:false, browser_minimal_active:false, glass_tint:0.0, fluid:Default::default(), fluid_origin:Pos2::ZERO, fluid_art:None, fluid_title:String::new(), screen:None, horizontal_width:WIN_W, settings_focus_requested:false, settings_tab:0, settings_category:0, messenger_statuses:Default::default(), notification_apps:model::NotificationApps::load(), subpage:None, task_dialog:None,
+            forced_open_until:0.0, settings_open:false, settings_window:std::sync::Arc::new(std::sync::Mutex::new(crate::settings_window::State::load())), displays:Vec::new(), browser_at_top:false, browser_minimal_active:false, glass_tint:0.0, fluid:Default::default(), fluid_origin:Pos2::ZERO, fluid_art:None, fluid_title:String::new(), ny_tower:None, screen:None, horizontal_width:WIN_W, settings_focus_requested:false, settings_tab:0, settings_category:0, messenger_statuses:Default::default(), notification_apps:model::NotificationApps::load(), subpage:None, task_dialog:None,
             listener_status: "尚未連線".into(),
             notification_bell_until: 0.0, notification_bell_at: -10.0, notice: None, hud_notice: None, hud_alpha: 0.0, notice_width:Spring::new(0.0,CLOSE.0,CLOSE.1), notice_details:false, pending_messengers:Vec::new(), messenger_scroll:0.0, alerts: Default::default(), history: Default::default(), pending: vec![],
             #[cfg(windows)]
@@ -3019,8 +3021,9 @@ impl App {
         if animated_surface {
             let brightness=lerp(if inside {1.0} else {0.78},0.64,pc);
             let countdown = if skin == model::Skin::NewYear { self.holiday_countdown() } else { None };
+            let tower = if skin == model::Skin::NewYear { self.ny_tower_texture(&painter) } else { None };
             crate::animated_skin::draw(&painter, body, radius, (!pill).then_some((dock,flare,flare_h)),
-                skin, if surface_motion {self.t} else {0.0}, brightness, feather, countdown);
+                skin, if surface_motion {self.t} else {0.0}, brightness, feather, countdown, tower);
         }
         #[cfg(all(windows, feature = "sdk-material"))]
         let material_layer = env.material_active.then(|| {
@@ -3779,6 +3782,21 @@ impl App {
             }
         }
         None
+    }
+
+    /// 跨年皮膚專用的台北 101 剪影紋理；首次呼叫時解碼內嵌 PNG，失敗回傳 None。
+    fn ny_tower_texture(&mut self, painter: &egui::Painter) -> Option<egui::TextureId> {
+        if let Some(handle) = &self.ny_tower {
+            return Some(handle.id());
+        }
+        let bytes = include_bytes!("../assets/new-year/taipei101.png");
+        let dyn_img = image::load_from_memory(bytes).ok()?;
+        let rgba = dyn_img.to_rgba8();
+        let (w, h) = (rgba.width() as usize, rgba.height() as usize);
+        let color = egui::ColorImage::from_rgba_unmultiplied([w, h], rgba.as_raw());
+        let handle = painter.ctx().load_texture("ny-tower", color, egui::TextureOptions::LINEAR);
+        self.ny_tower = Some(handle);
+        self.ny_tower.as_ref().map(|t| t.id())
     }
 
     /// 基礎皮膚的換色調色板，也用於獨立設定窗口的預覽。

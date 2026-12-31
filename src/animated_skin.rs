@@ -15,6 +15,7 @@ pub(crate) fn draw(
     brightness: f32,
     feather: f32,
     countdown: Option<u32>,
+    tower: Option<egui::TextureId>,
 ) {
     let radius = radius.min(rect.width().min(rect.height()) * 0.5);
     match skin {
@@ -27,7 +28,7 @@ pub(crate) fn draw(
             draw_bubbles(painter, rect, radius, phase, brightness);
         }
         Skin::Snow | Skin::Rain => crate::weather_skin::draw(painter, rect, radius, notch, skin, time, brightness, feather),
-        Skin::NewYear => draw_new_year(painter, rect, radius, notch, feather, time, brightness, countdown),
+        Skin::NewYear => draw_new_year(painter, rect, radius, notch, feather, time, brightness, countdown, tower),
         _ => {}
     }
 }
@@ -46,6 +47,7 @@ fn draw_new_year(
     time: f64,
     brightness: f32,
     countdown: Option<u32>,
+    tower: Option<egui::TextureId>,
 ) {
     shade_body(painter, rect, radius, notch, feather, &|_x, y| {
         let top = [14.0, 17.0, 36.0];
@@ -73,9 +75,20 @@ fn draw_new_year(
         }
     }
 
-    // 三發煙火，錯開時間在島體上空綻放。
+    // 台北 101 剪影：靠左下貼齊，依島體高度縮放；透明底直接疊在夜色上。
+    if let Some(tower) = tower {
+        let img_h = rect.height() * 0.94;
+        let img_w = img_h; // 素材為正方形
+        let img_rect = Rect::from_min_max(
+            pos2(rect.left() + 3.0, rect.bottom() - img_h - 1.0),
+            pos2(rect.left() + 3.0 + img_w, rect.bottom() - 1.0),
+        );
+        painter.image(tower, img_rect, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
+    }
+
+    // 三發煙火，錯開時間在 101 上空右側綻放。
     let reach = (rect.height() * 0.55).clamp(10.0, 30.0);
-    let centers = [(0.24, 0.34), (0.52, 0.26), (0.78, 0.38)];
+    let centers = [(0.60, 0.32), (0.78, 0.26), (0.92, 0.38)];
     let offsets = [0.2, 2.1, 4.0];
     for (b, &(cx, cy)) in centers.iter().enumerate() {
         let age = (time - offsets[b]).rem_euclid(NY_LOOP);
