@@ -540,8 +540,7 @@ fn check_dev() -> Result<Option<Release>, String> {
     if let Some((value, stem, _)) = &newest { store_dev_notes(value, stem); }
     let Some((value, stem, _)) = best else { return Ok(None) };
     let tag = format!("v{stem}-tw-dev");
-    // `stem` 剝掉 `-tw-dev` 後已經帶著 `-tw`，別再補一次。
-    let name = if stem.ends_with("-tw") { format!("Kuidao-Dev-v{stem}-windows-x64.zip") } else { format!("Kuidao-Dev-v{stem}-tw-windows-x64.zip") };
+    let name = format!("Kuidao-Dev-v{stem}-tw-windows-x64.zip");
     let expected = format!("{REPOSITORY}/releases/download/{tag}/{name}");
     let package = value["assets"].as_array().and_then(|assets| assets.iter().find(|asset| asset["name"] == name))
         .and_then(|asset| {

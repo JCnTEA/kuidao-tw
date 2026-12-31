@@ -898,11 +898,7 @@ fn fetch_dev_release() -> Result<Release, String> {
         if stem.is_empty() {
             continue;
         }
-        let name = if stem.ends_with("-tw") {
-            format!("Kuidao-Dev-v{stem}-windows-x64.zip")
-        } else {
-            format!("Kuidao-Dev-v{stem}-tw-windows-x64.zip")
-        };
+        let name = format!("Kuidao-Dev-v{stem}-tw-windows-x64.zip");
         let expected = format!("{REPOSITORY}/releases/download/{tag}/{name}");
         let Some(asset) = value["assets"].as_array().and_then(|assets| {
             assets
