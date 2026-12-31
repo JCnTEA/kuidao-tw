@@ -42,6 +42,39 @@ pub(crate) struct State {
     auto_download: bool,
     /// 對話框開啟時立刻開始下載，不必再按「立即更新」。
     auto_start: bool,
+    /// 排定時間到了：這輪檢查不論差幾版都直接下載並重啟。
+    force_next: bool,
+}
+
+/// 排定時間更新：使用者填的時刻會先規整成 `YYYY-MM-DD HH:MM`，讀不懂就當沒排。
+/// 只填 `23:30` 就是今天那個時刻（已經過了就排明天），`01-01 00:10` 補上今年。
+pub(crate) fn normalize_schedule(text: &str) -> String {
+    schedule_at(text).map(|at| at.format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default()
+}
+
+/// 排定時刻（本地時間）；解析不到回 `None`。
+pub(crate) fn schedule_at(text: &str) -> Option<chrono::DateTime<chrono::Local>> {
+    let text = text.trim();
+    if text.is_empty() { return None; }
+    let now = chrono::Local::now();
+    for format in ["%Y-%m-%d %H:%M", "%Y/%m/%d %H:%M"] {
+        if let Ok(at) = chrono::NaiveDateTime::parse_from_str(text, format) {
+            return Some(at.and_local_timezone(chrono::Local).single().unwrap_or(now));
+        }
+    }
+    if let Ok(at) = chrono::NaiveDateTime::parse_from_str(text, "%m-%d %H:%M") {
+        use chrono::Datelike;
+        let year: i32 = now.format("%Y").to_string().parse().ok()?;
+        let date = chrono::NaiveDate::from_ymd_opt(year, at.month(), at.day())?;
+        let at = date.and_time(at.time());
+        return Some(at.and_local_timezone(chrono::Local).single().unwrap_or(now));
+    }
+    if let Ok(time) = chrono::NaiveTime::parse_from_str(text, "%H:%M") {
+        let today = now.date_naive().and_time(time);
+        let at = if today <= now.naive_local() { today + chrono::Duration::days(1) } else { today };
+        return Some(at.and_local_timezone(chrono::Local).single().unwrap_or(now));
+    }
+    None
 }
 
 /// 開發版（建置時帶 KUIDAO_CHANNEL=dev）：更新由同資料夾的開發版啟動器統一套用整包。
@@ -138,9 +171,11 @@ impl State {
                         else { CHECK_INTERVAL };
                     self.remember_check(delay);
                     // 自動檢查只在版本差距過大時直接重啟更新；只差一個修訂號仍留給使用者按「立即更新」。
+                    // 排定時間到的這一輪例外：時間是使用者指定的，差幾版都直接換掉。
+                    let scheduled = std::mem::take(&mut self.force_next);
                     let forced_package = match &result {
-                        Ok(Some(release)) if automatic && release.package.is_some()
-                            && requires_forced_update(crate::APP_VERSION, &release.version) => Some(release.clone()),
+                        Ok(Some(release)) if release.package.is_some()
+                            && ((automatic && requires_forced_update(crate::APP_VERSION, &release.version)) || scheduled) => Some(release.clone()),
                         _ => None,
                     };
                     self.result = Some(result); self.rx = None;
@@ -182,8 +217,14 @@ impl State {
         if self.rx.is_some() && self.automatic_check_until.is_none() { ctx.request_repaint_after(Duration::from_millis(100)); }
     }
 
-    pub(crate) fn ui(&mut self, ui: &mut egui::Ui) {
-        let wait = self.manual_wait();
+    /// 排定時間到了：立刻做一次自動檢查，這一輪不論差幾版都直接下載並重啟。
+    pub(crate) fn begin_scheduled_check(&mut self, ctx: &egui::Context) {
+        self.force_next = true;
+        if self.rx.is_some() { return; }
+        self.begin_check(ctx, Some(Instant::now()), check);
+    }
+
+    pub(crate) fn ui(&mut self, ui: &mut egui::Ui) {        let wait = self.manual_wait();
         if ui.add_enabled(self.rx.is_none() && wait.is_zero(), egui::Button::new("檢查更新"))
             .on_hover_text("只差一版時會開啟更新視窗；差距超過一個修訂號或跨版時，下載後會自動重啟。啟動器每天 00:00 也會檢查。")
             .clicked()
@@ -733,6 +774,20 @@ mod install_size_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn schedule_text_is_normalized_to_absolute_local_time() {
+        // 只填時刻：一定落在未來（今天是那個時間就今天，已過就明天）。
+        let only_time = normalize_schedule("23:30");
+        assert_eq!(only_time.len(), 16, "{only_time}");
+        assert!(schedule_at("23:30").unwrap() > chrono::Local::now());
+        // 月日＋時刻補上今年。
+        let with_year = normalize_schedule("01-01 00:10");
+        assert!(with_year.starts_with(chrono::Local::now().format("%Y").to_string().as_str()), "{with_year}");
+        // 完整日期時間照原樣，讀不懂就當沒排。
+        assert_eq!(normalize_schedule("2027-01-01 00:10"), "2027-01-01 00:10");
+        assert!(normalize_schedule("").is_empty());
+        assert!(normalize_schedule("明天晚上").is_empty());
+    }
     #[test]
     fn automatic_check_does_not_wait_for_cooldown_in_this_session() {
         let path = std::env::temp_dir().join(format!("daozai-update-cooldown-{}.json", std::process::id()));

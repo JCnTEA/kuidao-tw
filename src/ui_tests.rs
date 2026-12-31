@@ -490,6 +490,22 @@ fn switching_weather_version_moves_current_page_instead_of_stalling(){
 }
 
 #[test]
+fn scheduled_update_fires_once_and_clears_the_setting(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    // 排定時刻已過：第一次 tick 觸發後把設定清掉，不會每幀重跑。
+    h.app.settings.update_at="2020-01-01 00:00".into();
+    h.app.scheduled_update_tick(&h.ctx);
+    assert!(h.app.settings.update_at.is_empty());
+    // 還沒到的時刻不動。
+    let future=chrono::Local::now()+chrono::Duration::days(1);
+    h.app.settings.update_at=future.format("%Y-%m-%d %H:%M").to_string();
+    let keep=h.app.settings.update_at.clone();
+    h.app.scheduled_update_tick(&h.ctx);
+    assert_eq!(h.app.settings.update_at,keep);
+    h.app.settings.save();
+}
+
+#[test]
 fn weather_and_time_island_never_show_up_together(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     let pages=|app:&crate::app::App|->Vec<usize>{app.navigation_pages_for_test().collect()};

@@ -4427,6 +4427,7 @@ impl App {
             release_support_codes(ctx);
             self.weather_source.close();
         }
+        self.scheduled_update_tick(ctx);
         self.updates.poll(ctx);
         self.updates.dialog_ui(ctx);
         if !self.settings_open {
@@ -5708,6 +5709,21 @@ impl App {
                                 ui.add_space(8.0);
                                 ui.vertical(|ui|self.updates.ui(ui));
                             });
+                            // 排定時間更新：指定一個時刻，到點就自己檢查、下載、重啟（一次性）。
+                            ui.add_space(3.0);
+                            ui.horizontal(|ui|{
+                                ui.label(egui::RichText::new("排定時間更新").size(11.5).color(settings_color(ctx,Color32::from_gray(175),Color32::from_gray(85))));
+                                let response=ui.add(egui::TextEdit::singleline(&mut self.settings.update_at)
+                                    .hint_text("23:30 或 2027-01-01 00:10").desired_width(140.0));
+                                if response.lost_focus() {
+                                    self.settings.update_at=crate::updates::normalize_schedule(&self.settings.update_at);
+                                    self.settings.save();
+                                }
+                                if !self.settings.update_at.is_empty() {
+                                    if ui.small_button("清除").clicked(){self.settings.update_at.clear();self.settings.save();}
+                                    ui.label(egui::RichText::new("到點自動檢查並重啟").size(10.5).color(settings_color(ctx,Color32::from_gray(145),Color32::from_rgb(105,112,124))));
+                                }
+                            });
                             ui.add_space(3.0);
                             ui.add(egui::Label::new(egui::RichText::new("官方更新說明：本程式由官方 Release 管道發布更新，維護流程每日凌晨 0 至 3 時自動檢查與整理。檢查更新只讀取版本與說明，不會上傳任何本機資料；版本與功能仍以官方公告為準。").size(10.5).color(settings_color(ctx,Color32::from_gray(145),Color32::from_rgb(105,112,124)))).wrap());
                             ui.label(egui::RichText::new("桌面頂部的音樂、專注、提醒與行程小助手。").size(12.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
@@ -5884,4 +5900,22 @@ fn guide_line(ui:&mut egui::Ui,index:usize,text:&str){
         }
         if cursor<text.len(){ui.label(egui::RichText::new(&text[cursor..]).size(12.0).color(color));}
     });
+}
+impl App {
+    /// 排定時間到就自動更新：設定裡填的時刻一過，立刻做一次檢查，並直接下載重啟。
+    /// 排定是一次性的，觸發後就清掉，避免重開程式又跑一次。
+    pub(crate) fn scheduled_update_tick(&mut self, ctx: &egui::Context) {
+        if self.settings.update_at.is_empty() { return; }
+        let Some(at) = crate::updates::schedule_at(&self.settings.update_at) else {
+            // 內容讀不懂（例如手動改檔）：直接清掉，免得每幀重試。
+            self.settings.update_at.clear();
+            self.settings.save();
+            return;
+        };
+        if chrono::Local::now() < at { return; }
+        self.settings.update_at.clear();
+        self.settings.save();
+        if cfg!(test) { return; }
+        self.updates.begin_scheduled_check(ctx);
+    }
 }
