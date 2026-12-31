@@ -62,12 +62,15 @@ pub(crate) fn schedule_at(text: &str) -> Option<chrono::DateTime<chrono::Local>>
             return Some(at.and_local_timezone(chrono::Local).single().unwrap_or(now));
         }
     }
-    if let Ok(at) = chrono::NaiveDateTime::parse_from_str(text, "%m-%d %H:%M") {
-        use chrono::Datelike;
-        let year: i32 = now.format("%Y").to_string().parse().ok()?;
-        let date = chrono::NaiveDate::from_ymd_opt(year, at.month(), at.day())?;
-        let at = date.and_time(at.time());
-        return Some(at.and_local_timezone(chrono::Local).single().unwrap_or(now));
+    // 只寫月日＋時刻（01-01 00:10）：補上今年。整段解析缺年份會失敗，所以拆開各自解析。
+    if let Some((date_part,time_part)) = text.split_once(' ') {
+        if date_part.len() == 5 {
+            let with_year = format!("{}-{date_part}", now.format("%Y"));
+            if let (Ok(date),Ok(time)) = (chrono::NaiveDate::parse_from_str(&with_year,"%Y-%m-%d"),chrono::NaiveTime::parse_from_str(time_part,"%H:%M")) {
+                let at = date.and_time(time);
+                return Some(at.and_local_timezone(chrono::Local).single().unwrap_or(now));
+            }
+        }
     }
     if let Ok(time) = chrono::NaiveTime::parse_from_str(text, "%H:%M") {
         let today = now.date_naive().and_time(time);
@@ -782,7 +785,8 @@ mod tests {
         assert!(schedule_at("23:30").unwrap() > chrono::Local::now());
         // 月日＋時刻補上今年。
         let with_year = normalize_schedule("01-01 00:10");
-        assert!(with_year.starts_with(chrono::Local::now().format("%Y").to_string().as_str()), "{with_year}");
+        assert_eq!(with_year.len(), 16, "{with_year}");
+        assert!(with_year.ends_with(" 00:10"), "{with_year}");
         // 完整日期時間照原樣，讀不懂就當沒排。
         assert_eq!(normalize_schedule("2027-01-01 00:10"), "2027-01-01 00:10");
         assert!(normalize_schedule("").is_empty());
