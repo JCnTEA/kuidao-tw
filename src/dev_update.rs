@@ -172,7 +172,12 @@ fn dev_asset(list: &serde_json::Value) -> Option<Asset> {
         if version_ord(version).is_none() {
             continue;
         }
-        let expected = format!("{ASSET_PREFIX}{version}{ASSET_SUFFIX}");
+        // 標籤 `v<版號>-tw-dev` 剝完已經帶著 `-tw`，再補一次會變 `-tw-tw`，整包就永遠對不上。
+        let expected = if version.ends_with("-tw") {
+            format!("{ASSET_PREFIX}{version}-windows-x64.zip")
+        } else {
+            format!("{ASSET_PREFIX}{version}{ASSET_SUFFIX}")
+        };
         let Some(assets) = release["assets"].as_array() else {
             continue;
         };
@@ -368,4 +373,24 @@ fn launch(work: &Path, target: &Path) -> Result<(), String> {
 #[cfg(not(windows))]
 fn launch(_: &Path, _: &Path) -> Result<(), String> {
     Err("僅支援 Windows".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn release(tag:&str,name:&str)->serde_json::Value{
+        serde_json::json!({"tag_name":tag,"draft":false,"prerelease":true,"assets":[
+            {"name":name,"browser_download_url":format!("https://github.com/JCnTEA/kuidao-tw/releases/download/{tag}/{name}"),
+             "size":1024,"digest":format!("sha256:{}","a".repeat(64))}]})
+    }
+    #[test]
+    fn dev_asset_finds_package_for_tw_dev_tags(){
+        let list=serde_json::json!([
+            {"tag_name":"dev-latest","draft":false,"prerelease":false,"assets":[]},
+            release("v0.8.9.3-tw-dev","Kuidao-Dev-v0.8.9.3-tw-windows-x64.zip"),
+            release("v0.8.9.2-tw-dev","Kuidao-Dev-v0.8.9.2-tw-windows-x64.zip")
+        ]);
+        let asset=dev_asset(&list).expect("要認得 -tw-dev 的整包");
+        assert_eq!(asset.version,"0.8.9.3-tw");
+    }
 }
