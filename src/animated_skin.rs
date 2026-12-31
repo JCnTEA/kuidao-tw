@@ -33,7 +33,7 @@ pub(crate) fn draw(
     }
 }
 
-/// 跨年煙火：夜色漸層底、星星微光，每 6 秒一輪三發金紅與冷色煙火。
+/// 跨年煙火：夜色漸層底、星星微光，每 6 秒一輪四發不同樣式煙火（含 2027 字型）。
 const NY_LOOP: f64 = 6.0;
 const NY_LIFE: f32 = 1.5;
 const NY_COLORS: [[u8; 3]; 4] = [[255, 206, 110], [255, 128, 150], [128, 216, 230], [190, 150, 255]];
@@ -76,20 +76,25 @@ fn draw_new_year(
     }
 
     // 台北 101 剪影：靠左下貼齊，依島體高度縮放；透明底直接疊在夜色上。
+    // 收成細條（高度不足）時不貼剪影，避免被壓成一條色塊。
+    let expanded = rect.height() >= 42.0;
     if let Some(tower) = tower {
-        let img_h = rect.height() * 0.94;
-        let img_w = img_h; // 素材為正方形
-        let img_rect = Rect::from_min_max(
-            pos2(rect.left() + 3.0, rect.bottom() - img_h - 1.0),
-            pos2(rect.left() + 3.0 + img_w, rect.bottom() - 1.0),
-        );
-        painter.image(tower, img_rect, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
+        if expanded {
+            let img_h = rect.height() * 0.94;
+            let img_w = img_h; // 素材為正方形
+            let img_rect = Rect::from_min_max(
+                pos2(rect.left() + 3.0, rect.bottom() - img_h - 1.0),
+                pos2(rect.left() + 3.0 + img_w, rect.bottom() - 1.0),
+            );
+            painter.image(tower, img_rect, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
+        }
     }
 
-    // 三發煙火，錯開時間在 101 上空右側綻放。
+    // 四發煙火，錯開時間在 101 上空右側綻放：單環、雙環、垂柳下墜、2027 字型。
     let reach = (rect.height() * 0.55).clamp(10.0, 30.0);
-    let centers = [(0.60, 0.32), (0.78, 0.26), (0.92, 0.38)];
-    let offsets = [0.2, 2.1, 4.0];
+    let centers = [(0.56, 0.36), (0.72, 0.22), (0.88, 0.34), (0.68, 0.42)];
+    let offsets = [0.2, 1.7, 3.2, 4.6];
+    let rings: [[f32; 2]; 4] = [[1.0, 0.0], [1.0, 0.62], [1.0, 0.0], [1.0, 0.0]];
     for (b, &(cx, cy)) in centers.iter().enumerate() {
         let age = (time - offsets[b]).rem_euclid(NY_LOOP);
         if age > NY_LIFE as f64 {
@@ -98,28 +103,64 @@ fn draw_new_year(
         let age_f = age as f32 / NY_LIFE;
         let center = pos2(rect.left() + rect.width() * cx, rect.top() + rect.height() * cy);
         let [r, g, bl] = NY_COLORS[b % NY_COLORS.len()];
-        let particles = 12;
+
+        // 第四發：慶祝段（倒數結束後）綻出「2027」字型，先升起再淡出。
+        if b == 3 && countdown.is_none() {
+            let rise = 0.3;
+            if age_f > rise {
+                let ta = (age_f - rise) / (1.0 - rise);
+                let alpha = (1.0 - ta).powf(1.4) * brightness;
+                if alpha > 0.03 {
+                    let size = (rect.height() * 0.42).clamp(10.0, 16.0);
+                    painter.text(
+                        center,
+                        egui::Align2::CENTER_CENTER,
+                        "2027",
+                        egui::FontId::proportional(size),
+                        Color32::from_rgba_unmultiplied(190, 150, 255, (235.0 * alpha) as u8),
+                    );
+                }
+            }
+            continue;
+        }
+
+        let particles = 14;
         for j in 0..particles {
             let ang = std::f32::consts::TAU * j as f32 / particles as f32 + b as f32 * 0.35;
             let dir = vec2(ang.cos(), ang.sin());
-            let at = center + dir * (age_f * reach);
-            let fade = (1.0 - age_f).powf(1.6);
-            let alpha = fade * brightness * halo_coverage(rect, radius, at, 1.6);
-            if alpha < 0.02 {
-                continue;
+            for &ring in &rings[b] {
+                if ring <= 0.0 {
+                    continue;
+                }
+                // 垂柳款（第三發）粒子受重力下墜，尾跡拉長。
+                let gravity = if b == 2 { age_f * age_f * reach * 0.9 } else { 0.0 };
+                let at = center + dir * (age_f * reach * ring) + vec2(0.0, gravity);
+                let fade = (1.0 - age_f).powf(1.6);
+                let alpha = fade * brightness * halo_coverage(rect, radius, at, 1.6);
+                if alpha < 0.02 {
+                    continue;
+                }
+                painter.circle_filled(at, 1.6, Color32::from_rgba_unmultiplied(r, g, bl, (40.0 * alpha) as u8));
+                painter.circle_filled(at, 0.7, Color32::from_rgba_unmultiplied(r, g, bl, (210.0 * alpha) as u8));
             }
-            painter.circle_filled(at, 1.6, Color32::from_rgba_unmultiplied(r, g, bl, (40.0 * alpha) as u8));
-            painter.circle_filled(at, 0.7, Color32::from_rgba_unmultiplied(r, g, bl, (210.0 * alpha) as u8));
         }
     }
 
-    // 倒數計時：右側金色 MM:SS，僅跨年倒數窗口顯示。
+    // 倒數計時：右側金色 MM:SS，墊一層暗色襯底讓數字更突顯；僅跨年倒數窗口顯示。
     if let Some(secs) = countdown {
         let label = format!("{:02}:{:02}", secs / 60, secs % 60);
         let size = (rect.height() * 0.5).clamp(9.0, 14.0);
         let alpha = brightness.clamp(0.0, 1.0);
+        let galley = painter.layout(label.clone(), egui::FontId::proportional(size), Color32::WHITE, f32::INFINITY);
+        let text_pos = pos2(rect.right() - 10.0, rect.center().y);
+        let pad = 4.0;
+        let bg_rect = Rect::from_min_max(
+            pos2(text_pos.x - galley.size().x - pad, text_pos.y - galley.size().y * 0.5 - pad),
+            pos2(text_pos.x + pad, text_pos.y + galley.size().y * 0.5 + pad),
+        );
+        painter.rect_filled(bg_rect, 6.0, Color32::from_rgba_unmultiplied(0, 0, 0, (90.0 * alpha) as u8));
         painter.text(
-            pos2(rect.right() - 10.0, rect.center().y),
+            text_pos,
             egui::Align2::RIGHT_CENTER,
             label,
             egui::FontId::proportional(size),
