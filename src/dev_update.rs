@@ -369,3 +369,28 @@ fn launch(work: &Path, target: &Path) -> Result<(), String> {
 fn launch(_: &Path, _: &Path) -> Result<(), String> {
     Err("僅支援 Windows".into())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn release(tag:&str,name:&str)->serde_json::Value{
+        serde_json::json!({"tag_name":tag,"draft":false,"prerelease":true,"assets":[
+            {"name":name,"browser_download_url":format!("https://github.com/JCnTEA/kuidao-tw/releases/download/{tag}/{name}"),
+             "size":1024,"digest":format!("sha256:{}","a".repeat(64))}]})
+    }
+    /// 開發版整包固定叫 `Kuidao-Dev-v<版號>-tw-windows-x64.zip`；標籤剝掉 `-tw-dev` 後只剩版號，
+    /// 別再補一次 `-tw`，否則會變 `-tw-tw` 而永遠抓不到包。
+    #[test]
+    fn dev_asset_matches_dev_package_name(){
+        let list=serde_json::json!([
+            {"tag_name":"dev-latest","draft":false,"prerelease":false,"assets":[]},
+            release("v0.8.9.3-tw-dev","Kuidao-Dev-v0.8.9.3-tw-windows-x64.zip"),
+            release("v0.8.9.2-tw-dev","Kuidao-Dev-v0.8.9.2-tw-windows-x64.zip")
+        ]);
+        let asset=dev_asset(&list).expect("要認得 -tw-dev 的整包");
+        assert_eq!(asset.version,"0.8.9.3");
+        // 檔名對不上（例如多一個 -tw）就當沒這版，不會下載錯檔案。
+        let wrong=serde_json::json!([release("v0.8.9.3-tw-dev","Kuidao-Dev-v0.8.9.3-tw-tw-windows-x64.zip")]);
+        assert!(dev_asset(&wrong).is_none());
+    }
+}
