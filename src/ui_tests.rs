@@ -3737,6 +3737,62 @@ fn alert_source_window_closes_when_island_collapses(){
     assert!(h.app.alert_source_rect.is_none());
 }
 
+#[test]
+fn alert_push_switches_gate_island_notifications(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    let app=&mut h.app;
+    assert!(app.settings.alert_quake_notify && app.settings.alert_other_notify,"兩個警報推播預設都要開");
+    assert!(app.alert_push_allowed(crate::alerts::Kind::Quake));
+    assert!(app.alert_push_allowed(crate::alerts::Kind::Weather));
+    app.settings.alert_quake_notify=false;
+    assert!(!app.alert_push_allowed(crate::alerts::Kind::Quake),"關掉地震速報通知就不該再推地震");
+    assert!(app.alert_push_allowed(crate::alerts::Kind::Hydro),"其他警報的通知不受地震開關影響");
+    app.settings.alert_other_notify=false;
+    for kind in [crate::alerts::Kind::Weather,crate::alerts::Kind::Hydro,crate::alerts::Kind::Closure,crate::alerts::Kind::School,crate::alerts::Kind::Drill,crate::alerts::Kind::Other] {
+        assert!(!app.alert_push_allowed(kind),"關掉其他警報通知後 {kind:?} 不該再推");
+    }
+    // 頁面管理那列的「設定 ›」要跳到訊息提醒，不是又繞回同一頁。
+    assert_eq!(crate::app::PAGE_SETTINGS_TABS[crate::app::ALERT_PAGE],6);
+}
+
+#[test]
+fn settings_notification_tab_alert_switches_are_clickable(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    h.app.open_settings();
+    h.app.settings_tab=6;
+    h.ctx.set_embed_viewports(false);
+    let mut raster=crate::preview_raster::Raster::new(690,1400);
+    fn frame(h:&mut H,raster:&mut crate::preview_raster::Raster,events:Vec<egui::Event>){
+        h.t+=1.0/60.0;let time=h.t;
+        let output=std::sync::Arc::new(Mutex::new(None));let capture=output.clone();
+        egui::Context::set_immediate_viewport_renderer(move|ctx,mut viewport|{
+            let id=viewport.ids.this;
+            *capture.lock().unwrap()=Some(ctx.run(egui::RawInput{time:Some(time),viewport_id:id,screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(690.0,1400.0))),events:events.clone(),viewports:std::iter::once((id,egui::ViewportInfo{native_pixels_per_point:Some(1.0),..Default::default()})).collect(),..Default::default()},|ctx|(viewport.viewport_ui_cb)(ctx)));
+        });
+        let root=h.ctx.run(egui::RawInput{time:Some(time),..Default::default()},|ctx|h.app.settings_ui(ctx,false));let child=output.lock().unwrap().take().unwrap();
+        raster.update_textures(&root.textures_delta);raster.update_textures(&child.textures_delta);h.shapes=child.shapes;
+    }
+    for _ in 0..4 {frame(&mut h,&mut raster,vec![]);}
+    let text=|h:&H,label:&str|h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text()==label=>Some(t.visual_bounding_rect()),
+        _=>None,
+    });
+    let quake=text(&h,"地震速報通知").expect("訊息提醒分類要列出「地震速報通知」");
+    assert!(text(&h,"其他警報通知").is_some(),"要列出「其他警報通知」");
+    let switch=h.shapes.iter().filter_map(|s|match &s.shape{
+        egui::Shape::Rect(r) if (30.0..38.0).contains(&r.rect.width()) && (18.0..22.0).contains(&r.rect.height())=>Some(r.rect),
+        _=>None,
+    }).find(|r|(r.center().y-quake.center().y).abs()<14.0 && r.left()>quake.right()).expect("地震速報通知右側要有開關");
+    assert!(h.app.settings.alert_quake_notify);
+    let p=switch.center();
+    frame(&mut h,&mut raster,vec![egui::Event::PointerMoved(p)]);
+    frame(&mut h,&mut raster,vec![egui::Event::PointerButton{pos:p,button:egui::PointerButton::Primary,pressed:true,modifiers:Default::default()}]);
+    frame(&mut h,&mut raster,vec![egui::Event::PointerButton{pos:p,button:egui::PointerButton::Primary,pressed:false,modifiers:Default::default()}]);
+    assert!(!h.app.settings.alert_quake_notify,"設定頁的警報通知開關要按得動");
+}
+
 /// 目前時間（Unix 秒）。
 fn now_secs()->f64 {chrono::Utc::now().timestamp() as f64}
 

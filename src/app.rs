@@ -101,7 +101,7 @@ pub(crate) const PAGE_SHORTCUT_KEYS: [&str; PAGE_NAMES.len()] = [
     "music", "focus", "health", "shelf", "tasks", "mail", "quota", "calendar", "weather",
     "performance", "wireless", "games", "power", "timer", "timeisland", "alerts",
 ];
-pub(crate) const PAGE_SETTINGS_TABS: [usize; 16] = [1,2,3,5,4,7,11,8,12,15,crate::extras::SETTINGS_TAB_WIRELESS,crate::extras::SETTINGS_TAB_PAGES,crate::extras::SETTINGS_TAB_PAGES,2,12,crate::extras::SETTINGS_TAB_PAGES];
+pub(crate) const PAGE_SETTINGS_TABS: [usize; 16] = [1,2,3,5,4,7,11,8,12,15,crate::extras::SETTINGS_TAB_WIRELESS,crate::extras::SETTINGS_TAB_PAGES,crate::extras::SETTINGS_TAB_PAGES,2,12,6];
 
 // ---------- 動效參數 ----------
 /// 懸停意圖緩衝：光標停留這麼久才真正展開（期間藥丸輕微脹大作為反饋），防誤觸。
@@ -5559,6 +5559,15 @@ impl App {
 }
 
 impl App {
+    /// 這類警報要不要推到島上：設定 → 訊息提醒裡的兩個開關。
+    pub(crate) fn alert_push_allowed(&self, kind: crate::alerts::Kind) -> bool {
+        if kind == crate::alerts::Kind::Quake {
+            self.settings.alert_quake_notify
+        } else {
+            self.settings.alert_other_notify
+        }
+    }
+
     /// 每幀呼叫：有需要就在背景抓一次警報，回來後併入並推播。
     fn alerts_tick(&mut self, ctx: &egui::Context) {
         let enabled = self.alert_state.enabled && self.settings.visible_pages[ALERT_PAGE];
@@ -5572,6 +5581,7 @@ impl App {
                         let home = self.alert_state.home();
                         let fresh = self.alert_state.accept(items, now);
                         for a in fresh.iter().take(3) {
+                            if !self.alert_push_allowed(a.kind) { continue; }
                             self.alert(a.kind.label().to_string(), a.line(home, now), ALERT_PAGE, true);
                         }
                         self.alert_state.save();

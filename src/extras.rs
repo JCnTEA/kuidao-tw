@@ -5262,6 +5262,27 @@ impl App {
                             ui.separator();
                             setting_row(ui,"藍牙裝置連線","連線與斷開時提醒",&mut self.settings.bluetooth_notifications);
                         });
+                        // 警報：推播開關放在這裡，關掉只是不推，警報頁照樣更新。
+                        settings_label(ui,"警報");
+                        let alerts_on=self.settings_feature_header(ui,crate::app::ALERT_PAGE,"地震速報、氣象水文、停班停課與演習",|_,_|{});
+                        ui.add_enabled_ui(alerts_on,|ui|{
+                            settings_card(ui,|ui|{
+                                setting_row(ui,"地震速報通知","規模、震央與抵達倒數那一則",&mut self.settings.alert_quake_notify);
+                                ui.separator();
+                                setting_row(ui,"其他警報通知","氣象水文、道路、停班停課與演習",&mut self.settings.alert_other_notify);
+                                settings_hint(ui,"只影響推播；警報頁與地震卡仍會照常更新。");
+                                ui.separator();
+                                settings_control_row_right(ui,"資料來源",|ui|{
+                                    if ui.button("NCDR 示警平台").on_hover_text("國家災害防救科技中心的公開示警平台").clicked(){
+                                        ui.ctx().open_url(egui::OpenUrl::new_tab("https://alerts.ncdr.nat.gov.tw/web/"));
+                                    }
+                                    if ui.button("中央氣象署").on_hover_text("地震速報與天氣特報的原始發布機關").clicked(){
+                                        ui.ctx().open_url(egui::OpenUrl::new_tab("https://www.cwa.gov.tw/"));
+                                    }
+                                });
+                                settings_hint(ui,"地震的規模、深度與震央由每筆示警的 CAP 明細補上；島上警報頁右上旋鈕有完整清單。");
+                            });
+                        });
                         // 聊天軟體：一個軟體一行、一個開關；附屬選項縮進跟在所屬軟體下面。
                         let master=self.settings.notifications;
                         settings_label(ui,"社群與聊天軟體");
