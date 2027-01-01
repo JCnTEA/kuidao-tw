@@ -802,18 +802,14 @@ impl App {
                     });
                     if open { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
                 };
-                ui.label(egui::RichText::new("政府公開資料，免金鑰、免登入；程式每 60 秒抓一次。").size(11.0).color(weak));
+                ui.label(egui::RichText::new("政府公開資料，免金鑰；每 60 秒抓一次，CAP 明細由程式自動補規模、深度、震央與最大震度。").size(11.0).color(weak));
                 egui::ScrollArea::vertical().id_salt("alert-source-scroll")
-                    .max_height((ctx.screen_rect().height() - 190.0).clamp(100.0, 240.0))
+                    .max_height((ctx.screen_rect().height() - 170.0).clamp(100.0, 262.0))
                     .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
                         heading(ui, "實際串接");
                         row(ui, "災害示警公開平台・Atom feed（全部警報）", crate::alerts::FEED_URL);
                         row(ui, "災害示警公開平台・網站", "https://alerts.ncdr.nat.gov.tw/web/");
-                        ui.label(
-                            egui::RichText::new("每筆示警的 CAP 明細由程式自動抓，補規模、深度、震央經緯與最大震度。")
-                                .size(10.5)
-                                .color(weak),
-                        );
                         heading(ui, "原始發布機關");
                         row(ui, "中央氣象署・地震速報與天氣特報", "https://www.cwa.gov.tw/");
                         row(ui, "經濟部水利署・水位與淹水警戒", "https://www.wra.gov.tw/");
@@ -822,12 +818,7 @@ impl App {
                         row(ui, "全民防衛動員署・防空演習", "https://adma.mnd.gov.tw/");
                         heading(ui, "怎麼算的");
                         ui.label(
-                            egui::RichText::new("距離用天氣定位的所在位置算，還沒定位就用台北車站。")
-                                .size(10.5)
-                                .color(weak),
-                        );
-                        ui.label(
-                            egui::RichText::new("抵達倒數按 S 波 3.5 km/s，走斜距（地表距離與深度合成）。")
+                            egui::RichText::new("距離取天氣定位（沒定位用台北車站），抵達倒數按 S 波 3.5 km/s 走斜距。")
                                 .size(10.5)
                                 .color(weak),
                         );

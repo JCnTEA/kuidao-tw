@@ -3761,6 +3761,30 @@ fn alert_page_gear_opens_source_window_instead_of_settings(){
         _=>None,
     }).unwrap();
     assert!(feed.bottom()<close.top(),"串接清單不能壓到下面的按鈕：{feed:?} {close:?}");
+    // 清單最下面那行算法說明要完整落在可視範圍，不能只露一半。
+    let note=h.shapes.iter().find(|s|match &s.shape{
+        egui::Shape::Text(t)=>t.galley.text().starts_with("距離取天氣定位"),
+        _=>false,
+    }).expect("小視窗要有算法說明");
+    if let egui::Shape::Text(t)=&note.shape {
+        assert!(note.clip_rect.contains_rect(t.visual_bounding_rect()),"算法說明被裁掉：{:?} / {:?}",t.visual_bounding_rect(),note.clip_rect);
+    }
+    // 截圖驗證用：DAOZAI_ALERT_SOURCE_PREVIEW=<資料夾> 會把這畫面存成 PNG。
+    if let Some(dest)=std::env::var_os("DAOZAI_ALERT_SOURCE_PREVIEW"){
+        let dest=std::path::PathBuf::from(dest);std::fs::create_dir_all(&dest).unwrap();
+        let env=Env{clock:"09:41:00".into(),today:"2026-10-28".into(),date:"10月28日 週三".into(),..Default::default()};
+        let mut raster=crate::preview_raster::Raster::new(crate::app::CANVAS_W as usize,WIN_H as usize);
+        for _ in 0..3{
+            let raw=egui::RawInput{screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(crate::app::CANVAS_W,WIN_H))),time:Some(h.t),..Default::default()};
+            let output=h.ctx.run(raw,|ctx|{egui::CentralPanel::default().frame(egui::Frame::new()).show(ctx,|ui|{let win=Rect::from_min_size(ui.max_rect().min,Vec2::new(WIN_W,WIN_H));h.app.frame(ui,win,&env);});});
+            raster.update_textures(&output.textures_delta);
+            let mut rgba=Vec::new();
+            raster.buf.fill([0.16,0.18,0.24,1.0]);
+            raster.draw(&h.ctx.tessellate(output.shapes,1.0),1.0);
+            raster.to_rgba8(&mut rgba);
+            image::save_buffer(dest.join("alert-source.png"),&rgba,crate::app::CANVAS_W as u32,WIN_H as u32,image::ColorType::Rgba8).unwrap();
+        }
+    }
 }
 
 #[test]
