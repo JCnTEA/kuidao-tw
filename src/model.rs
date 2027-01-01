@@ -180,7 +180,7 @@ impl Skin {
             Self::Rain => "春天的細雨斜斜落下，滴到島下沿的水面，水面跟著泛起薄霧；停靠哪一邊都一樣。",
             Self::Autumn => "秋風裡楓葉一片片吹落、堆在島的下沿，暖橙底色透著傍晚的陽光；停靠哪一邊都一樣。",
             Self::Snow => "冷白的光從內側照進來，雪片慢慢落下、積在島的下沿；停靠哪一邊都一樣。",
-            Self::NewYear => "夜色島體上空輪流綻放單環、雙環、垂柳與 2027 字型煙火，跨年倒數氣氛。",
+            Self::NewYear => "夜色島體上空多發煙火交替綻放，倒數段顯示 2026、進慶祝段滾成 2027，跨年倒數氣氛。",
         }
     }
     pub fn is_glass(self) -> bool { matches!(self, Self::GlassLight | Self::GlassDark) }

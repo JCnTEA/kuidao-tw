@@ -15,6 +15,7 @@ pub(crate) fn draw(
     brightness: f32,
     feather: f32,
     countdown: Option<u32>,
+    show_year: bool,
 ) {
     let radius = radius.min(rect.width().min(rect.height()) * 0.5);
     match skin {
@@ -28,7 +29,7 @@ pub(crate) fn draw(
         }
         Skin::Snow | Skin::Rain => crate::weather_skin::draw(painter, rect, radius, notch, skin, time, brightness, feather),
         Skin::Autumn => draw_autumn(painter, rect, radius, notch, feather, time, brightness),
-        Skin::NewYear => draw_new_year(painter, rect, radius, notch, feather, time, brightness, countdown),
+        Skin::NewYear => draw_new_year(painter, rect, radius, notch, feather, time, brightness, countdown, show_year),
         _ => {}
     }
 }
@@ -121,6 +122,7 @@ fn draw_new_year(
     time: f64,
     brightness: f32,
     countdown: Option<u32>,
+    show_year: bool,
 ) {
     shade_body(painter, rect, radius, notch, feather, &|_x, y| {
         let top = [14.0, 17.0, 36.0];
@@ -161,28 +163,13 @@ fn draw_new_year(
         ny_burst(painter, rect, radius, center, reach, age_f, kind, [r, g, bl], brightness, b as u32);
     }
 
-    // 慶祝段（倒數結束後）週期綻出「2027」字型，先升起再淡出。
-    if countdown.is_none() {
-        let age = (time - 0.4).rem_euclid(NY_LOOP);
-        if age < NY_LIFE as f64 {
-            let age_f = age as f32 / NY_LIFE;
-            let rise = 0.3;
-            if age_f > rise {
-                let ta = (age_f - rise) / (1.0 - rise);
-                let alpha = (1.0 - ta).powf(1.4) * brightness;
-                if alpha > 0.03 {
-                    let center = pos2(rect.left() + rect.width() * 0.72, rect.top() + rect.height() * 0.30);
-                    let size = (rect.height() * 0.42).clamp(10.0, 16.0);
-                    painter.text(
-                        center,
-                        egui::Align2::CENTER_CENTER,
-                        "2027",
-                        egui::FontId::proportional(size),
-                        Color32::from_rgba_unmultiplied(190, 150, 255, (235.0 * alpha) as u8),
-                    );
-                }
-            }
-        }
+    // 年份數字：倒數段顯示 2026，歸零進慶祝段後末位 6→7 滾動成 2027。
+    if show_year {
+        let celebration = countdown.is_none();
+        let roll_age = time.rem_euclid(NY_LOOP) as f32;
+        let center = pos2(rect.left() + rect.width() * 0.24, rect.center().y);
+        let size = (rect.height() * 0.42).clamp(9.0, 15.0);
+        draw_ny_year(painter, center, size, celebration, roll_age, brightness);
     }
 
     // 倒數計時：右側金色 MM:SS，墊一層暗色襯底讓數字更突顯；僅跨年倒數窗口顯示。
@@ -206,6 +193,34 @@ fn draw_new_year(
             Color32::from_rgba_unmultiplied(255, 206, 110, (235.0 * alpha) as u8),
         );
     }
+}
+
+/// 跨年年份數字：倒數段固定 2026；慶祝段末位由 6 向上滑淡滾動到 7，前三位 202 固定。
+/// `celebration`=false 顯示 2026；true 時依 `roll_age` 滾動到 2027。
+pub(crate) fn draw_ny_year(
+    painter: &egui::Painter,
+    center: Pos2,
+    size: f32,
+    celebration: bool,
+    roll_age: f32,
+    brightness: f32,
+) {
+    const ROLL: f32 = 1.1;
+    let alpha = brightness.clamp(0.0, 1.0);
+    let roll = if celebration { (roll_age / ROLL).clamp(0.0, 1.0) } else { 0.0 };
+    let font = egui::FontId::proportional(size);
+    let prefix = "202";
+    let prefix_galley = painter.layout(prefix.to_string(), font.clone(), Color32::WHITE, f32::INFINITY);
+    let last_galley = painter.layout("7".to_string(), font.clone(), Color32::WHITE, f32::INFINITY);
+    let total_w = prefix_galley.size().x + last_galley.size().x;
+    let h = prefix_galley.size().y;
+    let x0 = center.x - total_w * 0.5;
+    let lx = x0 + prefix_galley.size().x;
+    let slide = -roll * h * 0.35;
+    let color_for = |a: f32| Color32::from_rgba_unmultiplied(255, 210, 120, (235.0 * a * alpha) as u8);
+    painter.text(Pos2::new(x0, center.y), egui::Align2::LEFT_CENTER, prefix, font.clone(), color_for(1.0));
+    painter.text(Pos2::new(lx, center.y + slide), egui::Align2::LEFT_CENTER, "6", font.clone(), color_for(1.0 - roll));
+    painter.text(Pos2::new(lx, center.y + slide), egui::Align2::LEFT_CENTER, "7", font.clone(), color_for(roll));
 }
 
 /// 單發煙火：依樣式把粒子往四面八方散開，附中心亮光、重力與淡出。
