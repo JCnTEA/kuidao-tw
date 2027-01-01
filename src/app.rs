@@ -1080,8 +1080,6 @@ pub struct App {
     pub(crate) fluid_origin:Pos2,
     fluid_art:Option<egui::TextureId>,
     fluid_title:String,
-    /// 跨年皮膚的台北 101 剪影紋理，首次需要時才解碼。
-    ny_tower:Option<egui::TextureHandle>,
     /// 節日慶祝覆蓋層；None 表示不在覆蓋中。
     festival_overlay:Option<FestivalOverlay>,
     /// 今天已播過的節日日期，避免同一天重播；開發版手動預覽不記。
@@ -1341,7 +1339,7 @@ impl App {
             music_artwork: None,
             #[cfg(feature="sdk-js")]
             settings_plugin:None,
-            forced_open_until:0.0, settings_open:false, settings_window:std::sync::Arc::new(std::sync::Mutex::new(crate::settings_window::State::load())), displays:Vec::new(), browser_at_top:false, browser_minimal_active:false, glass_tint:0.0, fluid:Default::default(), fluid_origin:Pos2::ZERO, fluid_art:None, fluid_title:String::new(), ny_tower:None, festival_overlay:None, festival_fired_day:None, screen:None, horizontal_width:WIN_W, settings_focus_requested:false, settings_tab:0, settings_category:0, messenger_statuses:Default::default(), notification_apps:model::NotificationApps::load(), subpage:None, task_dialog:None,
+            forced_open_until:0.0, settings_open:false, settings_window:std::sync::Arc::new(std::sync::Mutex::new(crate::settings_window::State::load())), displays:Vec::new(), browser_at_top:false, browser_minimal_active:false, glass_tint:0.0, fluid:Default::default(), fluid_origin:Pos2::ZERO, fluid_art:None, fluid_title:String::new(), festival_overlay:None, festival_fired_day:None, screen:None, horizontal_width:WIN_W, settings_focus_requested:false, settings_tab:0, settings_category:0, messenger_statuses:Default::default(), notification_apps:model::NotificationApps::load(), subpage:None, task_dialog:None,
             listener_status: "尚未連線".into(),
             notification_bell_until: 0.0, notification_bell_at: -10.0, notice: None, hud_notice: None, hud_alpha: 0.0, notice_width:Spring::new(0.0,CLOSE.0,CLOSE.1), notice_details:false, pending_messengers:Vec::new(), messenger_scroll:0.0, alerts: Default::default(), history: Default::default(), pending: vec![],
             #[cfg(windows)]
@@ -3042,9 +3040,8 @@ impl App {
         if animated_surface {
             let brightness=lerp(if inside {1.0} else {0.78},0.64,pc);
             let countdown = if skin == model::Skin::NewYear { self.holiday_countdown() } else { None };
-            let tower = if skin == model::Skin::NewYear { self.ny_tower_texture(&painter) } else { None };
             crate::animated_skin::draw(&painter, body, radius, (!pill).then_some((dock,flare,flare_h)),
-                skin, if surface_motion {self.t} else {0.0}, brightness, feather, countdown, tower);
+                skin, if surface_motion {self.t} else {0.0}, brightness, feather, countdown);
         }
         #[cfg(all(windows, feature = "sdk-material"))]
         let material_layer = env.material_active.then(|| {
@@ -3853,21 +3850,6 @@ impl App {
         self.h.tune(OPEN_H.0, OPEN_H.1);
         self.w.target = PW;
         self.h.target = self.expanded_height();
-    }
-
-    /// 跨年皮膚專用的台北 101 剪影紋理；首次呼叫時解碼內嵌 PNG，失敗回傳 None。
-    fn ny_tower_texture(&mut self, painter: &egui::Painter) -> Option<egui::TextureId> {
-        if let Some(handle) = &self.ny_tower {
-            return Some(handle.id());
-        }
-        let bytes = include_bytes!("../assets/new-year/taipei101.png");
-        let dyn_img = image::load_from_memory(bytes).ok()?;
-        let rgba = dyn_img.to_rgba8();
-        let (w, h) = (rgba.width() as usize, rgba.height() as usize);
-        let color = egui::ColorImage::from_rgba_unmultiplied([w, h], rgba.as_raw());
-        let handle = painter.ctx().load_texture("ny-tower", color, egui::TextureOptions::LINEAR);
-        self.ny_tower = Some(handle);
-        self.ny_tower.as_ref().map(|t| t.id())
     }
 
     /// 基礎皮膚的換色調色板，也用於獨立設定窗口的預覽。
@@ -4788,7 +4770,7 @@ impl App {
         in_tx
     }
 
-    /// 繪製節日慶祝覆蓋層：跨年直接沿用跨年皮膚的夜色＋101 剪影＋煙火動畫；
+    /// 繪製節日慶祝覆蓋層：跨年直接沿用跨年皮膚的夜色＋煙火動畫；
     /// 其餘節日用節日主色漸層底＋環繞發光點。賀詞與剩餘秒數統一鋪在最上層。
     fn draw_festival_overlay(&mut self, c: &Card) {
         let Some(ov) = &self.festival_overlay else { return; };
@@ -4801,11 +4783,10 @@ impl App {
         let mid_y = h / 2.0;
 
         if festival == crate::festival::Festival::NewYear {
-            // 沿用跨年皮膚動畫：夜色漸層、星星微光、台北 101 剪影、四發煙火。
+            // 沿用跨年皮膚動畫：夜色漸層、星星微光、四發煙火。
             // 不帶右側倒數（覆蓋層已顯示「剩餘 X 秒」），第四發仍綻出 2027 字型。
             let radius = rect.height().min(rect.width()) * 0.5;
             let feather = 1.0 / c.ui.ctx().pixels_per_point();
-            let tower = self.ny_tower_texture(&c.painter);
             crate::animated_skin::draw(
                 &c.painter,
                 rect,
@@ -4816,7 +4797,6 @@ impl App {
                 1.0,
                 feather,
                 None,
-                tower,
             );
         } else {
             let (top, bottom) = festival.background();

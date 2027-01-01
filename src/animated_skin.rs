@@ -15,7 +15,6 @@ pub(crate) fn draw(
     brightness: f32,
     feather: f32,
     countdown: Option<u32>,
-    tower: Option<egui::TextureId>,
 ) {
     let radius = radius.min(rect.width().min(rect.height()) * 0.5);
     match skin {
@@ -29,7 +28,7 @@ pub(crate) fn draw(
         }
         Skin::Snow | Skin::Rain => crate::weather_skin::draw(painter, rect, radius, notch, skin, time, brightness, feather),
         Skin::Autumn => draw_autumn(painter, rect, radius, notch, feather, time, brightness),
-        Skin::NewYear => draw_new_year(painter, rect, radius, notch, feather, time, brightness, countdown, tower),
+        Skin::NewYear => draw_new_year(painter, rect, radius, notch, feather, time, brightness, countdown),
         _ => {}
     }
 }
@@ -72,6 +71,8 @@ fn draw_autumn(painter: &egui::Painter, rect: Rect, radius: f32, notch: Option<(
             egui::Stroke::NONE,
         ));
     }
+    // 落葉在島下沿堆成一層，邊緣起伏、比落雪矮一點，免得蓋到頁碼點。
+    crate::weather_skin::settled_leaves(&painter, rect, radius, notch.map(|(dock, ..)| dock), time, brightness);
 }
 
 /// 跨年煙火：夜色漸層底、星星微光，每 6 秒一輪四發不同樣式煙火（含 2027 字型）。
@@ -88,7 +89,6 @@ fn draw_new_year(
     time: f64,
     brightness: f32,
     countdown: Option<u32>,
-    tower: Option<egui::TextureId>,
 ) {
     shade_body(painter, rect, radius, notch, feather, &|_x, y| {
         let top = [14.0, 17.0, 36.0];
@@ -116,22 +116,7 @@ fn draw_new_year(
         }
     }
 
-    // 台北 101 剪影：靠左下貼齊，依島體高度縮放；透明底直接疊在夜色上。
-    // 收成細條（高度不足）時不貼剪影，避免被壓成一條色塊。
-    let expanded = rect.height() >= 42.0;
-    if let Some(tower) = tower {
-        if expanded {
-            let img_h = rect.height() * 0.94;
-            let img_w = img_h; // 素材為正方形
-            let img_rect = Rect::from_min_max(
-                pos2(rect.left() + 3.0, rect.bottom() - img_h - 1.0),
-                pos2(rect.left() + 3.0 + img_w, rect.bottom() - 1.0),
-            );
-            painter.image(tower, img_rect, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
-        }
-    }
-
-    // 四發煙火，錯開時間在 101 上空右側綻放：單環、雙環、垂柳下墜、2027 字型。
+    // 四發煙火輪流在島體上空綻放：單環、雙環、垂柳下墜、2027 字型。
     let reach = (rect.height() * 0.55).clamp(10.0, 30.0);
     let centers = [(0.56, 0.36), (0.72, 0.22), (0.88, 0.34), (0.68, 0.42)];
     let offsets = [0.2, 1.7, 3.2, 4.6];

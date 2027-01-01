@@ -183,6 +183,48 @@ fn settled_snow(mesh: &mut Mesh, floor: &Floor, tone: f32) {
     }
 }
 
+/// 下沿的落葉堆：暖棕帶子打底，上面疊幾片翹起來的楓葉，風一吹整層會微微起伏。
+pub(crate) fn settled_leaves(painter: &egui::Painter, rect: Rect, radius: f32, dock: Option<Dock>, time: f64, brightness: f32) {
+    let floor = Floor::new(rect, radius, dock);
+    let thick = ((floor.right - floor.left) * 0.032).clamp(1.8, 4.2);
+    let tone = (0.55 + 0.45 * brightness).clamp(0.0, 1.0);
+    let mut mesh = egui::Mesh::default();
+    // 兩層：後面一層深棕、前面一層偏亮的楓紅，交界自然錯開。
+    for (phase, scale, top, body, drift) in [(0.0, 1.30, [176, 96, 44], [74, 40, 22], 0.0), (2.3, 0.92, [222, 138, 62], [104, 54, 28], 0.6)] {
+        ribbon(&mut mesh, floor.walk().map(|(x, ground)| {
+            let u = x - floor.left;
+            let sway = (time * 0.5 + f64::from(phase)) as f32;
+            let wave = 0.5 + 0.30 * (u * 0.085 + phase + sway * 0.4).sin() + 0.20 * (u * 0.23 + phase * 1.7 - sway * 0.3).sin();
+            let surface = ground - thick * scale * (0.45 + 0.85 * wave) - drift;
+            let end = ((x - floor.left).min(floor.right - x) / 4.0).clamp(0.0, 1.0);
+            let surface = surface.min(ground - 0.8 * thick * end);
+            (x, [(surface - 0.6, Color32::TRANSPARENT), (surface, tint(top, (0.85 * tone * end).min(1.0))), (ground.max(surface), tint(body, (0.8 * tone * end).min(1.0)))])
+        }));
+    }
+    painter.add(egui::Shape::mesh(mesh));
+    // 堆上翹起來的葉片：沿下沿固定位置，只隨風微微擺動，不隨時間換位才像真的堆著。
+    const LEAF: [[u8; 3]; 3] = [[238, 160, 78], [198, 96, 48], [156, 74, 40]];
+    for i in 0..22u32 {
+        let seed = i.wrapping_mul(0x85EB_CA6B).wrapping_add(97);
+        let x = floor.left + 3.0 + noise(seed) * (floor.right - floor.left - 6.0).max(1.0);
+        let edge = ((x - floor.left).min(floor.right - x) / 5.0).clamp(0.0, 1.0);
+        if edge <= 0.05 { continue; }
+        let lift = 1.2 + noise(seed.wrapping_add(5)) * thick * 1.5;
+        let bob = ((time * 0.9 + f64::from(noise(seed.wrapping_add(9))) * 6.3).sin() as f32) * 0.35;
+        let center = pos2(x, floor.at(x) - lift + bob);
+        let [r, g, b] = LEAF[i as usize % LEAF.len()];
+        let angle = (noise(seed.wrapping_add(13)) - 0.5) * 1.6;
+        let half = vec2(1.6 + noise(seed.wrapping_add(3)) * 1.2, 0.9);
+        let (sn, cs) = (angle.sin(), angle.cos());
+        let corner = |sx: f32, sy: f32| center + vec2(sx * cs - sy * sn, sx * sn + sy * cs);
+        painter.add(egui::Shape::convex_polygon(
+            vec![corner(half.x, 0.0), corner(0.0, half.y), corner(-half.x, 0.0), corner(0.0, -half.y)],
+            Color32::from_rgba_unmultiplied(r, g, b, (215.0 * tone * edge) as u8),
+            egui::Stroke::NONE,
+        ));
+    }
+}
+
 const WATER: f32 = 2.6;
 /// 涟漪散开的时长，秒。
 const RIPPLE: f32 = 0.5;
@@ -326,5 +368,27 @@ mod tests {
         }
         // 每帧移动的距离小于雨丝长度，前后两帧首尾相接。
         assert!(168.0 * 1.08 / 60.0 < 9.0);
+    }
+}
+
+#[cfg(test)]
+mod leaf_pile_tests {
+    use super::*;
+
+    #[test]
+    fn leaf_pile_stays_inside_the_island_for_every_dock() {
+        let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 60.0));
+        let ctx = egui::Context::default();
+        let output = ctx.run(Default::default(), |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            for dock in [Dock::Top, Dock::Bottom, Dock::Left, Dock::Right] {
+                settled_leaves(&painter, rect, 18.0, Some(dock), 3.5, 1.0);
+            }
+        });
+        assert!(!output.shapes.is_empty(), "落葉堆要畫出東西");
+        for clipped in &output.shapes {
+            let bounds = clipped.shape.visual_bounding_rect();
+            assert!(rect.expand(1.5).contains_rect(bounds), "落葉堆跑到島外：{bounds:?}");
+        }
     }
 }
