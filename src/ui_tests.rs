@@ -3761,6 +3761,10 @@ fn alert_page_gear_opens_source_window_instead_of_settings(){
         _=>None,
     }).unwrap();
     assert!(feed.bottom()<close.top(),"串接清單不能壓到下面的按鈕：{feed:?} {close:?}");
+    // 小視窗在島體外面：命中區與繪製區都要含到，不然「開啟」按下去會穿透到桌面。
+    let modal=h.app.alert_source_rect.expect("要記下小視窗的範圍");
+    assert!(h.hit.union(modal).is_positive() && h.hit.contains_rect(modal),"小視窗要落在滑鼠命中區內：{modal:?} / {:?}",h.hit);
+    assert!(h.region.contains_rect(modal),"小視窗要落在繪製區內：{modal:?} / {:?}",h.region);
     // 清單最下面那行算法說明要完整落在可視範圍，不能只露一半。
     let note=h.shapes.iter().find(|s|match &s.shape{
         egui::Shape::Text(t)=>t.galley.text().starts_with("距離取天氣定位"),
@@ -12140,9 +12144,11 @@ fn anim_states_gallery(){
     }
     // 島上通知：藍牙 / 郵件
     let mut h=fixture();
+    h.app.settings.notifications=true;h.app.settings.system_notify=false;
     h.app.bluetooth_alert(&crate::bt::Device{id:"buds".into(),name:"AirPods Pro".into(),battery:Some(82),kind:crate::bt::DeviceKind::Headphones,connected:true,..Default::default()},true);
     shoot(&mut h,&dest,"osd-bt");
     let mut h=fixture();
+    h.app.settings.notifications=true;h.app.settings.system_notify=false;
     h.app.alert("郵件 · 產品與設計協作團隊","請確認下階段的設計方案和開發排期",6,false);
     shoot(&mut h,&dest,"osd-mail");
     // 信箱詳情

@@ -768,13 +768,13 @@ impl App {
 
     /// 警報頁設定旋鈕的小視窗：資料從哪來、實際串接哪些網站。
     fn alert_source_window(&mut self, ctx: &egui::Context) {
-        if !self.alert_source_open { return; }
+        if !self.alert_source_open { self.alert_source_rect = None; return; }
         let mut close = false;
         let mut pages = false;
         let ink = crate::settings_theme::color(ctx, Color32::from_gray(236), Color32::from_gray(32));
         let weak = crate::settings_theme::color(ctx, Color32::from_gray(170), Color32::from_gray(96));
         let accent = crate::settings_theme::color(ctx, Color32::from_rgb(255, 138, 138), theme::RED);
-        egui::Modal::new(egui::Id::new("alert-source-window"))
+        let modal = egui::Modal::new(egui::Id::new("alert-source-window"))
             .frame(crate::extras::settings_modal_frame(ctx))
             .backdrop_color(Color32::from_black_alpha(120))
             .show(ctx, |ui| {
@@ -843,7 +843,9 @@ impl App {
                     });
                 });
             });
-        if close || pages { self.alert_source_open = false; }
+        // 記下小視窗的實際範圍，命中區與繪製區才含得到島體外的部分。
+        self.alert_source_rect = Some(modal.response.rect);
+        if close || pages || modal.should_close() { self.alert_source_open = false; self.alert_source_rect = None; }
         if pages {
             self.settings_tab = crate::app::PAGE_SETTINGS_TABS[crate::app::ALERT_PAGE];
             self.open_settings();

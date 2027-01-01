@@ -1039,6 +1039,8 @@ pub struct App {
     pub(crate) alert_last_poll: Option<std::time::Instant>,
     /// 警報頁設定旋鈕開的「資料來源與串接網站」小視窗。
     pub(crate) alert_source_open: bool,
+    /// 小視窗在畫布上的實際範圍：開在島體外面，命中區與繪製區都要含進來才點得到。
+    pub(crate) alert_source_rect: Option<egui::Rect>,
     pub(crate) settings_editing: bool,
     pub(crate) ring_shown: Spring,
     pub(crate) reset_spin: Spring,
@@ -1318,6 +1320,7 @@ impl App {
             alert_rx: None,
             alert_last_poll: None,
             alert_source_open: false,
+            alert_source_rect: None,
             settings_editing:false,
             ring_shown: Spring::new(1.0, 160.0, 0.95),
             reset_spin: Spring::new(0.0, 160.0, 0.82),
@@ -3327,6 +3330,10 @@ impl App {
         // 全螢幕隱藏或螢幕鎖定時整個視窗都不該接收滑鼠，否則看不到的島仍會攔住遊戲點擊。
         // 用零面積矩形而不是 Rect::NOTHING：NOTHING 是 ±inf，換算成相對座標會變 NaN。
         let next_hit=if env.fullscreen_hidden || env.screen_locked {Rect::ZERO} else if side {self.side_hit_rect(win,self.progress(),self.page_height.pos).translate(offset)} else {orient(self.hit_rect(cx,top,self.progress()))};
+        // 警報資料來源小視窗開在島體外，滑鼠命中區要跟著長出去，不然裡面的「開啟」會被穿透掉。
+        let next_hit=if self.page==ALERT_PAGE {
+            self.alert_source_rect.filter(|_| self.alert_source_open).map_or(next_hit,|r|next_hit.union(r))
+        } else {next_hit};
         #[cfg(feature="sdk-js")]
         if page_before!=self.page || !self.open || self.page<PAGE_NAMES.len()
             || self.status_values_blocked(env) {
@@ -3356,7 +3363,7 @@ impl App {
             || self.hover_since.is_some() && !self.open || self.leave_since.is_some() || page_transition;
         FrameOut {
             geometry_transitioning,
-            region: rel(floating_toast.into_iter().chain(self.shelf_menu_rect.map(|r|r.union(r + ctx.style().visuals.popup_shadow.margin()).expand(1.0 / ctx.pixels_per_point()))).fold(region,Rect::union).intersect(ui.max_rect())),
+            region: rel(self.alert_source_rect.filter(|_| self.alert_source_open && self.page==ALERT_PAGE).into_iter().chain(floating_toast).chain(self.shelf_menu_rect.map(|r|r.union(r + ctx.style().visuals.popup_shadow.margin()).expand(1.0 / ctx.pixels_per_point()))).fold(region,Rect::union).intersect(ui.max_rect())),
             glass: glass_region,
             blur: glass_skin && self.settings.glass_blur,
             #[cfg(all(windows, feature = "sdk-material"))]
