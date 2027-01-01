@@ -1,7 +1,8 @@
 ; -*- coding: utf-8 -*-
 ; 開發版專用安裝檔：每位使用者自己安裝，不需要管理員權限。
-; 只放進極小的開發版啟動器（KuidaoDevLauncher.exe），第一次開啟會下載最新的
-; 開發版發布包（程式＋素材），之後每次啟動都比版本、自動換新版。
+; 安裝檔直接帶當次建置的程式與素材（dist），裝完就能開，不必等網路；
+; 另外附一支極小的啟動器（KuidaoDevLauncher.exe），之後每次啟動都比版本、自動換整包。
+; 開發版裝在 %LOCALAPPDATA%\KuidaoDev，跟正式版互不覆蓋，也不會去關正式版。
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
@@ -12,10 +13,10 @@ Unicode true
   !error "BOOTSTRAP_EXE is required"
 !endif
 !ifndef DISPLAY_VERSION
-  !define DISPLAY_VERSION "0.8.8.1"
+  !define DISPLAY_VERSION "0.8.8.3"
 !endif
 !ifndef DISPLAY_VERSION_NUM
-  !define DISPLAY_VERSION_NUM "0.8.8.1.0"
+  !define DISPLAY_VERSION_NUM "0.8.8.3.0"
 !endif
 !ifndef OUTPUT_FILE
   !define OUTPUT_FILE "KuidaoDev-Setup-TW-x64.exe"
@@ -42,39 +43,18 @@ VIAddVersionKey /LANG=1028 "LegalCopyright" "鬼島貢獻者"
 !define MUI_UNICON "${PROJECT_DIR}\assets\kuidao.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "${APP_NAME}"
-!define MUI_WELCOMEPAGE_TEXT "開發版安裝在自己的使用者資料夾（%LOCALAPPDATA%\KuidaoDev），不需要管理員權限，也不會跟正式版互相蓋掉。$\r$\n$\r$\n安裝包只有一個極小的啟動器；按下完成後會自動抓最新的開發版，之後每次開啟都會先確認版本、自動更新程式與素材。"
+!define MUI_WELCOMEPAGE_TEXT "開發版安裝在自己的使用者資料夾（%LOCALAPPDATA%\KuidaoDev），不需要管理員權限，也不會跟正式版互相蓋掉。$\r$\n$\r$\n安裝在自己的使用者資料夾，不需要管理員權限。程式與素材會隨安裝檔一起裝好，按完成即可直接開啟；之後每次開啟都會先確認版本、自動更新程式與素材。也不會動到正式版的安裝內容。"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_TITLE "開發版啟動器已安裝"
-!define MUI_FINISHPAGE_TEXT "啟動器會下載最新的開發版（程式與素材），下載完成便會開啟鬼島開發版。版本只差一版時會開更新視窗；差距更大會自動重啟更新。每天 00:00 也會檢查，電腦關機後開機同樣會處理。"
+!define MUI_FINISHPAGE_TITLE "鬼島開發版已安裝完成"
+!define MUI_FINISHPAGE_TEXT "程式與素材已一起裝好，按「完成」就能直接開啟，不需要再等網路下載。之後每次開啟都會先跟線上比版本，有新版會自動換掉整包（設定與資料都會保留）。每天 00:00 也會檢查一次。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${LAUNCHER_NAME}"
-!define MUI_FINISHPAGE_RUN_PARAMETERS "--update"
-!define MUI_FINISHPAGE_RUN_TEXT "下載並開啟開發版"
+!define MUI_FINISHPAGE_RUN_TEXT "開啟鬼島開發版"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "TradChinese"
 BrandingText " "
-
-; 正式版（kuidao.exe／kuidao-bootstrap.exe）可能在背景執行且常駐在島上，
-; 開發版要安裝就把正式版先關掉：只結束程序，不會移除正式版的安裝內容與設定。
-Function CloseOfficial
-  StrCpy $1 0
-  nsExec::ExecToStack 'taskkill /F /T /IM kuidao.exe'
-  Pop $0
-  ${If} $0 == 0
-    StrCpy $1 1
-  ${EndIf}
-  nsExec::ExecToStack 'taskkill /F /T /IM kuidao-bootstrap.exe'
-  Pop $0
-  ${If} $0 == 0
-    StrCpy $1 1
-  ${EndIf}
-  ${If} $1 == 1
-    Sleep 400
-    MessageBox MB_OK|MB_ICONINFORMATION "偵測到正式版正在執行，已先關閉正式版。$\r$\n$\r$\n正式版的安裝檔案與設定都會保留，之後仍可繼續使用正式版。"
-  ${EndIf}
-FunctionEnd
 
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -89,7 +69,6 @@ Function .onInit
   ${EndIf}
   SetShellVarContext current
   SetRegView 64
-  Call CloseOfficial
 FunctionEnd
 
 Section "Install"
@@ -98,7 +77,11 @@ Section "Install"
   Sleep 300
   SetOutPath "$INSTDIR"
   File /oname=${LAUNCHER_NAME} "${BOOTSTRAP_EXE}"
-  File "${PROJECT_DIR}\LICENSE"
+  ; 程式與素材隨安裝檔一起裝好，安裝完不必再等網路下載；之後由啟動器負責換版。
+  File /r "${PROJECT_DIR}\dist\*"
+  FileOpen $0 "$INSTDIR\dev-version.txt" w
+  FileWrite $0 "${DISPLAY_VERSION}"
+  FileClose $0
   File "${PROJECT_DIR}\THIRD_PARTY_NOTICES.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -135,5 +118,5 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APP_NAME}解除安裝.lnk"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   ; 設定與歌詞庫留在 %APPDATA%\Kuidao，重新安裝後仍可使用。
-  RMDir "$INSTDIR"
+  RMDir /r "$INSTDIR"
 SectionEnd
