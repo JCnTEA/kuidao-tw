@@ -4783,8 +4783,8 @@ impl App {
         let mid_y = h / 2.0;
 
         if festival == crate::festival::Festival::NewYear {
-            // 沿用跨年皮膚動畫：夜色漸層、星星微光、四發煙火。
-            // 不帶右側倒數（覆蓋層已顯示「剩餘 X 秒」），第四發仍綻出 2027 字型。
+            // 沿用跨年皮膚動畫：夜色漸層、星星微光與多發交替煙火。
+            // 不帶右側倒數（覆蓋層已顯示「剩餘 X 秒」），慶祝段週期綻出 2027 字型。
             let radius = rect.height().min(rect.width()) * 0.5;
             let feather = 1.0 / c.ui.ctx().pixels_per_point();
             crate::animated_skin::draw(

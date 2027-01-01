@@ -75,10 +75,42 @@ fn draw_autumn(painter: &egui::Painter, rect: Rect, radius: f32, notch: Option<(
     crate::weather_skin::settled_leaves(&painter, rect, radius, notch.map(|(dock, ..)| dock), time, brightness);
 }
 
-/// 跨年煙火：夜色漸層底、星星微光，每 6 秒一輪四發不同樣式煙火（含 2027 字型）。
-const NY_LOOP: f64 = 6.0;
-const NY_LIFE: f32 = 1.5;
-const NY_COLORS: [[u8; 3]; 4] = [[255, 206, 110], [255, 128, 150], [128, 216, 230], [190, 150, 255]];
+/// 跨年煙火：夜色漸層底、星星微光，一輪內多發錯開綻放，球狀／環狀／雙環／垂柳／星芒交替。
+const NY_LOOP: f64 = 5.0;
+const NY_LIFE: f32 = 1.9;
+const NY_COLORS: [[u8; 3]; 8] = [
+    [255, 206, 110], // 金
+    [255, 128, 150], // 粉
+    [128, 216, 230], // 青
+    [190, 150, 255], // 紫
+    [255, 150, 120], // 橘紅
+    [150, 230, 170], // 綠
+    [226, 234, 255], // 冰白
+    [255, 180, 220], // 玫紅
+];
+
+/// 煙火樣式：牡丹球狀。
+const NY_PEONY: u8 = 0;
+/// 煙火樣式：單環。
+const NY_RING: u8 = 1;
+/// 煙火樣式：垂柳下墜。
+const NY_WILLOW: u8 = 2;
+/// 煙火樣式：雙環。
+const NY_DOUBLE: u8 = 3;
+/// 煙火樣式：星芒放射。
+const NY_STAR: u8 = 4;
+
+/// 一輪內的發排程：(水平位置, 垂直位置, 樣式, 色彩索引, 延遲秒)。
+const NY_SHELLS: [(f32, f32, u8, u8, f32); 8] = [
+    (0.60, 0.34, NY_PEONY, 0, 0.0),
+    (0.78, 0.20, NY_RING, 1, 0.6),
+    (0.90, 0.36, NY_WILLOW, 2, 1.2),
+    (0.66, 0.46, NY_DOUBLE, 3, 1.9),
+    (0.85, 0.30, NY_PEONY, 4, 2.6),
+    (0.57, 0.24, NY_STAR, 5, 3.2),
+    (0.93, 0.22, NY_RING, 6, 3.8),
+    (0.75, 0.48, NY_WILLOW, 7, 4.3),
+];
 
 fn draw_new_year(
     painter: &egui::Painter,
@@ -116,27 +148,30 @@ fn draw_new_year(
         }
     }
 
-    // 四發煙火輪流在島體上空綻放：單環、雙環、垂柳下墜、2027 字型。
+    // 多發煙火錯開在島體上空右側綻放，樣式與色彩交替，彼此疊出熱鬧的夜空。
     let reach = (rect.height() * 0.55).clamp(10.0, 30.0);
-    let centers = [(0.56, 0.36), (0.72, 0.22), (0.88, 0.34), (0.68, 0.42)];
-    let offsets = [0.2, 1.7, 3.2, 4.6];
-    let rings: [[f32; 2]; 4] = [[1.0, 0.0], [1.0, 0.62], [1.0, 0.0], [1.0, 0.0]];
-    for (b, &(cx, cy)) in centers.iter().enumerate() {
-        let age = (time - offsets[b]).rem_euclid(NY_LOOP);
+    for (b, &(cx, cy, kind, color, off)) in NY_SHELLS.iter().enumerate() {
+        let age = (time - off as f64).rem_euclid(NY_LOOP);
         if age > NY_LIFE as f64 {
             continue;
         }
         let age_f = age as f32 / NY_LIFE;
         let center = pos2(rect.left() + rect.width() * cx, rect.top() + rect.height() * cy);
-        let [r, g, bl] = NY_COLORS[b % NY_COLORS.len()];
+        let [r, g, bl] = NY_COLORS[(color as usize) % NY_COLORS.len()];
+        ny_burst(painter, rect, radius, center, reach, age_f, kind, [r, g, bl], brightness, b as u32);
+    }
 
-        // 第四發：慶祝段（倒數結束後）綻出「2027」字型，先升起再淡出。
-        if b == 3 && countdown.is_none() {
+    // 慶祝段（倒數結束後）週期綻出「2027」字型，先升起再淡出。
+    if countdown.is_none() {
+        let age = (time - 0.4).rem_euclid(NY_LOOP);
+        if age < NY_LIFE as f64 {
+            let age_f = age as f32 / NY_LIFE;
             let rise = 0.3;
             if age_f > rise {
                 let ta = (age_f - rise) / (1.0 - rise);
                 let alpha = (1.0 - ta).powf(1.4) * brightness;
                 if alpha > 0.03 {
+                    let center = pos2(rect.left() + rect.width() * 0.72, rect.top() + rect.height() * 0.30);
                     let size = (rect.height() * 0.42).clamp(10.0, 16.0);
                     painter.text(
                         center,
@@ -146,28 +181,6 @@ fn draw_new_year(
                         Color32::from_rgba_unmultiplied(190, 150, 255, (235.0 * alpha) as u8),
                     );
                 }
-            }
-            continue;
-        }
-
-        let particles = 14;
-        for j in 0..particles {
-            let ang = std::f32::consts::TAU * j as f32 / particles as f32 + b as f32 * 0.35;
-            let dir = vec2(ang.cos(), ang.sin());
-            for &ring in &rings[b] {
-                if ring <= 0.0 {
-                    continue;
-                }
-                // 垂柳款（第三發）粒子受重力下墜，尾跡拉長。
-                let gravity = if b == 2 { age_f * age_f * reach * 0.9 } else { 0.0 };
-                let at = center + dir * (age_f * reach * ring) + vec2(0.0, gravity);
-                let fade = (1.0 - age_f).powf(1.6);
-                let alpha = fade * brightness * halo_coverage(rect, radius, at, 1.6);
-                if alpha < 0.02 {
-                    continue;
-                }
-                painter.circle_filled(at, 1.6, Color32::from_rgba_unmultiplied(r, g, bl, (40.0 * alpha) as u8));
-                painter.circle_filled(at, 0.7, Color32::from_rgba_unmultiplied(r, g, bl, (210.0 * alpha) as u8));
             }
         }
     }
@@ -192,6 +205,103 @@ fn draw_new_year(
             egui::FontId::proportional(size),
             Color32::from_rgba_unmultiplied(255, 206, 110, (235.0 * alpha) as u8),
         );
+    }
+}
+
+/// 單發煙火：依樣式把粒子往四面八方散開，附中心亮光、重力與淡出。
+#[allow(clippy::too_many_arguments)]
+fn ny_burst(
+    painter: &egui::Painter,
+    rect: Rect,
+    radius: f32,
+    center: Pos2,
+    reach: f32,
+    age_f: f32,
+    kind: u8,
+    [r, g, bl]: [u8; 3],
+    brightness: f32,
+    seed: u32,
+) {
+    let fade = (1.0 - age_f).powf(1.5);
+    if fade < 0.02 {
+        return;
+    }
+    let nse = |k: u32| noise(seed.wrapping_mul(31).wrapping_add(k));
+
+    // 綻放瞬間的中心柔光。
+    let glow = (1.0 - age_f).min(1.0) * 0.28 * fade;
+    if glow > 0.02 {
+        painter.circle_filled(
+            center,
+            reach * 0.34,
+            Color32::from_rgba_unmultiplied(r, g, bl, (glow * 255.0) as u8),
+        );
+    }
+
+    let dot = |painter: &egui::Painter, at: Pos2, scale: f32, a: f32| {
+        let alpha = a * brightness * halo_coverage(rect, radius, at, 1.6);
+        if alpha < 0.02 {
+            return;
+        }
+        painter.circle_filled(at, 1.7 * scale, Color32::from_rgba_unmultiplied(r, g, bl, (40.0 * alpha) as u8));
+        painter.circle_filled(at, 0.75 * scale, Color32::from_rgba_unmultiplied(r, g, bl, (215.0 * alpha) as u8));
+    };
+
+    match kind {
+        NY_PEONY => {
+            let n = 26;
+            for j in 0..n {
+                let ang = std::f32::consts::TAU * j as f32 / n as f32 + nse(j) * 0.3;
+                let dir = vec2(ang.cos(), ang.sin());
+                let speed = reach * (0.5 + 0.5 * nse(j + 1));
+                let gravity = age_f * age_f * reach * 0.12;
+                let at = center + dir * (age_f * speed) + vec2(0.0, gravity);
+                dot(painter, at, 0.8 + 0.4 * nse(j + 2), fade);
+            }
+        }
+        NY_RING => {
+            let n = 18;
+            for j in 0..n {
+                let ang = std::f32::consts::TAU * j as f32 / n as f32 + seed as f32 * 0.35;
+                let dir = vec2(ang.cos(), ang.sin());
+                let at = center + dir * (age_f * reach);
+                dot(painter, at, 1.0, fade);
+            }
+        }
+        NY_DOUBLE => {
+            for (n, rr) in [(18, 1.0), (14, 0.62)] {
+                for j in 0..n {
+                    let ang = std::f32::consts::TAU * j as f32 / n as f32;
+                    let dir = vec2(ang.cos(), ang.sin());
+                    let at = center + dir * (age_f * reach * rr);
+                    dot(painter, at, 0.9, fade * if rr < 0.8 { 0.7 } else { 1.0 });
+                }
+            }
+        }
+        NY_WILLOW => {
+            let n = 22;
+            for j in 0..n {
+                let ang = std::f32::consts::TAU * j as f32 / n as f32 + nse(j) * 0.4;
+                let dir = vec2(ang.cos(), ang.sin());
+                let speed = reach * (0.6 + 0.35 * nse(j + 1));
+                let gravity = age_f * age_f * reach * 0.9;
+                let at = center + dir * (age_f * speed) + vec2(0.0, gravity);
+                let f2 = (1.0 - age_f).powf(1.1);
+                dot(painter, at, 0.85, f2);
+            }
+        }
+        NY_STAR => {
+            let spokes = 8;
+            for s in 0..spokes {
+                let ang = std::f32::consts::TAU * s as f32 / spokes as f32;
+                let dir = vec2(ang.cos(), ang.sin());
+                for k in 1..=3 {
+                    let at = center + dir * (reach * (k as f32 / 3.0) * age_f);
+                    dot(painter, at, 1.0 - 0.18 * k as f32, fade);
+                }
+            }
+        }
+        _ => {}
     }
 }
 

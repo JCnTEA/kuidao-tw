@@ -4917,7 +4917,7 @@ impl App {
                                     });
                                 });
                                 self.settings.festival_preview=festival_preview;
-                                settings_hint(ui,"只在開發版出現：強制打開島體預覽節日慶祝畫面，跨年約 60 秒、其餘 10 秒，播完自動回到原頁面。");
+                                settings_hint(ui,"只在開發版出現：強制打開島體預覽節日慶祝畫面，跨年約 20 秒、其餘 10 秒，播完自動回到原頁面。");
                             }
                             #[cfg(all(windows,feature="sdk-js",feature="sdk-material"))]
                             {
