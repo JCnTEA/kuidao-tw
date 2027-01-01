@@ -1190,6 +1190,30 @@ mod tests {
     }
 
     #[test]
+    fn language_defaults_to_auto_and_round_trips() {
+        let _guard = crate::ui_tests::ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("daozai-language-{}-{nonce}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+
+        let previous = std::env::var_os("DAOZAI_DATA_DIR");
+        std::env::set_var("DAOZAI_DATA_DIR", &dir);
+        assert_eq!(Settings::default().language,"auto","介面語言預設要跟隨系統");
+        let mut settings = Settings::load();
+        settings.language = "ja".into();
+        settings.save();
+        let reloaded = Settings::load();
+        match previous {
+            Some(previous) => std::env::set_var("DAOZAI_DATA_DIR", previous),
+            None => std::env::remove_var("DAOZAI_DATA_DIR"),
+        }
+        fs::remove_dir_all(&dir).unwrap();
+
+        assert_eq!(reloaded.language,"ja","選過的語言要存得下來");
+        assert_eq!(crate::language::resolve(&reloaded.language).code,"ja");
+    }
+
+    #[test]
     fn timer_sound_defaults_on_and_round_trips() {
         let _guard = crate::ui_tests::ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
