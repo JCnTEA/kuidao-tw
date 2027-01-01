@@ -8402,12 +8402,13 @@ fn general_settings_controls_fit_when_resizing_to_minimum_width() {
             *capture.lock().unwrap()=Some(ctx.run(input,|ctx|(viewport.viewport_ui_cb)(ctx)));
         });
         // 皮膚與大小在「外觀」，位置微調在「位置」。
-        for (tab,labels) in [(crate::extras::SETTINGS_TAB_APPEARANCE,vec!["經典","奶油","毛玻璃·淺","毛玻璃·深","懸浮雲","恢復預設"]),(crate::extras::SETTINGS_TAB_POSITION,vec!["恢復居中"])] {
+        for (tab,labels) in [(crate::extras::SETTINGS_TAB_APPEARANCE,vec!["皮膚","毛玻璃·深"]),(crate::extras::SETTINGS_TAB_POSITION,vec!["恢復居中"])] {
         h.app.settings_tab=tab;
         for _ in 0..3 {let _=h.ctx.run(Default::default(),|ctx|h.app.settings_ui(ctx,false));}
         let frame=output.lock().unwrap().take().unwrap();
         for label in labels {
-            let shape=frame.shapes.iter().find(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==label))
+            // 皮膚收在一個框裡，文字是「目前皮膚 ▾」，所以比對前綴。
+            let shape=frame.shapes.iter().find(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==label||t.galley.text().starts_with(label)))
                 .unwrap_or_else(||panic!("窗口寬 {width} 時缺少控件 {label}"));
             assert!(shape.clip_rect.contains_rect(shape.shape.visual_bounding_rect()),"窗口寬 {width} 時 {label} 被裁切");
         }

@@ -42,7 +42,7 @@ pub const GLASS_LIGHT_READABLE: Palette = Palette { paper: [255, 255, 255], ink:
 /// 毛玻璃·深：保持黑底白字，只把灰色文字提亮、卡片底調透，適配更通透的深色玻璃。
 pub const GLASS_DARK: Palette = Palette { paper: [0, 0, 0], ink: [255, 255, 255], accent: None, dark_alpha: 0.5, lift: 0.6, darken: 1.0, chip: 1.0, glass_chrome: false };
 
-/// 懸浮漸層：由上而下的色停（sRGB 0..255），t=0 取第一段、t=1 取最後一段。
+/// 漸層：由上而下的色停（sRGB 0..255），t=0 取第一段、t=1 取最後一段。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Gradient {
     pub stops: [[u8; 3]; 3],
@@ -80,22 +80,22 @@ impl Gradient {
     }
 }
 
-/// 懸浮·紫霞：深紫 → 洋紅 → 桃紅。
+/// 紫霞：深紫 → 洋紅 → 桃紅。
 pub const GRAD_AURORA: Gradient = Gradient { stops: [[64, 12, 134], [178, 16, 148], [232, 22, 86]] };
-/// 懸浮·深海：淺藍 → 藍 → 深藍。
+/// 深海：淺藍 → 藍 → 深藍。
 pub const GRAD_ABYSS: Gradient = Gradient { stops: [[88, 138, 224], [38, 88, 190], [14, 52, 132]] };
-/// 懸浮·霓虹：綠黃 → 橙 → 紫。
+/// 霓虹：綠黃 → 橙 → 紫。
 pub const GRAD_NEON: Gradient = Gradient { stops: [[126, 208, 112], [242, 148, 70], [168, 50, 168]] };
-/// 懸浮·夕陽：紅 → 橘 → 金黃。
+/// 夕陽：紅 → 橘 → 金黃。
 pub const GRAD_SUNSET: Gradient = Gradient { stops: [[222, 50, 88], [244, 128, 48], [250, 198, 58]] };
-/// 懸浮·糖粉：紫 → 粉 → 洋紅。
+/// 糖粉：紫 → 粉 → 洋紅。
 pub const GRAD_PINK: Gradient = Gradient { stops: [[162, 62, 208], [230, 112, 200], [240, 44, 140]] };
-/// 懸浮·藍紫：藍 → 藍紫 → 洋紅。
+/// 藍紫：藍 → 藍紫 → 洋紅。
 pub const GRAD_VIOLET: Gradient = Gradient { stops: [[70, 160, 222], [94, 74, 208], [204, 74, 152]] };
-/// 懸浮·碧野：藍 → 綠 → 黃。
+/// 碧野：藍 → 綠 → 黃。
 pub const GRAD_MEADOW: Gradient = Gradient { stops: [[64, 166, 226], [76, 196, 136], [212, 210, 74]] };
 
-/// 某個皮膚的懸浮漸層；不是漸層皮膚時回 None。
+/// 某個皮膚的漸層；不是漸層皮膚時回 None。
 pub fn gradient(skin: crate::model::Skin) -> Option<Gradient> {
     use crate::model::Skin;
     Some(match skin {
@@ -110,7 +110,7 @@ pub fn gradient(skin: crate::model::Skin) -> Option<Gradient> {
     })
 }
 
-/// 某個懸浮漸層套用使用者亮度後的色停；非漸層皮膚回 None。
+/// 某個漸層套用使用者亮度後的色停；非漸層皮膚回 None。
 pub fn gradient_with_brightness(skin: crate::model::Skin, percent: u32) -> Option<Gradient> {
     gradient(skin).map(|gradient| gradient.dimmed(percent))
 }

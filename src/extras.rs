@@ -4848,14 +4848,26 @@ impl App {
                             #[cfg(not(feature="sdk-js"))]
                             let plugin_picker=false;
                             if !plugin_picker {
-                                let (plain,gradient):(Vec<(Skin,&str)>,Vec<(Skin,&str)>) = Skin::ALL
-                                    .iter()
-                                    .map(|s|(*s,s.label()))
-                                    .partition(|(s,_)|!s.is_gradient());
-                                settings_control_row_right(ui,"皮膚",|ui|{settings_segmented(ui,&mut self.settings.skin,&plain,64.0);});
-                                // 懸浮漸層是整片漸層底色，與其他皮膚分開一組，用一條線隔開。
-                                settings_separator(ui);
-                                settings_control_row_right(ui,"懸浮漸層",|ui|{settings_segmented(ui,&mut self.settings.skin,&gradient,64.0);});
+                                // 皮膚收在一個框裡，點開才列分組清單（比照音樂來源的選法）。
+                                let open_id=egui::Id::new("island-skin-picker-open");
+                                let mut open=ui.data(|d|d.get_temp::<bool>(open_id).unwrap_or(false));
+                                let current=self.effective_skin().label();
+                                settings_control_row_right(ui,"皮膚",|ui|{
+                                    let arrow=if open {"▴"} else {"▾"};
+                                    let button=egui::Button::new(egui::RichText::new(format!("{current}  {arrow}")).size(12.0))
+                                        .min_size(egui::vec2(128.0,26.0))
+                                        .fill(settings_color(ui.ctx(),Color32::from_rgb(28,28,30),Color32::from_rgb(230,233,238)))
+                                        .corner_radius(8.0);
+                                    if ui.add(button).clicked(){open=!open;}
+                                });
+                                ui.data_mut(|d|d.insert_temp(open_id,open));
+                                if open {
+                                    for (title,list) in Skin::groups() {
+                                        let options=list.iter().map(|s|(*s,s.label())).collect::<Vec<_>>();
+                                        settings_control_row_right(ui,title,|ui|{settings_segmented(ui,&mut self.settings.skin,&options,64.0);});
+                                    }
+                                    settings_hint(ui,"點上面的皮膚即套用；清單再點一次「皮膚」可收起。");
+                                }
                             }
                             settings_hint(ui,self.effective_skin().description());
                             if self.effective_skin().is_gradient() {
@@ -4950,7 +4962,7 @@ impl App {
                                 ui.label("吉祥物形象");
                                 ui.label(egui::RichText::new("島虎（石虎）").strong());
                             });
-                            settings_hint(ui,"台灣版只保留島虎。經典、奶油、毛玻璃、懸浮雲與懸浮漸層都使用同一組台灣石虎影格；漸層只換島體底色，吉祥物不會變形狀。");
+                            settings_hint(ui,"台灣版只保留島虎。經典、奶油、毛玻璃、雲與漸層都使用同一組台灣石虎影格；漸層只換島體底色，吉祥物不會變形狀。");
                             ui.horizontal(|ui|{
                                 ui.label("吉祥物動畫包");
                                 if ui.button("開啟資料夾").clicked(){crate::mascot_pack::open_folder(self.settings.mascot.key());}

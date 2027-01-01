@@ -28,8 +28,49 @@ pub(crate) fn draw(
             draw_bubbles(painter, rect, radius, phase, brightness);
         }
         Skin::Snow | Skin::Rain => crate::weather_skin::draw(painter, rect, radius, notch, skin, time, brightness, feather),
+        Skin::Autumn => draw_autumn(painter, rect, radius, notch, feather, time, brightness),
         Skin::NewYear => draw_new_year(painter, rect, radius, notch, feather, time, brightness, countdown, tower),
         _ => {}
+    }
+}
+
+/// 秋風：暖橙底、楓葉隨風斜落。葉片位置按島體座標算，切頁變高時只是多露出一些。
+fn draw_autumn(painter: &egui::Painter, rect: Rect, radius: f32, notch: Option<(Dock, f32, f32)>, feather: f32, time: f64, brightness: f32) {
+    shade_body(painter, rect, radius, notch, feather, &|_x, y| {
+        let top = [92.0, 46.0, 24.0];
+        let bottom = [34.0, 16.0, 12.0];
+        let t = y.clamp(0.0, 1.0);
+        let ch = |i: usize| (top[i] + (bottom[i] - top[i]) * t).clamp(0.0, 255.0) as u8;
+        let (r, g, b) = (ch(0), ch(1), ch(2));
+        let tint = |v: u8| (v as f32 * (0.6 + 0.4 * brightness)).clamp(0.0, 255.0) as u8;
+        Color32::from_rgb(tint(r), tint(g), tint(b))
+    });
+    let painter = painter.with_clip_rect(rect);
+    const LEAVES: [[u8; 3]; 4] = [[214, 118, 58], [176, 72, 44], [234, 172, 74], [150, 96, 52]];
+    for i in 0..18u32 {
+        let seed = i.wrapping_mul(0x9E37_79B9);
+        let lane = noise(seed) as f64;
+        let speed = 11.0 + noise(seed.wrapping_add(3)) as f64 * 15.0;
+        let phase = noise(seed.wrapping_add(11)) as f64;
+        let fall = (time * speed / (rect.height().max(1.0) as f64) + phase).fract() as f32;
+        let sway = ((time * 0.8 + phase * 7.0).sin() as f32) * 0.05;
+        let x = (lane as f32 + sway).rem_euclid(1.0);
+        let center = rect.min + vec2(x * rect.width(), fall * rect.height());
+        let spin = (time * 1.6 + phase * std::f64::consts::TAU).sin() as f32;
+        let half = vec2(3.4 * (0.7 + 0.3 * spin.abs()), 2.0);
+        let ang = (time * 1.1 + phase * 6.0) as f32;
+        let (sn, cs) = (ang.sin(), ang.cos());
+        let corner = |sx: f32, sy: f32| center + vec2(sx * cs - sy * sn, sx * sn + sy * cs);
+        let fade = 0.55 + 0.45 * brightness;
+        let color = {
+            let [r, g, b] = LEAVES[i as usize % LEAVES.len()];
+            Color32::from_rgba_unmultiplied(r, g, b, (fade * 235.0) as u8)
+        };
+        painter.add(egui::Shape::convex_polygon(
+            vec![corner(half.x, 0.0), corner(0.0, half.y), corner(-half.x, 0.0), corner(0.0, -half.y)],
+            color,
+            egui::Stroke::NONE,
+        ));
     }
 }
 

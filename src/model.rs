@@ -119,7 +119,7 @@ pub enum Skin {
     GlassLight,
     GlassDark,
     Fluid,
-    /// 懸浮漸層系列：固定色停由上而下鋪滿島體。
+    /// 漸層系列：固定色停由上而下鋪滿島體。
     GradAurora,
     GradAbyss,
     GradNeon,
@@ -135,20 +135,31 @@ pub enum Skin {
     Snow,
     /// 上游 v0.6.80：細雨，雨絲落到下沿的水面。
     Rain,
+    /// 秋風：暖橙底色上吹落楓葉。
+    Autumn,
     /// 跨年：夜色島體上不定時綻放金紅與冷色煙火。
     NewYear,
 }
 
 impl Skin {
-    pub const ALL: [Skin; 17] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow, Skin::StarRain, Self::DeepSea, Self::Snow, Self::Rain, Self::NewYear];
+        pub const ALL: [Skin; 18] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow, Skin::StarRain, Self::DeepSea, Self::Rain, Self::Autumn, Self::Snow, Self::NewYear];
+    /// 皮膚選單的分組：基本、動態、四季主題、漸層。
+    pub const BASIC: &'static [Skin] = &[Skin::Classic, Skin::Fluid, Skin::Cream, Skin::GlassLight, Skin::GlassDark];
+    pub const MOTION: &'static [Skin] = &[Skin::StarRain, Skin::DeepSea];
+    pub const SEASONS: &'static [Skin] = &[Skin::Rain, Skin::Autumn, Skin::Snow, Skin::NewYear];
+    pub const GRADIENTS: &'static [Skin] = &[Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow];
+    /// 選單順序：基本 → 動態 → 四季主題 → 漸層。
+    pub fn groups() -> [(&'static str, &'static [Skin]); 4] {
+        [("基本", Self::BASIC), ("動態", Self::MOTION), ("四季主題", Self::SEASONS), ("漸層", Self::GRADIENTS)]
+    }
     pub fn key(self) -> &'static str {
-        match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::GradAurora => "grad_aurora", Self::GradAbyss => "grad_abyss", Self::GradNeon => "grad_neon", Self::GradSunset => "grad_sunset", Self::GradPink => "grad_pink", Self::GradViolet => "grad_violet", Self::GradMeadow => "grad_meadow", Self::StarRain => "star_rain", Self::DeepSea => "deep_sea", Self::Snow => "snow", Self::Rain => "rain", Self::NewYear => "new_year" }
+        match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::GradAurora => "grad_aurora", Self::GradAbyss => "grad_abyss", Self::GradNeon => "grad_neon", Self::GradSunset => "grad_sunset", Self::GradPink => "grad_pink", Self::GradViolet => "grad_violet", Self::GradMeadow => "grad_meadow", Self::StarRain => "star_rain", Self::DeepSea => "deep_sea", Self::Snow => "snow", Self::Rain => "rain", Self::Autumn => "autumn", Self::NewYear => "new_year" }
     }
     pub fn parse(value: &str) -> Self {
-        match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "grad_aurora" => Self::GradAurora, "grad_abyss" => Self::GradAbyss, "grad_neon" => Self::GradNeon, "grad_sunset" => Self::GradSunset, "grad_pink" => Self::GradPink, "grad_violet" => Self::GradViolet, "grad_meadow" => Self::GradMeadow, "star_rain" => Self::StarRain, "deep_sea" => Self::DeepSea, "snow" | "daylight" => Self::Snow, "rain" => Self::Rain, "new_year" => Self::NewYear, _ => Self::Classic }
+        match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "grad_aurora" => Self::GradAurora, "grad_abyss" => Self::GradAbyss, "grad_neon" => Self::GradNeon, "grad_sunset" => Self::GradSunset, "grad_pink" => Self::GradPink, "grad_violet" => Self::GradViolet, "grad_meadow" => Self::GradMeadow, "star_rain" => Self::StarRain, "deep_sea" => Self::DeepSea, "snow" | "daylight" => Self::Snow, "rain" => Self::Rain, "autumn" | "fall" => Self::Autumn, "new_year" => Self::NewYear, _ => Self::Classic }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Classic => "經典", Self::Fluid => "懸浮雲", Self::Cream => "奶油", Self::GlassLight => "毛玻璃·淺", Self::GlassDark => "毛玻璃·深", Self::GradAurora => "懸浮·紫霞", Self::GradAbyss => "懸浮·深海", Self::GradNeon => "懸浮·霓虹", Self::GradSunset => "懸浮·夕陽", Self::GradPink => "懸浮·糖粉", Self::GradViolet => "懸浮·藍紫", Self::GradMeadow => "懸浮·碧野", Self::StarRain => "星雨", Self::DeepSea => "深海", Self::Snow => "落雪", Self::Rain => "細雨", Self::NewYear => "跨年煙火" }
+        match self { Self::Classic => "經典", Self::Fluid => "雲", Self::Cream => "奶油", Self::GlassLight => "毛玻璃·淺", Self::GlassDark => "毛玻璃·深", Self::GradAurora => "紫霞", Self::GradAbyss => "深海", Self::GradNeon => "霓虹", Self::GradSunset => "夕陽", Self::GradPink => "糖粉", Self::GradViolet => "藍紫", Self::GradMeadow => "碧野", Self::StarRain => "星雨", Self::DeepSea => "海霧", Self::Rain => "細雨", Self::Autumn => "秋風", Self::Snow => "落雪", Self::NewYear => "煙花" }
     }
     pub fn description(self) -> &'static str {
         match self {
@@ -166,15 +177,16 @@ impl Skin {
             Self::GradMeadow => "藍轉綠再轉黃，像晴天草原的遠景，清爽不刺眼。",
             Self::StarRain => "墨黑底上微光星塵由上往下落，安靜但會動。",
             Self::DeepSea => "藍紫薄霧中，遠處微光與近處氣泡緩慢浮動。",
+            Self::Rain => "春天的細雨斜斜落下，滴到島下沿的水面，水面跟著泛起薄霧；停靠哪一邊都一樣。",
+            Self::Autumn => "秋風裡楓葉一片片吹落，暖橙底色透著傍晚的陽光；停靠哪一邊都一樣。",
             Self::Snow => "冷白的光從內側照進來，雪片慢慢落下、積在島的下沿；停靠哪一邊都一樣。",
-            Self::Rain => "細雨斜斜落下，滴到島下沿的水面，水面跟著泛起薄霧；停靠哪一邊都一樣。",
             Self::NewYear => "夜色島體上空輪流綻放單環、雙環、垂柳與 2027 字型煙火，左下角是台北 101 剪影，跨年倒數氣氛。",
         }
     }
     pub fn is_glass(self) -> bool { matches!(self, Self::GlassLight | Self::GlassDark) }
     /// 會自己動的皮膚：繪製後要持續排程重繪。
-    pub(crate) fn has_animated_surface(self) -> bool { matches!(self, Self::StarRain | Self::DeepSea | Self::Snow | Self::Rain | Self::NewYear) }
-    /// 懸浮漸層系列：底色由色停鋪滿，文字固定白色。
+    pub(crate) fn has_animated_surface(self) -> bool { matches!(self, Self::StarRain | Self::DeepSea | Self::Snow | Self::Rain | Self::Autumn | Self::NewYear) }
+    /// 漸層系列：底色由色停鋪滿，文字固定白色。
     pub fn is_gradient(self) -> bool { matches!(self, Self::GradAurora | Self::GradAbyss | Self::GradNeon | Self::GradSunset | Self::GradPink | Self::GradViolet | Self::GradMeadow) }
     /// 純色底（非玻璃、非動態）主題，底色直接取調色盤的紙色。
     pub fn is_solid(self) -> bool { matches!(self, Self::Cream) }
@@ -281,7 +293,7 @@ pub struct Settings {
     pub skin: Skin,
     pub island_shape: IslandShape,
     pub glass_blur: bool,
-    /// 懸浮漸層的亮度百分比（60–100）；隻影響漸層色停，不改文字與圖示。
+    /// 漸層亮度的百分比（60–100）；只影響漸層色停，不改文字與圖示。
     pub gradient_brightness: u32,
     /// 漸層亮度調整開關；關閉時漸層維持原始亮度（100%）。
     pub gradient_brightness_on: bool,
@@ -1330,7 +1342,49 @@ mod weather_skin_tests {
             assert!(!skin.is_glass() && !skin.is_gradient() && !skin.is_solid());
         }
         assert_eq!(Skin::parse("daylight"), Skin::Snow, "舊名 daylight 也要對到落雪");
-        assert_eq!(Skin::ALL.len(), 17, "皮膚表要含落雪、細雨與跨年煙火");
+        assert_eq!(Skin::ALL.len(), 18, "皮膚表要含細雨、秋風、落雪與煙花");
         assert!(Skin::ALL.contains(&Skin::Snow) && Skin::ALL.contains(&Skin::Rain));
+    }
+}
+
+#[cfg(test)]
+mod skin_catalog_tests {
+    use super::Skin;
+
+    #[test]
+    fn every_skin_appears_in_exactly_one_group() {
+        let mut seen = Vec::new();
+        for (title, list) in Skin::groups() {
+            assert!(!list.is_empty(), "{title} 分組不能是空的");
+            for skin in list {
+                assert!(!seen.contains(skin), "{} 同時出現在兩組", skin.label());
+                seen.push(*skin);
+            }
+        }
+        assert_eq!(seen.len(), Skin::ALL.len(), "分組要覆蓋全部皮膚");
+        for skin in Skin::ALL {
+            assert!(seen.contains(&skin), "{} 沒放進任何分組", skin.label());
+        }
+    }
+
+    #[test]
+    fn autumn_is_the_fourth_season_skin() {
+        assert_eq!(Skin::parse("autumn"), Skin::Autumn);
+        assert_eq!(Skin::parse("fall"), Skin::Autumn);
+        assert_eq!(Skin::Autumn.key(), "autumn");
+        assert!(Skin::Autumn.has_animated_surface(), "秋風落葉要持續重繪");
+        assert!(Skin::SEASONS.contains(&Skin::Autumn));
+        assert_eq!(Skin::SEASONS, &[Skin::Rain, Skin::Autumn, Skin::Snow, Skin::NewYear]);
+    }
+
+    #[test]
+    fn skin_names_are_unique_and_have_no_floating_prefix() {
+        let mut labels = Vec::new();
+        for skin in Skin::ALL {
+            let label = skin.label();
+            assert!(!label.contains("懸浮"), "{label} 還帶著「懸浮」字樣");
+            assert!(!labels.contains(&label), "{label} 與其他皮膚撞名");
+            labels.push(label);
+        }
     }
 }
