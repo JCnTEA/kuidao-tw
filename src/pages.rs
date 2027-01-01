@@ -761,6 +761,102 @@ impl App {
             c.text(72.0, y + 17.0, &c.fit(&alert.title, 10.5, W::Regular, 250.0), 10.5, W::Regular, theme::WHITE, H::Left);
             c.text(400.0, y + 17.0, &hhmm(alert.sent), 9.0, W::Regular, theme::GRAY, H::Right);
         }
+        // 右上設定旋鈕按下去是開這個小視窗，內容是資料來源與實際串接的網站。
+        let ctx = c.ui.ctx().clone();
+        self.alert_source_window(&ctx);
+    }
+
+    /// 警報頁設定旋鈕的小視窗：資料從哪來、實際串接哪些網站。
+    fn alert_source_window(&mut self, ctx: &egui::Context) {
+        if !self.alert_source_open { return; }
+        let mut close = false;
+        let mut pages = false;
+        let ink = crate::settings_theme::color(ctx, Color32::from_gray(236), Color32::from_gray(32));
+        let weak = crate::settings_theme::color(ctx, Color32::from_gray(170), Color32::from_gray(96));
+        let accent = crate::settings_theme::color(ctx, Color32::from_rgb(255, 138, 138), theme::RED);
+        egui::Modal::new(egui::Id::new("alert-source-window"))
+            .frame(crate::extras::settings_modal_frame(ctx))
+            .backdrop_color(Color32::from_black_alpha(120))
+            .show(ctx, |ui| {
+                ui.visuals_mut().override_text_color = Some(ink);
+                ui.set_width(410.0);
+                if crate::extras::settings_modal_title(ui, "即時警報・資料來源") { close = true; }
+                let heading = |ui: &mut egui::Ui, text: &str| {
+                    ui.add_space(3.0);
+                    ui.label(egui::RichText::new(text).size(11.5).strong().color(accent));
+                    ui.add_space(2.0);
+                };
+                let row = |ui: &mut egui::Ui, name: &str, url: &str| {
+                    let mut open = false;
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(name).size(12.0));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui
+                                .add(egui::Button::new(egui::RichText::new("開啟").size(11.5)).frame(false))
+                                .on_hover_text(format!("在瀏覽器打開\n{url}"))
+                                .clicked()
+                            {
+                                open = true;
+                            }
+                        });
+                    });
+                    if open { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
+                };
+                ui.label(egui::RichText::new("政府公開資料，免金鑰、免登入；程式每 60 秒抓一次。").size(11.0).color(weak));
+                egui::ScrollArea::vertical().id_salt("alert-source-scroll")
+                    .max_height((ctx.screen_rect().height() - 190.0).clamp(100.0, 240.0))
+                    .show(ui, |ui| {
+                        heading(ui, "實際串接");
+                        row(ui, "災害示警公開平台・Atom feed（全部警報）", crate::alerts::FEED_URL);
+                        row(ui, "災害示警公開平台・網站", "https://alerts.ncdr.nat.gov.tw/web/");
+                        ui.label(
+                            egui::RichText::new("每筆示警的 CAP 明細由程式自動抓，補規模、深度、震央經緯與最大震度。")
+                                .size(10.5)
+                                .color(weak),
+                        );
+                        heading(ui, "原始發布機關");
+                        row(ui, "中央氣象署・地震速報與天氣特報", "https://www.cwa.gov.tw/");
+                        row(ui, "經濟部水利署・水位與淹水警戒", "https://www.wra.gov.tw/");
+                        row(ui, "交通部公路局・道路封閉與管制", "https://www.thb.gov.tw/");
+                        row(ui, "人事行政總處・停班停課", "https://www.dgpa.gov.tw/typh/daily/nds.html");
+                        row(ui, "全民防衛動員署・防空演習", "https://adma.mnd.gov.tw/");
+                        heading(ui, "怎麼算的");
+                        ui.label(
+                            egui::RichText::new("距離用天氣定位的所在位置算，還沒定位就用台北車站。")
+                                .size(10.5)
+                                .color(weak),
+                        );
+                        ui.label(
+                            egui::RichText::new("抵達倒數按 S 波 3.5 km/s，走斜距（地表距離與深度合成）。")
+                                .size(10.5)
+                                .color(weak),
+                        );
+                    });
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_sized([98.0, 26.0], egui::Button::new(egui::RichText::new("頁面管理 ›").size(12.0)))
+                        .on_hover_text("設定裡的頁面管理，可開關警報頁與換位")
+                        .clicked()
+                    {
+                        pages = true;
+                        close = true;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add_sized([72.0, 26.0], egui::Button::new(egui::RichText::new("關閉").size(12.0)))
+                            .clicked()
+                        {
+                            close = true;
+                        }
+                    });
+                });
+            });
+        if close || pages { self.alert_source_open = false; }
+        if pages {
+            self.settings_tab = crate::app::PAGE_SETTINGS_TABS[crate::app::ALERT_PAGE];
+            self.open_settings();
+        }
     }
 
     fn set_phase(&mut self, ph: Phase) {

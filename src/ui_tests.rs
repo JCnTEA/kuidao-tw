@@ -1373,6 +1373,13 @@ fn expanded_settings_routes_preserve_inline_controls(){
         if page==crate::app::TIME_ISLAND_PAGE {h.app.settings.weather_view=1;}
         h.app.show_page(page);h.hover(H::local(200.0,40.0),1.0);
         h.click(H::local(394.0,18.0));
+        // 警報頁的旋鈕是開自己的「資料來源與串接網站」小視窗，不跳一般設定。
+        if page==crate::app::ALERT_PAGE {
+            assert!(h.app.alert_source_open,"警報頁的旋鈕要開資料來源小視窗");
+            assert!(!h.app.settings_open,"警報頁的旋鈕不跳一般設定窗口");
+            assert_eq!(h.app.page,page);
+            continue;
+        }
         assert!(h.app.settings_open,"頁面 {page} 應打開設定窗口");
         assert_eq!(h.app.settings_tab,tab);
         assert_eq!(h.app.page,if page==crate::app::CALENDAR_PAGE {crate::app::MAIL_PAGE} else {page});
@@ -3717,6 +3724,74 @@ fn alert_page_draws_quake_card_and_rows(){
 
 /// 目前時間（Unix 秒）。
 fn now_secs()->f64 {chrono::Utc::now().timestamp() as f64}
+
+#[test]
+fn alert_page_gear_opens_source_window_instead_of_settings(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    h.app.set_page_visible(crate::app::ALERT_PAGE,true);
+    h.app.show_page(crate::app::ALERT_PAGE);
+    h.hover(H::local(200.0,60.0),1.2);
+    assert!(!h.app.alert_source_open,"小視窗預設要是關的");
+    let gear=h.ctx.read_response(egui::Id::new(("card",true,"page-settings"))).expect("警報頁要有設定旋鈕").rect;
+    h.hover(gear.center(),0.4);
+    h.click(gear.center());
+    for _ in 0..3 {h.frame(vec![]);}
+    assert!(h.app.alert_source_open,"警報頁的旋鈕要開資料來源小視窗");
+    assert!(!h.app.settings_open,"警報頁的旋鈕不該跳一般設定視窗");
+    let has=|text:&str|h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t)if t.galley.text().contains(text)));
+    assert!(has("即時警報・資料來源"),"小視窗要有標題");
+    assert!(has("資料來源")||has("實際串接"),"小視窗要說明資料來源");
+    assert!(has("原始發布機關"),"小視窗要列出串接的機關網站");
+    assert!(has("災害示警公開平台・Atom feed（全部警報）"),"要寫出實際串接的 feed");
+    // 小視窗不能超出島的畫布：標題、關閉鍵與頁面管理入口都要留在畫面內。
+    let canvas=Rect::from_min_size(Pos2::ZERO,egui::vec2(crate::app::CANVAS_W,WIN_H));
+    for text in ["即時警報・資料來源","關閉","頁面管理 ›"] {
+        let rect=h.shapes.iter().find_map(|s|match &s.shape{
+            egui::Shape::Text(t) if t.galley.text()==text=>Some(t.visual_bounding_rect()),
+            _=>None,
+        }).unwrap_or_else(||panic!("小視窗缺少「{text}」"));
+        assert!(canvas.contains_rect(rect),"「{text}」跑出畫布：{rect:?}");
+    }
+    let close=h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text()=="關閉"=>Some(t.visual_bounding_rect()),
+        _=>None,
+    }).unwrap();
+    let feed=h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text().contains("Atom feed")=>Some(t.visual_bounding_rect()),
+        _=>None,
+    }).unwrap();
+    assert!(feed.bottom()<close.top(),"串接清單不能壓到下面的按鈕：{feed:?} {close:?}");
+}
+
+#[test]
+fn alert_source_window_closes_without_changing_page(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    h.app.set_page_visible(crate::app::ALERT_PAGE,true);
+    h.app.show_page(crate::app::ALERT_PAGE);
+    h.hover(H::local(200.0,60.0),1.2);
+    h.app.alert_source_open=true;
+    for _ in 0..3 {h.frame(vec![]);}
+    let close=h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text()=="關閉"=>Some(t.visual_bounding_rect().center()),
+        _=>None,
+    }).expect("小視窗要有關閉鍵");
+    h.click(close);
+    for _ in 0..3 {h.frame(vec![]);}
+    assert!(!h.app.alert_source_open,"按關閉要收起來");
+    assert_eq!(h.app.page,crate::app::ALERT_PAGE,"關閉小視窗不能把人帶離警報頁");
+    // 小視窗底部的「頁面管理 ›」仍要能回到原本的設定分頁。
+    h.app.alert_source_open=true;
+    for _ in 0..3 {h.frame(vec![]);}
+    let pages=h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text()=="頁面管理 ›"=>Some(t.visual_bounding_rect().center()),
+        _=>None,
+    }).expect("小視窗要有頁面管理入口");
+    h.click(pages);
+    for _ in 0..3 {h.frame(vec![]);}
+    assert!(h.app.settings_open,"頁面管理入口要打開設定窗口");
+    assert_eq!(h.app.settings_tab,crate::app::PAGE_SETTINGS_TABS[crate::app::ALERT_PAGE],"要落在警報頁對應的分頁");
+    assert!(!h.app.alert_source_open,"跳設定後小視窗要收起來");
+}
 
 #[test]
 fn navigation_wraps_between_ten_pages_and_notification_settings_remain_accessible() {
@@ -11920,4 +11995,132 @@ fn time_island_page_has_its_own_settings_tab() {
     assert_eq!(crate::app::PAGE_SETTINGS_TABS[crate::app::TIME_ISLAND_PAGE], 12);
     assert_eq!(crate::extras::settings_tab_module(12),Some(crate::app::WEATHER_PAGE));
     assert_eq!(crate::time_island::PAGE_H, 268.0);
+}
+
+#[test]
+#[ignore="按需匯出全部 16 頁、常駐條與充電狀態：DAOZAI_ALL_GALLERY_DIR=目錄"]
+fn all_pages_gallery(){
+    fn fixture()->H{
+        let reading=|p:u8,c:bool|crate::bt::BatteryReading{percent:p,source:crate::bt::BatterySource::Windows,observed:std::time::Instant::now(),value_since:std::time::Instant::now(),charging:Some(c),approximate:false};
+        let mut h=H::new();
+        h.app.settings.pet=false;
+        h.power=(Some(76),true);
+        h.bt=vec![
+            crate::bt::Device{id:"phone".into(),name:"iPhone 17 Pro".into(),battery:Some(64),kind:crate::bt::DeviceKind::Phone,reading:Some(reading(64,true)),..Default::default()},
+            crate::bt::Device{id:"buds".into(),name:"AirPods Pro".into(),battery:Some(82),kind:crate::bt::DeviceKind::Headphones,reading:Some(reading(82,true)),..Default::default()},
+        ];
+        h.media=crate::smtc::NowPlaying{source:"cloudmusic.exe".into(),title:"晴天".into(),artist:"周杰倫".into(),playing:true,position:92.0,duration:269.0,volume:Some((62,false)),..Default::default()};
+        h.app.todos.items=["整理會議資料","Review design details","確認項目需求與下一階段開發排期"].into_iter().map(|text|crate::model::TodoItem{text:text.into(),due:None,done_on:None,reminded:false,..Default::default()}).collect();
+        h.app.shelf.items=["項目設計方案與交付說明.pdf","design-preview.png","本週工作安排.docx"].into_iter().map(std::path::PathBuf::from).collect();
+        h.app.mail.accounts=vec![crate::mail::Account{use_windows_proxy:false,custom:None,email:"product-team@example.com".into(),provider:crate::mail::Provider::Qq,enabled:true}];
+        h.app.mail.recent=(0..3).map(|uid|crate::mail::Item{received_unix:None,account:"product-team@example.com".into(),from:"產品與設計協作團隊".into(),subject:"請確認下階段的設計方案和開發排期".into(),time:"11-01 09:41".into(),code:if uid==0{Some("123456".into())}else{None},html:String::new().into(),summary:"這是一段郵件正文，需要確認當前需求與後續的產品設計安排。".repeat(20).into(),links:vec![],meeting:None,uid}).collect();
+        h.quota_accounts(3);
+        h
+    }
+    fn shoot(h:&mut H,dest:&std::path::Path,name:&str,cursor:Option<Pos2>,ppp:f32){
+        let (width,height)=((WIN_W*ppp)as u32,(WIN_H*ppp)as u32);
+        let mut raster=crate::preview_raster::Raster::new(width as usize,height as usize);
+        for f in 0..90{
+            let t=f as f64/60.0;
+            let raw=egui::RawInput{screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(WIN_W,WIN_H))),time:Some(t),
+                events:cursor.map(|p|vec![egui::Event::PointerMoved(p)]).unwrap_or_default(),
+                viewports:std::iter::once((egui::ViewportId::ROOT,egui::ViewportInfo{native_pixels_per_point:Some(ppp),..Default::default()})).collect(),..Default::default()};
+            let env=Env{t,clock:"17:15:00".into(),today:"2026-01-01".into(),date:"1月1日 週四".into(),cursor,battery:h.power.0,charging:h.power.1,media:h.media.clone(),bt:h.bt.clone(),bt_ready:true,..Default::default()};
+            let app=&mut h.app;
+            let out=h.ctx.run(raw,|ctx|{egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx,|ui|{let win=Rect::from_min_size(ui.max_rect().min,Vec2::new(WIN_W,WIN_H));app.frame(ui,win,&env);});});
+            raster.update_textures(&out.textures_delta);
+            if f==89{
+                raster.buf.fill([0.07,0.09,0.13,1.0]);
+                raster.draw(&h.ctx.tessellate(out.shapes,out.pixels_per_point),out.pixels_per_point);
+                let mut rgba=Vec::new();raster.to_rgba8(&mut rgba);
+                image::save_buffer(dest.join(format!("{name}.png")),&rgba,width,height,image::ColorType::Rgba8).unwrap();
+            }
+            raster.free_textures(&out.textures_delta);
+        }
+    }
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let dest=std::path::PathBuf::from(std::env::var_os("DAOZAI_ALL_GALLERY_DIR").expect("需指定預覽目錄"));
+    std::fs::create_dir_all(&dest).unwrap();
+    for (page,name) in crate::app::PAGE_NAMES.iter().enumerate(){
+        let mut h=fixture();
+        if page==crate::app::TIME_ISLAND_PAGE {h.app.settings.weather_view=1;}
+        h.app.show_page(page);
+        shoot(&mut h,&dest,&format!("page{page:02}-{name}"),Some(H::local(150.0,40.0)),1.25);
+    }
+    for (name,music,charging) in [("resident-nomusic",false,false),("resident-music",true,false),("resident-charging",false,true)]{
+        let mut h=fixture();
+        h.power=(Some(76),charging);
+        if !music {h.media=Default::default();}
+        shoot(&mut h,&dest,name,None,1.25);
+    }
+}
+
+#[test]
+#[ignore="按需匯出動畫用的實機狀態（暫停、歌詞、倒數、通知）：DAOZAI_ANIM_GALLERY_DIR=目錄"]
+fn anim_states_gallery(){
+    fn fixture()->H{
+        let reading=|p:u8,c:bool|crate::bt::BatteryReading{percent:p,source:crate::bt::BatterySource::Windows,observed:std::time::Instant::now(),value_since:std::time::Instant::now(),charging:Some(c),approximate:false};
+        let mut h=H::new();
+        h.app.settings.pet=false;
+        h.app.settings.island_lyrics=true;
+        h.power=(Some(76),true);
+        h.bt=vec![crate::bt::Device{id:"buds".into(),name:"AirPods Pro".into(),battery:Some(82),kind:crate::bt::DeviceKind::Headphones,reading:Some(reading(82,true)),..Default::default()}];
+        h.media=crate::smtc::NowPlaying{source:"cloudmusic.exe".into(),title:"晴天".into(),artist:"周杰倫".into(),playing:true,position:92.0,duration:269.0,volume:Some((62,false)),..Default::default()};
+        h.app.mail.accounts=vec![crate::mail::Account{use_windows_proxy:false,custom:None,email:"product-team@example.com".into(),provider:crate::mail::Provider::Qq,enabled:true}];
+        h.app.mail.recent=(0..2).map(|uid|crate::mail::Item{received_unix:None,account:"product-team@example.com".into(),from:"產品與設計協作團隊".into(),subject:"請確認下階段的設計方案和開發排期".into(),time:"11-01 09:41".into(),code:None,html:String::new().into(),summary:"這是一段郵件正文，需要確認當前需求與後續的產品設計安排。".repeat(20).into(),links:vec![],meeting:None,uid}).collect();
+        h
+    }
+    fn shoot(h:&mut H,dest:&std::path::Path,name:&str){
+        let ppp=1.25f32;
+        let (width,height)=((WIN_W*ppp)as u32,(WIN_H*ppp)as u32);
+        let mut raster=crate::preview_raster::Raster::new(width as usize,height as usize);
+        for f in 0..70{
+            let t=f as f64/60.0;
+            let raw=egui::RawInput{screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(WIN_W,WIN_H))),time:Some(t),
+                viewports:std::iter::once((egui::ViewportId::ROOT,egui::ViewportInfo{native_pixels_per_point:Some(ppp),..Default::default()})).collect(),..Default::default()};
+            let env=Env{t,clock:"17:15:00".into(),today:"2026-01-01".into(),date:"1月1日 週四".into(),cursor:None,battery:h.power.0,charging:h.power.1,media:h.media.clone(),bt:h.bt.clone(),bt_ready:true,..Default::default()};
+            let app=&mut h.app;
+            let out=h.ctx.run(raw,|ctx|{egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx,|ui|{let win=Rect::from_min_size(ui.max_rect().min,Vec2::new(WIN_W,WIN_H));app.frame(ui,win,&env);});});
+            raster.update_textures(&out.textures_delta);
+            if f==69{
+                raster.buf.fill([0.07,0.09,0.13,1.0]);
+                raster.draw(&h.ctx.tessellate(out.shapes,out.pixels_per_point),out.pixels_per_point);
+                let mut rgba=Vec::new();raster.to_rgba8(&mut rgba);
+                image::save_buffer(dest.join(format!("{name}.png")),&rgba,width,height,image::ColorType::Rgba8).unwrap();
+            }
+            raster.free_textures(&out.textures_delta);
+        }
+    }
+    fn lyrics(app:&mut crate::app::App){
+        app.show_lyrics=true;
+        app.settings.lyrics_enabled=true;
+        app.settings.island_lyrics=true;
+        app.opts.fetch_lyrics=true;
+        app.set_lyrics("晴天","周杰倫",269.0,crate::lyrics::parse_lrc("[00:00]曬穀場上麻雀啄著米粒\n[00:30]雨後的檸檬香順著風走\n[01:00]a mi la mi a mi la mi\n[01:30]把傘收起來讓雨淋濕肩膀\n[02:00]晴天裡我們都還很年輕"));
+    }
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let dest=std::path::PathBuf::from(std::env::var_os("DAOZAI_ANIM_GALLERY_DIR").expect("需指定預覽目錄"));
+    std::fs::create_dir_all(&dest).unwrap();
+    // 音樂頁：播放中 / 已暫停
+    let mut h=fixture();h.app.show_page(crate::app::MUSIC_PAGE);shoot(&mut h,&dest,"music-play");
+    let mut h=fixture();h.media.playing=false;h.media.position=92.6;h.app.show_page(crate::app::MUSIC_PAGE);shoot(&mut h,&dest,"music-pause");
+    // 音樂頁 + 歌詞（先讓 app 的媒體狀態就位，否則首幀會被當成換歌而清掉歌詞）
+    let mut h=fixture();h.app.media=h.media.clone();lyrics(&mut h.app);h.app.show_page(crate::app::MUSIC_PAGE);shoot(&mut h,&dest,"music-lyrics");
+    // 收合態 + 島上歌詞
+    let mut h=fixture();h.app.media=h.media.clone();lyrics(&mut h.app);h.app.show_lyrics=true;shoot(&mut h,&dest,"bar-lyrics");
+    // 計時器：設定 5 秒 / 倒數 5・3・1 / 時間到
+    for (name,elapsed,running,finished) in [("timer-set",0.0f64,false,false),("timer-run5",0.0,true,false),("timer-run3",2.0,true,false),("timer-run1",4.0,true,false),("timer-done",5.0,false,true)]{
+        let mut h=fixture();h.app.show_page(crate::app::TIMER_PAGE);
+        h.app.timer.mode=crate::timer::Mode::Countdown;h.app.timer.duration=5.0;h.app.timer.elapsed=elapsed;h.app.timer.running=running;h.app.timer.finished=finished;
+        shoot(&mut h,&dest,name);
+    }
+    // 島上通知：藍牙 / 郵件
+    let mut h=fixture();
+    h.app.bluetooth_alert(&crate::bt::Device{id:"buds".into(),name:"AirPods Pro".into(),battery:Some(82),kind:crate::bt::DeviceKind::Headphones,connected:true,..Default::default()},true);
+    shoot(&mut h,&dest,"osd-bt");
+    let mut h=fixture();
+    h.app.alert("郵件 · 產品與設計協作團隊","請確認下階段的設計方案和開發排期",6,false);
+    shoot(&mut h,&dest,"osd-mail");
+    // 信箱詳情
+    let mut h=fixture();h.app.show_page(crate::app::MAIL_PAGE);h.app.mail.open_uid=Some(("product-team@example.com".into(),0));shoot(&mut h,&dest,"mail-detail");
 }

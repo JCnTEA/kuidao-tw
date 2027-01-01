@@ -1037,6 +1037,8 @@ pub struct App {
     pub(crate) alert_state: crate::alerts::State,
     pub(crate) alert_rx: Option<std::sync::mpsc::Receiver<(Vec<crate::alerts::Alert>, String)>>,
     pub(crate) alert_last_poll: Option<std::time::Instant>,
+    /// 警報頁設定旋鈕開的「資料來源與串接網站」小視窗。
+    pub(crate) alert_source_open: bool,
     pub(crate) settings_editing: bool,
     pub(crate) ring_shown: Spring,
     pub(crate) reset_spin: Spring,
@@ -1315,6 +1317,7 @@ impl App {
             alert_state: alerts,
             alert_rx: None,
             alert_last_poll: None,
+            alert_source_open: false,
             settings_editing:false,
             ring_shown: Spring::new(1.0, 160.0, 0.95),
             reset_spin: Spring::new(0.0, 160.0, 0.82),
@@ -4691,7 +4694,8 @@ impl App {
         if self.music_volume_open { return; }
         let settings_card=if self.side() {c.edge_control(380.0,4.0,28.0,28.0)} else {Some(c.clone())};
         if let Some(c)=settings_card {
-            let settings=c.hit(380.0,4.0,28.0,28.0,"page-settings").on_hover_text(format!("打開{}設定窗口",self.navigation_page_name(self.page)));
+            let hint=if self.page==ALERT_PAGE{"打開警報的資料來源與串接網站".to_string()}else{format!("打開{}設定窗口",self.navigation_page_name(self.page))};
+            let settings=c.hit(380.0,4.0,28.0,28.0,"page-settings").on_hover_text(hint);
             let (hover,press)=c.hover_t(&settings);
             #[cfg(all(windows, feature = "sdk-material"))]
             if !self.glassy() || self.glass_controls_ready() {
@@ -4707,7 +4711,10 @@ impl App {
                 c.circle(394.0,18.0,13.0,Color32::from_white_alpha((hover*24.0) as u8));
                 paint::gear(&c.scaled(394.0,18.0,0.8*(1.0-press*0.08)),394.0,18.0,paint::mix(theme::GRAY,theme::WHITE,hover));
             }
-            if settings.clicked(){self.open_page_settings(self.page);}
+            if settings.clicked(){
+                // 警報頁的旋鈕開自己的小視窗（資料來源與串接網站），不跳一般設定。
+                if self.page==ALERT_PAGE {self.alert_source_open=true;} else {self.open_page_settings(self.page);}
+            }
         }
     }
 
