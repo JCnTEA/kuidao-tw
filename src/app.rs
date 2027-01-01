@@ -2000,6 +2000,8 @@ impl App {
     }
 
     pub fn show_page(&mut self,page:usize) {
+        // 離開警報頁就收掉資料來源小視窗，免得回來又被自動彈開。
+        if page!=ALERT_PAGE && self.alert_source_open {self.alert_source_open=false;self.alert_source_rect=None;}
         // 行程已併進信箱頁：任何想開行程頁的入口都落到合併頁的「行程」分頁。
         let calendar = page==CALENDAR_PAGE;
         if calendar {self.mail_view=1;}
@@ -2660,6 +2662,8 @@ impl App {
             Some(t0) => (env.t - t0).clamp(0.0, 0.1) as f32,
             None => 0.0,
         };
+        // 島收起時看不到小視窗，旗標與範圍一起清掉，避免留下一塊看不見卻會吃滑鼠的區域。
+        if !self.open && self.alert_source_open {self.alert_source_open=false;self.alert_source_rect=None;}
         let elapsed = self.last_t.map(|at| (env.t - at).max(0.0) as f32).unwrap_or(0.0);
         self.last_t = Some(env.t);
         self.t = env.t;

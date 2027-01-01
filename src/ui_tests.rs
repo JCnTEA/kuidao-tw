@@ -3722,6 +3722,21 @@ fn alert_page_draws_quake_card_and_rows(){
     assert_eq!(h.app.page,crate::app::ALERT_PAGE,"警報頁要能停在畫面上不被打回設定頁");
 }
 
+#[test]
+fn alert_source_window_closes_when_island_collapses(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    h.app.set_page_visible(crate::app::ALERT_PAGE,true);
+    h.app.show_page(crate::app::ALERT_PAGE);
+    h.hover(H::local(200.0,60.0),1.2);
+    h.app.alert_source_open=true;
+    for _ in 0..3 {h.frame(vec![]);}
+    assert!(h.app.alert_source_open);
+    h.hover(Pos2::new(crate::app::CANVAS_W-4.0,4.0),6.0);
+    assert!(!h.app.open,"滑鼠離開島體後島應收起");
+    assert!(!h.app.alert_source_open,"島收起時小視窗要一起關，不能留看不見的命中區");
+    assert!(h.app.alert_source_rect.is_none());
+}
+
 /// 目前時間（Unix 秒）。
 fn now_secs()->f64 {chrono::Utc::now().timestamp() as f64}
 
