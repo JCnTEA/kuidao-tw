@@ -4770,36 +4770,60 @@ impl App {
         in_tx
     }
 
-    /// 繪製節日慶祝覆蓋層：節日主色賀詞 + 環繞發光點，居中鋪滿島體。
-    fn draw_festival_overlay(&self, c: &Card) {
+    /// 繪製節日慶祝覆蓋層：跨年直接沿用跨年皮膚的夜色＋101 剪影＋煙火動畫；
+    /// 其餘節日用節日主色漸層底＋環繞發光點。賀詞與剩餘秒數統一鋪在最上層。
+    fn draw_festival_overlay(&mut self, c: &Card) {
         let Some(ov) = &self.festival_overlay else { return; };
-        let festival = &ov.festival;
+        let festival = ov.festival;
+        let started = ov.started;
         let accent = festival.accent();
-        let (top, bottom) = festival.background();
-        let h = c.painter.clip_rect().height();
-        c.vgrad(0.0, 0.0, PW, h, 16.0, top, bottom);
-
+        let rect = c.painter.clip_rect();
+        let h = rect.height();
         let center_x = PW / 2.0;
         let mid_y = h / 2.0;
-        let phase = self.t as f32;
-        // 環繞中心的旋轉發光點，模擬慶祝綻放的氣氛。
-        for i in 0..8 {
-            let a = phase * 0.6 + std::f32::consts::TAU * i as f32 / 8.0;
-            let r = 52.0;
-            let x = center_x + r * a.cos();
-            let y = mid_y + r * a.sin() * 0.7;
-            let twinkle = 0.5 + 0.5 * (phase * 2.0 + i as f32).sin();
-            c.circle(
-                x,
-                y,
-                1.6 + twinkle * 1.6,
-                paint::alpha(accent, 0.35 + 0.55 * twinkle),
+
+        if festival == crate::festival::Festival::NewYear {
+            // 沿用跨年皮膚動畫：夜色漸層、星星微光、台北 101 剪影、四發煙火。
+            // 不帶右側倒數（覆蓋層已顯示「剩餘 X 秒」），第四發仍綻出 2027 字型。
+            let radius = rect.height().min(rect.width()) * 0.5;
+            let feather = 1.0 / c.ui.ctx().pixels_per_point();
+            let tower = self.ny_tower_texture(&c.painter);
+            crate::animated_skin::draw(
+                &c.painter,
+                rect,
+                radius,
+                None,
+                model::Skin::NewYear,
+                self.t,
+                1.0,
+                feather,
+                None,
+                tower,
             );
+        } else {
+            let (top, bottom) = festival.background();
+            c.vgrad(0.0, 0.0, PW, h, 16.0, top, bottom);
+
+            let phase = self.t as f32;
+            // 環繞中心的旋轉發光點，模擬慶祝綻放的氣氛。
+            for i in 0..8 {
+                let a = phase * 0.6 + std::f32::consts::TAU * i as f32 / 8.0;
+                let r = 52.0;
+                let x = center_x + r * a.cos();
+                let y = mid_y + r * a.sin() * 0.7;
+                let twinkle = 0.5 + 0.5 * (phase * 2.0 + i as f32).sin();
+                c.circle(
+                    x,
+                    y,
+                    1.6 + twinkle * 1.6,
+                    paint::alpha(accent, 0.35 + 0.55 * twinkle),
+                );
+            }
         }
 
         c.centered_text(center_x, mid_y - 18.0, festival.title(), 22.0, W::Bold, theme::WHITE, H::Center);
         c.centered_text(center_x, mid_y + 10.0, festival.wish(), 12.0, W::Regular, accent, H::Center);
-        let left = (festival.duration_secs() - (self.t - ov.started)).max(0.0) as u32;
+        let left = (festival.duration_secs() - (self.t - started)).max(0.0) as u32;
         c.centered_text(
             center_x,
             mid_y + 34.0,
