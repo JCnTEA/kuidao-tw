@@ -3723,6 +3723,47 @@ fn alert_page_draws_quake_card_and_rows(){
 }
 
 #[test]
+fn alert_rows_show_affected_area(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
+    let cold=crate::alerts::Alert{
+        id:"CWA-COLD-TEST".into(),kind:crate::alerts::Kind::Weather,org:"中央氣象署".into(),
+        title:"低溫".into(),summary:"低溫特報，影響範圍:新竹縣、苗栗縣".into(),category:"低溫".into(),
+        sent:now_secs(),cap:String::new(),web:String::new(),area:"新竹縣、苗栗縣".into(),quake:None,
+    };
+    h.app.alert_state.items=vec![cold];
+    h.app.alert_state.fetched=now_secs();
+    h.app.set_page_visible(crate::app::ALERT_PAGE,true);
+    h.app.show_page(crate::app::ALERT_PAGE);
+    h.hover(H::local(200.0,60.0),1.2);
+    for _ in 0..6 {h.frame(vec![]);}
+    let text=|h:&H,label:&str|h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text()==label=>Some(t.visual_bounding_rect()),
+        _=>None,
+    });
+    let title=text(&h,"低溫").expect("警報列要有標題");
+    let area=text(&h,"新竹縣、苗栗縣").expect("警報列要寫出影響區域，不能只有類別與標題");
+    assert!(area.top()>title.top(),"區域要放在標題下面那一行：{area:?} / {title:?}");
+    // 三列都要留在警報頁高度內，不能被卡片底部裁掉。
+    assert!(area.bottom()<crate::app::ALERT_H,"區域那行跑出卡片：{area:?}");
+    // 截圖驗證用：DAOZAI_ALERT_ROWS_PREVIEW=<資料夾> 會把警報頁存成 PNG。
+    if let Some(dest)=std::env::var_os("DAOZAI_ALERT_ROWS_PREVIEW"){
+        let dest=std::path::PathBuf::from(dest);std::fs::create_dir_all(&dest).unwrap();
+        let env=Env{clock:"09:41:00".into(),today:"2026-10-28".into(),date:"10月28日 週三".into(),..Default::default()};
+        let mut raster=crate::preview_raster::Raster::new(crate::app::CANVAS_W as usize,WIN_H as usize);
+        for _ in 0..3{
+            let raw=egui::RawInput{screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(crate::app::CANVAS_W,WIN_H))),time:Some(h.t),..Default::default()};
+            let output=h.ctx.run(raw,|ctx|{egui::CentralPanel::default().frame(egui::Frame::new()).show(ctx,|ui|{let win=Rect::from_min_size(ui.max_rect().min,Vec2::new(WIN_W,WIN_H));h.app.frame(ui,win,&env);});});
+            raster.update_textures(&output.textures_delta);
+            let mut rgba=Vec::new();
+            raster.buf.fill([0.16,0.18,0.24,1.0]);
+            raster.draw(&h.ctx.tessellate(output.shapes,1.0),1.0);
+            raster.to_rgba8(&mut rgba);
+            image::save_buffer(dest.join("alert-rows.png"),&rgba,crate::app::CANVAS_W as u32,WIN_H as u32,image::ColorType::Rgba8).unwrap();
+        }
+    }
+}
+
+#[test]
 fn alert_source_window_closes_when_island_collapses(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
     h.app.set_page_visible(crate::app::ALERT_PAGE,true);
@@ -3885,11 +3926,17 @@ fn alert_source_window_closes_without_changing_page(){
         egui::Shape::Text(t) if t.galley.text()=="頁面管理 ›"=>Some(t.visual_bounding_rect().center()),
         _=>None,
     }).expect("小視窗要有頁面管理入口");
+    // 這顆鈕在島體外，OS 只把 hit 範圍內的點擊送進來，先確認按鈕中心落在命中區。
+    assert!(h.hit.contains(pages),"頁面管理鍵要落在滑鼠命中區：{pages:?} / {:?}",h.hit);
+    assert!(h.region.contains(pages),"頁面管理鍵要落在繪製區：{pages:?} / {:?}",h.region);
     h.click(pages);
     for _ in 0..3 {h.frame(vec![]);}
     assert!(h.app.settings_open,"頁面管理入口要打開設定窗口");
-    assert_eq!(h.app.settings_tab,crate::app::PAGE_SETTINGS_TABS[crate::app::ALERT_PAGE],"要落在警報頁對應的分頁");
+    assert_eq!(h.app.settings_tab,crate::extras::SETTINGS_TAB_PAGES,"頁面管理鍵要直接開到頁面管理清單，不是別的設定分頁");
     assert!(!h.app.alert_source_open,"跳設定後小視窗要收起來");
+    // 游標停在島體外的小視窗位置，島可能自己收起；設定窗口不能跟著消失。
+    for _ in 0..40 {h.frame(vec![]);}
+    assert!(h.app.settings_open && h.app.settings_tab==crate::extras::SETTINGS_TAB_PAGES,"設定窗口要留在頁面管理分頁");
 }
 
 #[test]

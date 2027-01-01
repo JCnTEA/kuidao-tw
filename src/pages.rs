@@ -752,14 +752,19 @@ impl App {
             c.text(26.0, 130.0, "沒有其他生效中的警報", 11.0, W::Regular, theme::GRAY, H::Left);
         }
         for (index, alert) in others.iter().enumerate() {
-            let y = 112.0 + index as f32 * 40.0;
+            let y = 108.0 + index as f32 * 40.0;
             let (r, g, b) = alert.kind.rgb();
             let accent = Color32::from_rgb(r, g, b);
-            c.fill(12.0, y, 395.0, 34.0, 10.0, theme::BTN);
-            c.fill(12.0, y + 9.0, 3.0, 16.0, 1.5, accent);
-            c.text(24.0, y + 17.0, alert.kind.label(), 9.0, W::Semibold, accent, H::Left);
-            c.text(72.0, y + 17.0, &c.fit(&alert.title, 10.5, W::Regular, 250.0), 10.5, W::Regular, theme::WHITE, H::Left);
-            c.text(400.0, y + 17.0, &hhmm(alert.sent), 9.0, W::Regular, theme::GRAY, H::Right);
+            c.fill(12.0, y, 395.0, 36.0, 10.0, theme::BTN);
+            c.fill(12.0, y + 9.0, 3.0, 18.0, 1.5, accent);
+            c.text(24.0, y + 18.0, alert.kind.label(), 9.0, W::Semibold, accent, H::Left);
+            c.text(72.0, y + 14.0, &c.fit(&alert.title, 10.5, W::Regular, 240.0), 10.5, W::Regular, theme::WHITE, H::Left);
+            c.text(400.0, y + 14.0, &hhmm(alert.sent), 9.0, W::Regular, theme::GRAY, H::Right);
+            // 哪個區域受影響一定要寫出來：優先取「影響範圍」，沒有就退回摘要那一句。
+            let region = if alert.area.is_empty() { crate::alerts::clip(&alert.summary, 40) } else { alert.area.clone() };
+            if !region.is_empty() {
+                c.text(72.0, y + 27.0, &c.fit(&region, 9.0, W::Regular, 320.0), 9.0, W::Regular, theme::GRAY, H::Left);
+            }
         }
         // 右上設定旋鈕按下去是開這個小視窗，內容是資料來源與實際串接的網站。
         let ctx = c.ui.ctx().clone();
@@ -847,7 +852,8 @@ impl App {
         self.alert_source_rect = Some(modal.response.rect);
         if close || pages || modal.should_close() { self.alert_source_open = false; self.alert_source_rect = None; }
         if pages {
-            self.settings_tab = crate::app::PAGE_SETTINGS_TABS[crate::app::ALERT_PAGE];
+            // 「頁面管理 ›」就是去頁面管理清單，警報那列右邊才有「設定 ›」可再往訊息提醒。
+            self.settings_tab = crate::extras::SETTINGS_TAB_PAGES;
             self.open_settings();
         }
     }

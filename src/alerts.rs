@@ -151,8 +151,13 @@ impl Alert {
         match &self.quake {
             Some(q) => quake_line(q, home, now),
             None => {
-                let text = if self.summary.is_empty() { &self.title } else { &self.summary };
-                clip(text, 34)
+                let text = if self.summary.is_empty() { self.title.clone() } else { self.summary.clone() };
+                // 通知也要講清楚在哪：區域不在摘要裡就補在最前面。
+                if !self.area.is_empty() && !text.contains(&self.area) {
+                    clip(&format!("{} · {}", self.area, text), 34)
+                } else {
+                    clip(&text, 34)
+                }
             }
         }
     }
@@ -298,6 +303,21 @@ fn parse_cap_quake(xml: &str) -> Option<(Quake, String, String)> {
     Some((quake, web, description))
 }
 
+/// 從摘要裡拆出影響範圍：feed 的摘要常寫成「…，影響範圍:新竹縣，寶山鄉」。
+pub fn area_from_summary(summary: &str) -> String {
+    for key in ["影響範圍", "警戒區域", "影響地區", "示警區域"] {
+        if let Some(at) = summary.find(key) {
+            let rest = summary[at + key.len()..].trim_start_matches([':', '：', ' ', '\u{3000}', '．']);
+            let stop = rest.find(['。', '；', ';', '\n']).unwrap_or(rest.len());
+            let area = rest[..stop].trim().trim_end_matches(['，', '、', ',']).trim();
+            if !area.is_empty() {
+                return clip(area, 60);
+            }
+        }
+    }
+    String::new()
+}
+
 /// 解析 Atom feed；抓不到任何 entry 視為失敗（多半是被平台限流）。
 pub fn parse_feed(xml: &str) -> Result<Vec<Alert>, String> {
     let doc = roxmltree::Document::parse(xml).map_err(|e| format!("feed 解析失敗：{e}"))?;
@@ -329,7 +349,8 @@ pub fn parse_feed(xml: &str) -> Result<Vec<Alert>, String> {
             .find(|href| href.ends_with(".cap"))
             .unwrap_or("")
             .to_string();
-        let summary = text("summary").unwrap_or_default();
+        let summary = strip_html(&text("summary").unwrap_or_default());
+        let area = area_from_summary(&summary);
         out.push(Alert {
             kind: Kind::from_category(&category),
             org: child("author")
@@ -341,12 +362,12 @@ pub fn parse_feed(xml: &str) -> Result<Vec<Alert>, String> {
                 .map(|t| t.trim().to_string())
                 .unwrap_or_default(),
             title: text("title").unwrap_or_else(|| category.clone()),
-            summary: strip_html(&summary),
+            summary,
             category,
             sent: text("updated").and_then(|t| parse_time(&t)).unwrap_or(0.0),
             cap,
             web: String::new(),
-            area: String::new(),
+            area,
             quake: None,
             id,
         });
@@ -519,6 +540,20 @@ impl State {
     }
 }
 
+/// CAP 裡的影響範圍（`<areaDesc>`），沒有就空字串。
+fn cap_area(xml: &str) -> String {
+    let Ok(doc) = roxmltree::Document::parse(xml) else {
+        return String::new();
+    };
+    doc.descendants()
+        .filter(|n| n.is_element() && n.tag_name().name() == "areaDesc")
+        .filter_map(|n| n.text())
+        .map(|t| t.trim().to_string())
+        .find(|t| !t.is_empty())
+        .map(|t| clip(&t, 60))
+        .unwrap_or_default()
+}
+
 /// 抓一次 feed（含地震的 CAP 細節）；在背景執行緒呼叫。
 pub fn fetch_all() -> Result<Vec<Alert>, String> {
     let feed = request(FEED_URL)?;
@@ -536,6 +571,9 @@ pub fn fetch_all() -> Result<Vec<Alert>, String> {
         };
         let url = items[index].cap.clone();
         let Ok(cap) = request(&url) else { continue };
+        if items[index].area.is_empty() {
+            items[index].area = cap_area(&cap);
+        }
         if let Some((quake, web, description)) = parse_cap_quake(&cap) {
             if items[index].summary.is_empty() {
                 items[index].summary = description;
@@ -609,6 +647,16 @@ mod tests {
         let hydro = items.iter().find(|a| a.kind == Kind::Hydro).expect("要有水庫");
         assert!(hydro.summary.starts_with("寶山第二水庫"));
         assert!(!hydro.summary.contains('<'), "摘要要去掉標籤");
+        assert_eq!(hydro.area, "新竹縣，寶山鄉", "摘要裡的影響範圍要拆出來");
+    }
+
+    #[test]
+    fn area_is_read_from_summary_variants() {
+        assert_eq!(area_from_summary("低溫特報，影響範圍:新竹縣、苗栗縣"), "新竹縣、苗栗縣");
+        assert_eq!(area_from_summary("陸上強風特報 影響範圍：桃園市、新竹市。請注意"), "桃園市、新竹市");
+        assert_eq!(area_from_summary("示警區域 基隆市；其他"), "基隆市");
+        assert_eq!(area_from_summary("沒有寫範圍的說明"), "");
+        assert!(area_from_summary(&format!("影響範圍:{}", "臺北市".repeat(40))).chars().count() <= 61);
     }
 
     #[test]
