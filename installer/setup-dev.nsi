@@ -69,6 +69,17 @@ Function KillDev
   Sleep 400
 FunctionEnd
 
+; 卸載段只能呼叫 un. 開頭的函式，內容與 KillDev 相同。
+Function un.KillDev
+  nsExec::ExecToStack 'taskkill /F /T /IM "${APP_NAME}.exe"'
+  Pop $0
+  Pop $0
+  nsExec::ExecToStack 'taskkill /F /T /IM "${LAUNCHER_NAME}"'
+  Pop $0
+  Pop $0
+  Sleep 400
+FunctionEnd
+
 ; 完成頁的「立即啟動」：直接帶 --update，開起來就去線上抓最新整包。
 Function LaunchDev
   Exec '"$INSTDIR\${LAUNCHER_NAME}" --update'
@@ -133,7 +144,7 @@ SectionEnd
 
 Section "Uninstall"
   nsExec::ExecToLog 'schtasks /Delete /TN "KuidaoDevMidnightUpdate" /F'
-  Call KillDev
+  Call un.KillDev
   Delete "$INSTDIR\${LAUNCHER_NAME}"
   Delete "$INSTDIR\${APP_NAME}.exe"
   Delete "$INSTDIR\dev-version.txt"
