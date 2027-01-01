@@ -13,10 +13,10 @@ Unicode true
   !error "BOOTSTRAP_EXE is required"
 !endif
 !ifndef DISPLAY_VERSION
-  !define DISPLAY_VERSION "0.8.8.8"
+  !define DISPLAY_VERSION "0.8.8.9"
 !endif
 !ifndef DISPLAY_VERSION_NUM
-  !define DISPLAY_VERSION_NUM "0.8.8.8.0"
+  !define DISPLAY_VERSION_NUM "0.8.8.9.0"
 !endif
 !ifndef OUTPUT_FILE
   !define OUTPUT_FILE "KuidaoDev-Setup-TW-x64.exe"
@@ -43,18 +43,36 @@ VIAddVersionKey /LANG=1028 "LegalCopyright" "鬼島貢獻者"
 !define MUI_UNICON "${PROJECT_DIR}\assets\kuidao.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "${APP_NAME}"
-!define MUI_WELCOMEPAGE_TEXT "開發版安裝在自己的使用者資料夾（%LOCALAPPDATA%\KuidaoDev），不需要管理員權限，也不會跟正式版互相蓋掉。$\r$\n$\r$\n安裝在自己的使用者資料夾，不需要管理員權限。程式與素材會隨安裝檔一起裝好，按完成即可直接開啟；之後每次開啟都會先確認版本、自動更新程式與素材。也不會動到正式版的安裝內容。"
+!define MUI_WELCOMEPAGE_TEXT "開發版安裝在自己的使用者資料夾（%LOCALAPPDATA%\KuidaoDev），不需要管理員權限，也不會跟正式版互相蓋掉。$\r$\n$\r$\n安裝在自己的使用者資料夾，不需要管理員權限。安裝前會先關閉正在執行的開發版，不會再出現「檔案被佔用」的寫入失敗；程式與素材隨安裝檔一起裝好，按完成會自動開啟並檢查更新。正式版不會被關閉，也不會被覆蓋。"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "鬼島開發版已安裝完成"
-!define MUI_FINISHPAGE_TEXT "程式與素材已一起裝好，按「完成」就能直接開啟，不需要再等網路下載。之後每次開啟都會先跟線上比版本，有新版會自動換掉整包（設定與資料都會保留）。每天 00:00 也會檢查一次。"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\${LAUNCHER_NAME}"
-!define MUI_FINISHPAGE_RUN_TEXT "開啟鬼島開發版"
+!define MUI_FINISHPAGE_TEXT "程式與素材已一起裝好，按「完成」會自動開啟並立刻向線上確認版本，有新版就直接換掉整包（設定與資料都會保留）。之後每次開啟也會先比版本，每天 00:00 再檢查一次。"
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchDev
+!define MUI_FINISHPAGE_RUN_TEXT "立即啟動並檢查更新下載"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "TradChinese"
 BrandingText " "
+
+; 關掉開發版與啟動器。taskkill 一次只認一個 /IM，所以要分開呼叫，
+; 舊版把兩個 /IM 塞在同一行，指令整條失效，才會有「無法開啟要寫入的檔案」。
+Function KillDev
+  nsExec::ExecToStack 'taskkill /F /T /IM "${APP_NAME}.exe"'
+  Pop $0
+  Pop $0
+  nsExec::ExecToStack 'taskkill /F /T /IM "${LAUNCHER_NAME}"'
+  Pop $0
+  Pop $0
+  Sleep 400
+FunctionEnd
+
+; 完成頁的「立即啟動」：直接帶 --update，開起來就去線上抓最新整包。
+Function LaunchDev
+  Exec '"$INSTDIR\${LAUNCHER_NAME}" --update'
+FunctionEnd
 
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -69,13 +87,26 @@ Function .onInit
   ${EndIf}
   SetShellVarContext current
   SetRegView 64
+  ; 一開啟安裝檔就先關掉開發版，避免安裝過程中它又被使用者開起來鎖住檔案。
+  Call KillDev
 FunctionEnd
 
 Section "Install"
   ; 開發版與正式版可以同時存在：只關掉開發版自己的程式。
-  nsExec::ExecToLog 'taskkill /F /T /IM "${APP_NAME}.exe" /IM ${LAUNCHER_NAME}'
-  Sleep 300
+  Call KillDev
   SetOutPath "$INSTDIR"
+  ; 先刪掉舊的執行檔；還在被佔用就再關一次，確認刪掉才複製，
+  ; 這樣才不會在寫入階段跳出「無法開啟要寫入的檔案」。
+  Delete "$INSTDIR\${APP_NAME}.exe"
+  Delete "$INSTDIR\${LAUNCHER_NAME}"
+  ${If} ${FileExists} "$INSTDIR\${APP_NAME}.exe"
+    Call KillDev
+    Delete "$INSTDIR\${APP_NAME}.exe"
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\${LAUNCHER_NAME}"
+    Call KillDev
+    Delete "$INSTDIR\${LAUNCHER_NAME}"
+  ${EndIf}
   File /oname=${LAUNCHER_NAME} "${BOOTSTRAP_EXE}"
   ; 程式與素材隨安裝檔一起裝好，安裝完不必再等網路下載；之後由啟動器負責換版。
   File /r "${PROJECT_DIR}\dist\*"
@@ -102,8 +133,7 @@ SectionEnd
 
 Section "Uninstall"
   nsExec::ExecToLog 'schtasks /Delete /TN "KuidaoDevMidnightUpdate" /F'
-  nsExec::ExecToLog 'taskkill /F /T /IM "${APP_NAME}.exe" /IM ${LAUNCHER_NAME}'
-  Sleep 300
+  Call KillDev
   Delete "$INSTDIR\${LAUNCHER_NAME}"
   Delete "$INSTDIR\${APP_NAME}.exe"
   Delete "$INSTDIR\dev-version.txt"
