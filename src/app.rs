@@ -899,6 +899,13 @@ const CENTER_SWEEP: f64 = 0.55;
 /// 已居中的提示色（綠）：島體描邊、外發光和掃光統一用它，顏色本身就是「對準了」。
 const CENTER_TINT: (f32, f32, f32) = (88.0, 222.0, 140.0);
 
+/// 節日慶祝覆蓋層運行狀態：記住被搶頁前的頁面，播完後回到該頁。
+struct FestivalOverlay {
+    festival: crate::festival::Festival,
+    started: f64,
+    previous_page: u8,
+}
+
 pub struct App {
     #[cfg(feature="sdk-js")]
     pub(crate) plugins: crate::sdk_spike::local::LocalPlugins,
@@ -1071,6 +1078,10 @@ pub struct App {
     fluid_title:String,
     /// 跨年皮膚的台北 101 剪影紋理，首次需要時才解碼。
     ny_tower:Option<egui::TextureHandle>,
+    /// 節日慶祝覆蓋層；None 表示不在覆蓋中。
+    festival_overlay:Option<FestivalOverlay>,
+    /// 今天已播過的節日日期，避免同一天重播；開發版手動預覽不記。
+    festival_fired_day:Option<chrono::NaiveDate>,
     screen:Option<Rect>,
     horizontal_width: f32,
     pub(crate) settings_focus_requested:bool,
@@ -1324,7 +1335,7 @@ impl App {
             music_artwork: None,
             #[cfg(feature="sdk-js")]
             settings_plugin:None,
-            forced_open_until:0.0, settings_open:false, settings_window:std::sync::Arc::new(std::sync::Mutex::new(crate::settings_window::State::load())), displays:Vec::new(), browser_at_top:false, browser_minimal_active:false, glass_tint:0.0, fluid:Default::default(), fluid_origin:Pos2::ZERO, fluid_art:None, fluid_title:String::new(), ny_tower:None, screen:None, horizontal_width:WIN_W, settings_focus_requested:false, settings_tab:0, settings_category:0, messenger_statuses:Default::default(), notification_apps:model::NotificationApps::load(), subpage:None, task_dialog:None,
+            forced_open_until:0.0, settings_open:false, settings_window:std::sync::Arc::new(std::sync::Mutex::new(crate::settings_window::State::load())), displays:Vec::new(), browser_at_top:false, browser_minimal_active:false, glass_tint:0.0, fluid:Default::default(), fluid_origin:Pos2::ZERO, fluid_art:None, fluid_title:String::new(), ny_tower:None, festival_overlay:None, festival_fired_day:None, screen:None, horizontal_width:WIN_W, settings_focus_requested:false, settings_tab:0, settings_category:0, messenger_statuses:Default::default(), notification_apps:model::NotificationApps::load(), subpage:None, task_dialog:None,
             listener_status: "尚未連線".into(),
             notification_bell_until: 0.0, notification_bell_at: -10.0, notice: None, hud_notice: None, hud_alpha: 0.0, notice_width:Spring::new(0.0,CLOSE.0,CLOSE.1), notice_details:false, pending_messengers:Vec::new(), messenger_scroll:0.0, alerts: Default::default(), history: Default::default(), pending: vec![],
             #[cfg(windows)]
@@ -3784,6 +3795,52 @@ impl App {
         None
     }
 
+    /// 節日慶祝覆蓋層生命週期：到點（或開發版手動預覽）強制打開島體播一段慶祝畫面，
+    /// 播完回到被搶頁前的頁面；同一天自動節日只播一次，手動預覽可連切連播。
+    fn festival_tick(&mut self) {
+        let now = chrono::Local::now().naive_local();
+        let manual = Self::is_dev_channel() && self.settings.festival_preview != 0;
+        let target = if manual {
+            crate::festival::Festival::from_index(self.settings.festival_preview)
+        } else {
+            crate::festival::detect(now)
+        };
+
+        if let Some(overlay) = &mut self.festival_overlay {
+            let elapsed = self.t - overlay.started;
+            let finished = elapsed >= overlay.festival.duration_secs()
+                || target.is_none()
+                || target.as_ref() != Some(&overlay.festival);
+            if finished {
+                let back = overlay.previous_page as usize;
+                self.festival_overlay = None;
+                self.go(back, 1.0);
+                if !manual {
+                    self.festival_fired_day = Some(now.date());
+                }
+            }
+            return;
+        }
+
+        let Some(festival) = target else { return; };
+        // 自動模式：今天播過就不再重播；手動預覽不受此限制。
+        if !manual && self.festival_fired_day == Some(now.date()) {
+            return;
+        }
+
+        self.festival_overlay = Some(FestivalOverlay {
+            festival,
+            started: self.t,
+            previous_page: self.page as u8,
+        });
+        self.open = true;
+        self.forced_open_until = self.t + festival.duration_secs();
+        self.w.tune(OPEN_W.0, OPEN_W.1);
+        self.h.tune(OPEN_H.0, OPEN_H.1);
+        self.w.target = PW;
+        self.h.target = self.expanded_height();
+    }
+
     /// 跨年皮膚專用的台北 101 剪影紋理；首次呼叫時解碼內嵌 PNG，失敗回傳 None。
     fn ny_tower_texture(&mut self, painter: &egui::Painter) -> Option<egui::TextureId> {
         if let Some(handle) = &self.ny_tower {
@@ -4667,6 +4724,10 @@ impl App {
     }
 
     fn panel_body(&mut self, c: &Card, env: &Env, cmds: &mut Vec<Cmd>) -> bool {
+        if self.festival_overlay.is_some() {
+            self.draw_festival_overlay(c);
+            return false;
+        }
         if self.subpage==Some(self.page) {
             c.text(15.0,25.0,"‹",19.0,W::Bold,theme::WHITE,H::Left);
             // 健康提醒設定沿用主頁的標題 + 喝水/久坐切換，切到哪邊就設定哪邊。
@@ -4707,6 +4768,47 @@ impl App {
         self.overlay_music_button(c);
         self.page_settings_button(c);
         in_tx
+    }
+
+    /// 繪製節日慶祝覆蓋層：節日主色賀詞 + 環繞發光點，居中鋪滿島體。
+    fn draw_festival_overlay(&self, c: &Card) {
+        let Some(ov) = &self.festival_overlay else { return; };
+        let festival = &ov.festival;
+        let accent = festival.accent();
+        let (top, bottom) = festival.background();
+        let h = c.painter.clip_rect().height();
+        c.vgrad(0.0, 0.0, PW, h, 16.0, top, bottom);
+
+        let center_x = PW / 2.0;
+        let mid_y = h / 2.0;
+        let phase = self.t as f32;
+        // 環繞中心的旋轉發光點，模擬慶祝綻放的氣氛。
+        for i in 0..8 {
+            let a = phase * 0.6 + std::f32::consts::TAU * i as f32 / 8.0;
+            let r = 52.0;
+            let x = center_x + r * a.cos();
+            let y = mid_y + r * a.sin() * 0.7;
+            let twinkle = 0.5 + 0.5 * (phase * 2.0 + i as f32).sin();
+            c.circle(
+                x,
+                y,
+                1.6 + twinkle * 1.6,
+                paint::alpha(accent, 0.35 + 0.55 * twinkle),
+            );
+        }
+
+        c.centered_text(center_x, mid_y - 18.0, festival.title(), 22.0, W::Bold, theme::WHITE, H::Center);
+        c.centered_text(center_x, mid_y + 10.0, festival.wish(), 12.0, W::Regular, accent, H::Center);
+        let left = (festival.duration_secs() - (self.t - ov.started)).max(0.0) as u32;
+        c.centered_text(
+            center_x,
+            mid_y + 34.0,
+            &format!("剩餘 {} 秒", left),
+            10.0,
+            W::Regular,
+            theme::GRAY,
+            H::Center,
+        );
     }
 
     fn page_title(&self, page: usize, c: &Card) {
@@ -4978,6 +5080,7 @@ impl App {
     // ---------------------------------------------------------------
     fn tick(&mut self, env: &Env, dt: f32, elapsed: f32) {
         if self.toast.as_ref().is_some_and(|(_,at)|self.t-at>2.4){self.toast=None;}
+        self.festival_tick();
         // 跳轉後先用本機目標位置顯示；播放器回報追上了、換歌了或超時就交還真實位置。
         let seek_done=self.music_seek_ui.as_ref().is_some_and(|(target,title)|{
             (self.media.duration>0.0 && (self.media.position-*target).abs()<1.5)

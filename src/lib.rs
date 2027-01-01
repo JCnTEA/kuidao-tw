@@ -140,6 +140,7 @@ pub mod shape;
 mod animated_skin;
 mod weather_skin;
 mod fluid;
+mod festival;
 pub mod smtc;
 pub mod browser_media;
 pub mod music_volume;

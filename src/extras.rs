@@ -4892,6 +4892,20 @@ impl App {
                                 });
                                 self.settings.holiday_preview=preview;
                                 settings_hint(ui,"只在開發版出現：預覽跨年煙火皮膚與倒數，不影響實際節日自動切入的時間。");
+
+                                settings_separator(ui);
+                                let mut festival_preview=self.settings.festival_preview;
+                                settings_control_row_right(ui,"節日慶祝覆蓋層",|ui|{
+                                    let selected=match festival_preview {1=>"跨年",2=>"春節",3=>"端午",4=>"中秋",_=>"正常（即時日期）"};
+                                    egui::ComboBox::from_id_salt("festival-preview").width(170.0).selected_text(selected).show_ui(ui,|ui|{
+                                        ui.selectable_value(&mut festival_preview,0,"正常（即時日期）");
+                                        for (val,text) in crate::festival::Festival::PREVIEW_OPTIONS {
+                                            ui.selectable_value(&mut festival_preview,val,text);
+                                        }
+                                    });
+                                });
+                                self.settings.festival_preview=festival_preview;
+                                settings_hint(ui,"只在開發版出現：強制打開島體預覽節日慶祝畫面，跨年約 60 秒、其餘 10 秒，播完自動回到原頁面。");
                             }
                             #[cfg(all(windows,feature="sdk-js",feature="sdk-material"))]
                             {
