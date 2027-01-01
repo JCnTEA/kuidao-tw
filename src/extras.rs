@@ -4724,13 +4724,27 @@ impl App {
                         settings_label(ui,"語言");
                         settings_card(ui,|ui|{
                             settings_control_row_right(ui,"介面語言",|ui|{
-                                // 目前只有繁體中文；英文名稱接在後面，之後新增語言直接加進同一份清單。
-                                let mut language="zh-TW";
-                                egui::ComboBox::from_id_salt("tw-language").selected_text("繁體中文  Traditional Chinese").width(220.0).show_ui(ui,|ui|{
-                                    ui.selectable_value(&mut language,"zh-TW","繁體中文  Traditional Chinese");
-                                });
+                                let system=crate::language::system();
+                                let current=crate::language::resolve(&self.settings.language);
+                                let mut choice=self.settings.language.clone();
+                                egui::ComboBox::from_id_salt("tw-language")
+                                    .selected_text(crate::language::label(current))
+                                    .width(220.0)
+                                    .show_ui(ui,|ui|{
+                                        egui::ScrollArea::vertical().max_height(320.0).show(ui,|ui|{
+                                            ui.selectable_value(&mut choice,crate::language::AUTO.to_string(),crate::language::auto_label());
+                                            ui.separator();
+                                            for lang in crate::language::LANGS {
+                                                ui.selectable_value(&mut choice,lang.code.to_string(),crate::language::label(lang));
+                                            }
+                                        });
+                                    });
+                                if choice!=self.settings.language {self.settings.language=choice;ctx.request_repaint();}
                             });
-                            settings_hint(ui,"目前提供繁體中文，後方保留英文名稱供辨識。");
+                            settings_hint(ui,&format!("系統語言：{}；選「自動」就一直是這個，換系統語言會跟著換。",crate::language::system().zh));
+                            if !self.settings.language.eq_ignore_ascii_case(crate::language::AUTO) {
+                                settings_hint(ui,"介面文字目前是繁體中文；其他語言先把選擇記下來，翻譯會在後續版本補上。");
+                            }
                         });
                         settings_label(ui,"設定頁外觀");
                         settings_card(ui,|ui|{

@@ -3834,9 +3834,52 @@ fn settings_notification_tab_alert_switches_are_clickable(){
     assert!(!h.app.settings.alert_quake_notify,"設定頁的警報通知開關要按得動");
 }
 
+#[test]
+fn settings_language_list_shows_every_language_and_the_system_one(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let mut h=H::new();
+    assert_eq!(h.app.settings.language,"auto","預設要跟隨系統");
+    h.app.open_settings();
+    h.app.settings_tab=0;
+    h.ctx.set_embed_viewports(false);
+    let mut raster=crate::preview_raster::Raster::new(690,1400);
+    fn frame(h:&mut H,raster:&mut crate::preview_raster::Raster,events:Vec<egui::Event>){
+        h.t+=1.0/60.0;let time=h.t;
+        let output=std::sync::Arc::new(Mutex::new(None));let capture=output.clone();
+        egui::Context::set_immediate_viewport_renderer(move|ctx,mut viewport|{
+            let id=viewport.ids.this;
+            *capture.lock().unwrap()=Some(ctx.run(egui::RawInput{time:Some(time),viewport_id:id,screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(690.0,1400.0))),events:events.clone(),viewports:std::iter::once((id,egui::ViewportInfo{native_pixels_per_point:Some(1.0),..Default::default()})).collect(),..Default::default()},|ctx|(viewport.viewport_ui_cb)(ctx)));
+        });
+        let root=h.ctx.run(egui::RawInput{time:Some(time),..Default::default()},|ctx|h.app.settings_ui(ctx,false));let child=output.lock().unwrap().take().unwrap();
+        raster.update_textures(&root.textures_delta);raster.update_textures(&child.textures_delta);h.shapes=child.shapes;
+    }
+    for _ in 0..4 {frame(&mut h,&mut raster,vec![]);}
+    let has=|h:&H,text:&str|h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t)if t.galley.text()==text));
+    assert!(has(&h,"介面語言"),"通用設定要有介面語言那一列");
+    let system=crate::language::system();
+    let shown=crate::language::label(crate::language::resolve(&h.app.settings.language));
+    assert!(has(&h,&shown),"要直接顯示目前套用的語言：{shown}");
+    assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t)if t.galley.text().starts_with("系統語言："))),"要寫出偵測到的系統語言");
+    assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t)if t.galley.text().contains(system.zh))),"系統語言名稱要出現在提示裡");
+    // 選單打開後要列出整份清單，不是只有繁體中文一筆。
+    let combo=h.shapes.iter().find_map(|s|match &s.shape{
+        egui::Shape::Text(t) if t.galley.text()==shown=>Some(t.visual_bounding_rect()),
+        _=>None,
+    }).expect("要有語言下拉");
+    let at=combo.center();
+    frame(&mut h,&mut raster,vec![egui::Event::PointerMoved(at)]);
+    frame(&mut h,&mut raster,vec![egui::Event::PointerButton{pos:at,button:egui::PointerButton::Primary,pressed:true,modifiers:Default::default()}]);
+    frame(&mut h,&mut raster,vec![egui::Event::PointerButton{pos:at,button:egui::PointerButton::Primary,pressed:false,modifiers:Default::default()}]);
+    let listed=|h:&H,code:&str|h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t)if crate::language::find(code).is_some_and(|l|crate::language::label(l)==t.galley.text())));
+    for _ in 0..3 {frame(&mut h,&mut raster,vec![]);}
+    assert!(listed(&h,"ja"),"清單要列出日文");
+    assert!(listed(&h,"ko"),"清單要列出韓文");
+    assert!(h.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t)if t.galley.text()==crate::language::auto_label())),"清單第一列要是「跟隨系統」");
+    assert!(crate::language::LANGS.len()>=100,"支援語言數量：{}",crate::language::LANGS.len());
+}
+
 /// 目前時間（Unix 秒）。
 fn now_secs()->f64 {chrono::Utc::now().timestamp() as f64}
-
 #[test]
 fn alert_page_gear_opens_source_window_instead_of_settings(){
     let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());let mut h=H::new();
