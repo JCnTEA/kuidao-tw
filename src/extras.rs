@@ -3968,19 +3968,29 @@ pub(crate) fn settings_label(ui: &mut egui::Ui, text: &str) {
         Color32::from_gray(70),
     )));
     let badge = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("settings-new-badge")).unwrap_or(false));
-    if badge && crate::new_badge::section_is_new(text) { new_chip(ui); }
+    if badge {
+        if let Some(kind) = crate::new_badge::section_change(text) { change_chip(ui, kind); }
+    }
     ui.add_space(2.0);
 }
 
-/// 開發版「NEW」小標：紅底白字，跟側欄那個同一套。
-fn new_chip(ui: &mut egui::Ui) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(31.0, 14.0), egui::Sense::hover());
-    ui.painter().rect_filled(rect, 4.0, Color32::from_rgb(226, 74, 74));
-    ui.painter().text(
+/// 開發版更新小標：底色依分類（新增淺綠、優化淺藍、改進橘），白字顯示分類名。
+pub(crate) fn change_chip(ui: &mut egui::Ui, kind: crate::new_badge::ChangeKind) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(CHIP_W, CHIP_H), egui::Sense::hover());
+    paint_change_chip(ui.painter(), rect, kind);
+}
+
+/// 小標尺寸：中文兩字，字級 9.5。
+pub(crate) const CHIP_W: f32 = 30.0;
+pub(crate) const CHIP_H: f32 = 14.0;
+
+fn paint_change_chip(painter: &egui::Painter, rect: egui::Rect, kind: crate::new_badge::ChangeKind) {
+    painter.rect_filled(rect, 4.0, kind.color());
+    painter.text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
-        "NEW",
-        egui::FontId::proportional(9.0),
+        kind.label(),
+        egui::FontId::proportional(9.5),
         Color32::WHITE,
     );
 }
@@ -4054,13 +4064,26 @@ pub(crate) fn settings_control_row(
             egui::Sense::hover(),
         );
         let content = controls(ui);
-        ui.painter().text(
-            egui::pos2(label_rect.left(), content.rect.center().y),
-            egui::Align2::LEFT_CENTER,
-            title,
-            egui::TextStyle::Body.resolve(ui.style()),
-            ui.visuals().text_color(),
-        );
+        let color = ui.visuals().text_color();
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let galley = ui.painter().layout_no_wrap(title.to_owned(), font, color);
+        let center = egui::pos2(label_rect.left(), content.rect.center().y);
+        let text_top = egui::pos2(center.x, center.y - galley.size().y * 0.5);
+        ui.painter().galley(text_top, galley.clone(), color);
+        // 開發版更新標記：貼在標題後面；空間不夠就不畫，免得壓到右邊的控件。
+        let badge = ui.data(|d| d.get_temp::<bool>(egui::Id::new("settings-new-badge")).unwrap_or(false));
+        if badge {
+            if let Some(kind) = crate::new_badge::row_change(title) {
+                let left = center.x + galley.size().x + 6.0;
+                if left + CHIP_W <= label_rect.right() - 2.0 {
+                    let chip = egui::Rect::from_min_size(
+                        egui::pos2(left, center.y - CHIP_H / 2.0),
+                        egui::vec2(CHIP_W, CHIP_H),
+                    );
+                    paint_change_chip(ui.painter(), chip, kind);
+                }
+            }
+        }
         content
     })
     .inner
@@ -4218,7 +4241,7 @@ pub(crate) fn settings_group_names_for_tests() -> Vec<&'static str> {
 
 fn settings_sidebar_row(
     ui: &mut egui::Ui, name: &str, icon: egui::ImageSource<'static>, row_h: f32,
-    selected: bool, wireless: bool, new_badge: bool,
+    selected: bool, wireless: bool, badge: Option<crate::new_badge::ChangeKind>,
     #[cfg(feature="sdk-js")] navigation_icon: Option<&crate::sdk_spike::local::NavigationIcon>,
 ) -> egui::Response {
     let ctx = ui.ctx().clone();
@@ -4260,17 +4283,13 @@ fn settings_sidebar_row(
         egui::pos2(rect.left()+40.0,rect.center().y), egui::Align2::LEFT_CENTER, name,
         egui::FontId::proportional(13.0), color,
     );
-    // 開發版新功能的「NEW」小標，貼在列尾；開設定後一小時自動消失。
-    if new_badge {
+    // 開發版更新小標，貼在列尾；開設定後一小時自動消失。
+    if let Some(kind) = badge {
         let chip = egui::Rect::from_center_size(
-            egui::pos2(rect.right() - 22.0, rect.center().y),
-            egui::vec2(31.0, 14.0),
+            egui::pos2(rect.right() - CHIP_W / 2.0 - 6.0, rect.center().y),
+            egui::vec2(CHIP_W, CHIP_H),
         );
-        ui.painter().rect_filled(chip, 4.0, Color32::from_rgb(226, 74, 74));
-        ui.painter().text(
-            chip.center(), egui::Align2::CENTER_CENTER, "NEW",
-            egui::FontId::proportional(9.0), Color32::WHITE,
-        );
+        paint_change_chip(ui.painter(), chip, kind);
     }
     response
 }
@@ -4304,10 +4323,11 @@ impl App {
         #[cfg(feature="sdk-js")]
         let icon = settings_tab_module(start).and_then(|page|self.plugins.appearance_icon(page,true)).unwrap_or(icon);
         let selected = (start..=end).contains(&self.settings_tab);
-        let new_badge = crate::new_badge::active(&self.settings)
-            && crate::new_badge::NEW_TABS.contains(&start);
+        let badge = crate::new_badge::active(&self.settings)
+            .then(|| crate::new_badge::tab_change(start))
+            .flatten();
         if settings_sidebar_row(
-            ui, name, icon, row_h, selected, start == SETTINGS_TAB_WIRELESS, new_badge,
+            ui, name, icon, row_h, selected, start == SETTINGS_TAB_WIRELESS, badge,
             #[cfg(feature="sdk-js")]
             None,
         ).clicked() && !selected {
@@ -4336,7 +4356,9 @@ impl App {
     fn settings_feature_header(&mut self,ui:&mut egui::Ui,page:usize,description:&str,extra:impl FnOnce(&mut Self,&mut egui::Ui))->bool{
         let ctx=&ui.ctx().clone();
         let on=self.module_on(page);
-        let new_page = crate::new_badge::active(&self.settings) && crate::new_badge::NEW_PAGES.contains(&page);
+        let new_page = crate::new_badge::active(&self.settings)
+            .then(|| crate::new_badge::page_change(page))
+            .flatten();
         let (mut enable,mut open)=(false,false);
         settings_card(ui,|ui|{
             ui.horizontal(|ui|{
@@ -4375,7 +4397,7 @@ impl App {
                                     Color32::from_rgb(30, 34, 41),
                                 )),
                         );
-                        if new_page { new_chip(ui); }
+                        if let Some(kind) = new_page { change_chip(ui, kind); }
                         ui.add(egui::Label::new(egui::RichText::new(description).size(11.5).color(
                             settings_color(ctx, Color32::from_gray(175), Color32::from_gray(90)),
                         ))
