@@ -147,7 +147,7 @@ impl Skin {
         pub const ALL: [Skin; 19] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow, Skin::StarRain, Self::DeepSea, Self::Rain, Self::Summer, Self::Autumn, Self::Snow, Self::NewYear];
     /// 皮膚選單的分組：基本、動態、四季主題、漸層。
     pub const BASIC: &'static [Skin] = &[Skin::Classic, Skin::Fluid, Skin::Cream, Skin::GlassLight, Skin::GlassDark];
-    pub const MOTION: &'static [Skin] = &[Skin::StarRain, Skin::DeepSea];
+    pub const MOTION: &'static [Skin] = &[Skin::StarRain, Skin::DeepSea, Skin::NewYear];
     /// 四季：春雨、夏日、秋風、落雪；跨年煙火不屬於季節，只在跨年窗口自動出現。
     pub const SEASONS: &'static [Skin] = &[Skin::Rain, Skin::Summer, Skin::Autumn, Skin::Snow];
     pub const GRADIENTS: &'static [Skin] = &[Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow];
