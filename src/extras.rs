@@ -3452,7 +3452,7 @@ pub(crate) fn settings_advanced(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&m
     ui.painter().text(
         egui::pos2(rect.left(), rect.center().y),
         egui::Align2::LEFT_CENTER,
-        "高階",
+        &txt("高階"),
         egui::FontId::proportional(13.0),
         fg,
     );
@@ -4558,7 +4558,7 @@ impl App {
                             if !section.is_empty() {
                                 ui.add_space(if start == 0 { 2.0 } else { 8.0 });
                                 let color = settings_color(ui.ctx(), Color32::from_gray(150), Color32::from_gray(105));
-                                ui.label(egui::RichText::new(section).size(11.0).color(color));
+                                ui.label(egui::RichText::new(txt(section)).size(11.0).color(color));
                                 ui.add_space(3.0);
                             }
                             self.settings_sidebar_builtin(ui, (name, start, end), row_h, row_gap);
@@ -4579,11 +4579,11 @@ impl App {
                 let plugin = plugin_pages.iter().find(|(id, _)| {
                     self.settings_tab == SETTINGS_TAB_PLUGIN_DETAIL && self.settings_plugin.as_ref() == Some(id)
                 });
-                let title = settings_tab_title(self.settings_tab);
+                let title = txt(settings_tab_title(self.settings_tab));
                 #[cfg(feature="sdk-js")]
-                let title = plugin.map_or(title, |(_, name)| name.as_str());
+                let title = plugin.map_or(title, |(_, name)| name.clone());
                 ui.horizontal(|ui|{
-                    let label = egui::RichText::new(title).size(18.0).strong()
+                    let label = egui::RichText::new(title.clone()).size(18.0).strong()
                         .color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41)));
                     #[cfg(feature="sdk-js")]
                     if let Some((id, _)) = plugin {
@@ -4787,7 +4787,8 @@ impl App {
                                     });
                                 if choice!=self.settings.language {self.settings.language=choice;ctx.request_repaint();}
                             });
-                            settings_hint(ui,&format!("系統語言：{}；選「自動」就一直是這個，換系統語言會跟著換。",crate::language::system().zh));
+                            settings_hint(ui,&format!("{} {}",crate::i18n::tr("系統語言："),crate::language::label(crate::language::system())));
+                            settings_hint(ui,crate::i18n::tr("選「自動」就一直是這個，換系統語言會跟著換。").as_ref());
                             if !self.settings.language.eq_ignore_ascii_case(crate::language::AUTO) {
                                 settings_hint(ui,"介面文字目前是繁體中文；其他語言先把選擇記下來，翻譯會在後續版本補上。");
                             }

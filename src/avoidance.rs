@@ -92,7 +92,7 @@ impl Picker {
                 ui.separator();
                 crate::extras::settings_control_row(ui,"自定義應用程式",100.0,|ui|{
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                        if ui.button("＋ 新增應用程式").clicked(){self.open=true;self.query.clear();self.refresh(ui.ctx());}
+                        if ui.button(crate::extras::txt("＋ 新增應用程式")).clicked(){self.open=true;self.query.clear();self.refresh(ui.ctx());}
                     }).response
                 });
                 ui.add_space(6.0);
@@ -115,13 +115,13 @@ impl Picker {
                         ui.painter().text(center,egui::Align2::CENTER_CENTER,"×",crate::theme::font(9.0,crate::theme::W::Regular),ui.visuals().text_color());
                         if remove_button.on_hover_text(format!("移除 {name}")).clicked(){remove=Some(index);}
                     }
-                    if settings.avoid_apps.is_empty(){ui.add_sized([icon_width,44.0],egui::Label::new(egui::RichText::new("新增需要自動避讓的其他應用程式").size(11.5).weak()));}
+                    if settings.avoid_apps.is_empty(){ui.add_sized([icon_width,44.0],egui::Label::new(egui::RichText::new(crate::extras::txt("新增需要自動避讓的其他應用程式")).size(11.5).weak()));}
                 });
                 });
                 });
                 if let Some(index)=remove{settings.avoid_apps.remove(index);}
                 ui.add_space(5.0);
-                ui.label(egui::RichText::new("切到外掛浮窗時，宿主視窗仍遮住島就會繼續避讓。").size(11.0).weak());
+                ui.label(egui::RichText::new(crate::extras::txt("切到外掛浮窗時，宿主視窗仍遮住島就會繼續避讓。")).size(11.0).weak());
             });
         });
     }

@@ -3911,6 +3911,10 @@ fn settings_window_text_follows_the_chosen_language(){
     let english=shown(&mut h,&mut raster);
     assert!(english.iter().any(|t|t=="Language"),"英文要顯示 Language：{english:?}");
     assert!(!english.iter().any(|t|t=="語言"),"英文不該再出現「語言」");
+    let leftover:Vec<&String>=english.iter().filter(|t|t.chars().any(crate::zh::is_han)).collect();
+    println!("英文模式還留著中文的字：{} 條 {:?}",leftover.len(),leftover);
+    // 語言名稱本來就用該語言自己的寫法（繁中顯示「繁體中文」），所以最多留 2 條。
+    assert!(leftover.len()<=2,"英文模式殘留中文太多（{}）：{:?}",leftover.len(),leftover);
 
     crate::i18n::set(&saved);
     let traditional=shown(&mut h,&mut raster);
