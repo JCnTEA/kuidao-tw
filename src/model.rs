@@ -451,7 +451,7 @@ pub struct Settings {
     pub power_mode: crate::power::PowerMode,
     /// 時光島底部的快捷入口；`None` 表示隱藏。
     pub time_island_shortcut: Option<usize>,
-    /// 開發版「NEW」標記：換版時記下版號與時間，三天內在設定頁標示這一版新加的東西。
+    /// 開發版「NEW」標記：第一次打開設定時記下時間，一小時內在設定頁標示新版的地方。
     pub new_badge_stamp: String,
     pub new_badge_since: i64,
 }
@@ -650,8 +650,6 @@ impl Settings {
             if !s.weather_saved.contains(&position) {s.weather_saved.insert(0,position);}
         }
         s.weather_saved.dedup();s.weather_saved.truncate(crate::weather::MAX_CITIES);
-        // 開發版換版後第一次啟動：重新開三天的「NEW」視窗；正式版不會標，也不會寫這兩個欄位。
-        if crate::new_badge::stamp_if_new_version(&mut s) { s.save(); }
         s
     }
 

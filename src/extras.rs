@@ -4260,7 +4260,7 @@ fn settings_sidebar_row(
         egui::pos2(rect.left()+40.0,rect.center().y), egui::Align2::LEFT_CENTER, name,
         egui::FontId::proportional(13.0), color,
     );
-    // 開發版新功能的「NEW」小標，貼在列尾；三天後自動消失。
+    // 開發版新功能的「NEW」小標，貼在列尾；開設定後一小時自動消失。
     if new_badge {
         let chip = egui::Rect::from_center_size(
             egui::pos2(rect.right() - 22.0, rect.center().y),
@@ -4415,7 +4415,7 @@ impl App {
         self.module_on(page)
     }
     pub fn settings_ui(&mut self,ctx:&egui::Context,autostart:bool){
-        // 只有打開設定才會走到這裡，NEW 標記也只在這裡出現；沒開設定就完全看不到。
+        // 只有打開設定才會走到這裡，NEW 標記也只在這裡出現；開設定起一小時後就不再標。
         let badge_on = crate::new_badge::active(&self.settings);
         ctx.data_mut(|data| data.insert_temp(egui::Id::new("settings-new-badge"), badge_on));
         // 設定彈窗獨立於頁面的灰顯區域。模塊關掉後撤下彈窗，避免繼續操作。

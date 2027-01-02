@@ -2045,6 +2045,8 @@ impl App {
         if self.settings_tab != crate::extras::SETTINGS_TAB_PLUGIN_DETAIL { self.settings_plugin = None; }
         self.settings_open=true;
         self.settings_focus_requested=true;
+        // 「NEW」小標從第一次打開設定起算一小時，之後就永久不再顯示。
+        if crate::new_badge::arm_on_settings_open(&mut self.settings) { self.settings.save(); }
     }
     pub fn open_settings_category(&mut self,category:usize){
         self.settings_category=category.min(3);

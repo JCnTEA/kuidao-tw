@@ -1,12 +1,12 @@
-//! 設定頁的「NEW」小標記：只在開發版出現，換版後三天內標示這一版新加的東西。
+//! 設定頁的「NEW」小標記：只在開發版出現。
 //!
-//! 標記不佔版面，只有打開設定才畫出來；使用者沒開設定就完全看不到，
-//! 三天一過就自動消失，不用手動關。
+//! 規則很簡單：第一次打開設定就開始計時，一個小時內在設定頁標示新版的地方，
+//! 時間一到就永久消失，不會因為換版又冒出來，也不用使用者手動關。
 
 use crate::model::Settings;
 
-/// 標記存活三天。
-pub(crate) const WINDOW_SECS: i64 = 3 * 24 * 60 * 60;
+/// 標記從第一次打開設定起算，只活一小時。
+pub(crate) const WINDOW_SECS: i64 = 60 * 60;
 
 /// 開發版建置（`KUIDAO_CHANNEL=dev`）才標 NEW；正式版一律不標。
 pub(crate) fn dev_channel() -> bool {
@@ -22,7 +22,7 @@ pub(crate) const NEW_PAGES: &[usize] = &[1, 12, 13];
 /// 頁內區塊標題：只標這幾段。
 pub(crate) const NEW_SECTIONS: &[&str] = &["歌詞顏色"];
 
-/// 從起算點到現在是否還在三天內。
+/// 從起算點到現在是否還在這一小時內。
 pub(crate) fn within_window(since: i64, now: i64) -> bool {
     since > 0 && now >= since && now - since < WINDOW_SECS
 }
@@ -37,17 +37,13 @@ pub(crate) fn section_is_new(title: &str) -> bool {
     NEW_SECTIONS.iter().any(|t| *t == title)
 }
 
-/// 換版後第一次啟動時記下版號與時間；同一個版號只寫一次。
-pub(crate) fn stamp_if_new_version(settings: &mut Settings) -> bool {
-    if !dev_channel() {
+/// 第一次打開設定時起算；起算過就不再重設，換版也不會重開。
+pub(crate) fn arm_on_settings_open(settings: &mut Settings) -> bool {
+    if !dev_channel() || settings.new_badge_since > 0 {
         return false;
     }
-    let version = crate::APP_VERSION.trim();
-    if settings.new_badge_stamp == version {
-        return false;
-    }
-    settings.new_badge_stamp = version.to_string();
     settings.new_badge_since = chrono::Local::now().timestamp();
+    settings.new_badge_stamp = crate::APP_VERSION.trim().to_string();
     true
 }
 
@@ -56,13 +52,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn window_lives_about_three_days() {
+    fn window_lives_exactly_one_hour() {
         let t = 1_700_000_000;
         assert!(within_window(t, t));
-        assert!(within_window(t, t + 86_400));
-        assert!(within_window(t, t + 86_400 * 3 - 60));
-        assert!(!within_window(t, t + 86_400 * 3));
-        assert!(!within_window(t, t + 86_400 * 4));
+        assert!(within_window(t, t + 60));
+        assert!(within_window(t, t + 3_599));
+        assert!(!within_window(t, t + 3_600));
+        assert!(!within_window(t, t + 7_200));
     }
 
     #[test]
@@ -72,16 +68,22 @@ mod tests {
     }
 
     #[test]
-    fn stamp_only_moves_when_version_changes() {
+    fn arming_happens_once_and_never_again() {
         let mut s = Settings::default();
         s.new_badge_since = 0;
-        s.new_badge_stamp = crate::APP_VERSION.trim().into();
-        assert!(!stamp_if_new_version(&mut s));
-        assert_eq!(s.new_badge_since, 0);
-        s.new_badge_stamp = "0.0.0".into();
         if dev_channel() {
-            assert!(stamp_if_new_version(&mut s));
-            assert!(s.new_badge_since > 0);
+            assert!(arm_on_settings_open(&mut s), "第一次開設定要起算");
+            let first = s.new_badge_since;
+            assert!(first > 0);
+            assert!(!arm_on_settings_open(&mut s), "已起算就不再重設");
+            assert_eq!(s.new_badge_since, first);
+            // 換版也不重開：版號欄位只是紀錄。
+            s.new_badge_stamp = "9.9.9".into();
+            assert!(!arm_on_settings_open(&mut s));
+            assert_eq!(s.new_badge_since, first);
+        } else {
+            assert!(!arm_on_settings_open(&mut s), "正式版不標 NEW");
+            assert_eq!(s.new_badge_since, 0);
         }
     }
 
