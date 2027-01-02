@@ -4833,7 +4833,7 @@ impl App {
     }
 
     /// 繪製節日慶祝覆蓋層：跨年直接沿用跨年皮膚的夜色＋煙火動畫；
-    /// 其餘節日用節日主色漸層底＋環繞發光點。賀詞與剩餘秒數統一鋪在最上層。
+    /// 其餘節日原樣鋪上海報素材（文案與構圖以海報為準，不疊程式賀詞、光點或暗罩）。
     fn draw_festival_overlay(&mut self, c: &Card) {
         let Some(ov) = &self.festival_overlay else { return; };
         let festival = ov.festival;
@@ -4903,49 +4903,29 @@ impl App {
         } else {
             let (top, bottom) = festival.background();
             c.vgrad(0.0, 0.0, PW, h, 16.0, top, bottom);
-            // 節日主視覺海報鋪滿面板（cover 裁切、不拉伸變形）；圖片解碼失敗時保留上方漸層底色。
+            // 節日海報原樣完整顯示（contain、不拉伸變形、不裁切文案），置中擺放；左右留節日漸層底。
             if let Some((art, iw, ih)) = self.festival_art_texture(&c.painter, festival) {
                 let target_aspect = rect.width() / rect.height();
                 let img_aspect = iw / ih;
-                let uv = if img_aspect > target_aspect {
-                    // 圖較寬：裁左右，保留完整高度。
-                    let crop = target_aspect / img_aspect;
-                    let pad = (1.0 - crop) / 2.0;
-                    Rect::from_min_max(Pos2::new(pad, 0.0), Pos2::new(1.0 - pad, 1.0))
+                let (tw, th) = if img_aspect > target_aspect {
+                    (rect.width(), rect.width() / img_aspect)
                 } else {
-                    // 圖較窄：裁上下，保留完整寬度。
-                    let crop = img_aspect / target_aspect;
-                    let pad = (1.0 - crop) / 2.0;
-                    Rect::from_min_max(Pos2::new(0.0, pad), Pos2::new(1.0, 1.0 - pad))
+                    (rect.height() * img_aspect, rect.height())
                 };
-                c.painter.image(art, rect, uv, Color32::WHITE);
-                // 壓一層半透明暗罩，讓置中賀詞在亮色海報上仍清晰可讀。
-                c.painter.rect_filled(rect, 16.0, Color32::from_rgba_unmultiplied(8, 10, 18, 96));
+                let tx = rect.left() + (rect.width() - tw) / 2.0;
+                let ty = rect.top() + (rect.height() - th) / 2.0;
+                let img_rect = Rect::from_min_max(Pos2::new(tx, ty), Pos2::new(tx + tw, ty + th));
+                c.painter.image(art, img_rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
             }
-
-            let phase = self.t as f32;
-            // 環繞中心的旋轉發光點，模擬慶祝綻放的氣氛。
-            for i in 0..8 {
-                let a = phase * 0.6 + std::f32::consts::TAU * i as f32 / 8.0;
-                let r = 52.0;
-                let x = center_x + r * a.cos();
-                let y = mid_y + r * a.sin() * 0.7;
-                let twinkle = 0.5 + 0.5 * (phase * 2.0 + i as f32).sin();
-                c.circle(
-                    x,
-                    y,
-                    1.6 + twinkle * 1.6,
-                    paint::alpha(accent, 0.35 + 0.55 * twinkle),
-                );
-            }
+            // 其餘節日海報自帶完整文案與構圖，不再疊程式賀詞、光點或暗罩。
+            return;
         }
 
-        let is_ny = festival == crate::festival::Festival::NewYear;
-        let title_y = if is_ny { mid_y - 6.0 } else { mid_y - 18.0 };
-        let wish_y = if is_ny { mid_y + 18.0 } else { mid_y + 10.0 };
-        let left_y = if is_ny { mid_y + 40.0 } else { mid_y + 34.0 };
-        // 跨年倒數段先藏賀詞，進慶祝段才淡入；其餘節日一打開就顯示。
-        if !is_ny || ny_celebration {
+        let title_y = mid_y - 6.0;
+        let wish_y = mid_y + 18.0;
+        let left_y = mid_y + 40.0;
+        // 跨年倒數段先藏賀詞，進慶祝段才淡入。
+        if ny_celebration {
             c.centered_text(center_x, title_y, festival.title(), 22.0, W::Bold, paint::alpha(theme::WHITE, ny_fade), H::Center);
             c.centered_text(center_x, wish_y, festival.wish(), 12.0, W::Regular, paint::alpha(accent, ny_fade), H::Center);
         }
