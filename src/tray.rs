@@ -848,7 +848,7 @@ mod tests {
     }
 
     #[test]
-    fn task_xml_requires_current_exe_and_highest_run_level() {
+    fn task_xml_matches_current_exe_without_caring_about_run_level() {
         let current = std::env::current_exe().expect("目前測試程式");
         let xml = format!(
             "<Task><Settings><Enabled>true</Enabled></Settings>\
@@ -857,12 +857,21 @@ mod tests {
             current.display()
         );
         assert!(task_matches(&xml, &current));
+        // 權限等級不再當成「沒勾」的理由：以前只要 RunLevel 不是最高權限就判成未啟用，
+        // 排程被系統改寫一格，勾選就自己跳掉。現在只看指到哪支程式、有沒有停用。
         let limited = xml.replace("HighestAvailable", "LeastPrivilege");
-        assert!(!task_matches(&limited, &current), "非最高權限不應視為已啟用");
+        assert!(task_matches(&limited, &current), "權限等級不同仍算已啟用");
         let disabled = xml.replace("<Enabled>true</Enabled>", "<Enabled>false</Enabled>");
         assert!(!task_matches(&disabled, &current), "排程被停用不應視為已啟用");
         let other = xml.replace(&current.display().to_string(), r"C:\Windows\notepad.exe");
-        assert!(!task_matches(&other, &current), "排程指向別支程式應被清掉");
+        assert!(!task_matches(&other, &current), "排程指向別支程式要重寫");
+    }
+
+    #[test]
+    fn dev_and_stable_channels_use_separate_tasks() {
+        // 兩軌排程名稱一定不同，否則正式版重裝會把開發版的開機啟動改寫掉。
+        assert_ne!(TASK_NAME, DEV_TASK_NAME);
+        assert!([TASK_NAME, DEV_TASK_NAME].contains(&task_name()));
     }
 
     #[test]
