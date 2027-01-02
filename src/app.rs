@@ -4801,8 +4801,15 @@ impl App {
         let h = rect.height();
         let center_x = PW / 2.0;
         let mid_y = h / 2.0;
+        // 跨年覆蓋層分倒數段／慶祝段：倒數段藏賀詞、停 2026；最後 5 秒進慶祝段才浮現賀詞、轉 2027。
+        let mut ny_celebration = false;
+        let mut ny_fade = 1.0f32;
 
         if festival == crate::festival::Festival::NewYear {
+            // 先鋪一層跨年深夜色實底，避免透出底層自選皮膚漸層；再疊星星與煙火動畫。
+            let ny_top = Color32::from_rgb(14, 17, 36);
+            let ny_bottom = Color32::from_rgb(6, 8, 15);
+            c.vgrad(0.0, 0.0, PW, h, 16.0, ny_top, ny_bottom);
             // 沿用跨年皮膚動畫：夜色漸層、星星微光與多發交替煙火；年份由覆蓋層自己畫。
             let radius = rect.height().min(rect.width()) * 0.5;
             let feather = 1.0 / c.ui.ctx().pixels_per_point();
@@ -4835,18 +4842,21 @@ impl App {
                 );
             }
 
-            // 年份：開頭 2.5 秒停在 2026，之後末位 6→7 滾動成 2027。
+            // 階段：最後 5 秒進慶祝段；年份在進慶祝段後 1 秒內 2026→2027。
+            let duration = festival.duration_secs();
             let elapsed = self.t - started;
-            let pre = 2.5;
-            let celebration = elapsed >= pre;
-            let roll_age = (elapsed - pre).max(0.0) as f32;
+            let left_f = (duration - elapsed).max(0.0) as f32;
+            const CELEB_LEFTOVER: f32 = 5.0;
+            ny_celebration = left_f <= CELEB_LEFTOVER;
+            let celeb_age = (CELEB_LEFTOVER - left_f).max(0.0);
+            ny_fade = (celeb_age / 1.0).clamp(0.0, 1.0);
             let year_size = (rect.height() * 0.34).clamp(18.0, 34.0);
             crate::animated_skin::draw_ny_year(
                 &c.painter,
                 Pos2::new(center_x, mid_y - 42.0),
                 year_size,
-                celebration,
-                roll_age,
+                ny_celebration,
+                celeb_age,
                 1.0,
             );
         } else {
@@ -4874,8 +4884,11 @@ impl App {
         let title_y = if is_ny { mid_y - 6.0 } else { mid_y - 18.0 };
         let wish_y = if is_ny { mid_y + 18.0 } else { mid_y + 10.0 };
         let left_y = if is_ny { mid_y + 40.0 } else { mid_y + 34.0 };
-        c.centered_text(center_x, title_y, festival.title(), 22.0, W::Bold, theme::WHITE, H::Center);
-        c.centered_text(center_x, wish_y, festival.wish(), 12.0, W::Regular, accent, H::Center);
+        // 跨年倒數段先藏賀詞，進慶祝段才淡入；其餘節日一打開就顯示。
+        if !is_ny || ny_celebration {
+            c.centered_text(center_x, title_y, festival.title(), 22.0, W::Bold, paint::alpha(theme::WHITE, ny_fade), H::Center);
+            c.centered_text(center_x, wish_y, festival.wish(), 12.0, W::Regular, paint::alpha(accent, ny_fade), H::Center);
+        }
         let left = (festival.duration_secs() - (self.t - started)).max(0.0) as u32;
         c.centered_text(
             center_x,

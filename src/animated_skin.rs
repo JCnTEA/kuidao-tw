@@ -195,7 +195,8 @@ fn draw_new_year(
     }
 }
 
-/// 跨年年份數字：倒數段固定 2026；慶祝段末位由 6 向上滑淡滾動到 7，前三位 202 固定。
+/// 跨年年份數字：倒數段固定 2026；慶祝段整串在 1 秒內由 2026 淡入升起換成 2027。
+/// 兩串都以同一中心置中對齊，不拆末位個別排版，避免數字錯位。
 /// `celebration`=false 顯示 2026；true 時依 `roll_age` 滾動到 2027。
 pub(crate) fn draw_ny_year(
     painter: &egui::Painter,
@@ -205,22 +206,29 @@ pub(crate) fn draw_ny_year(
     roll_age: f32,
     brightness: f32,
 ) {
-    const ROLL: f32 = 1.1;
+    const ROLL: f32 = 1.0;
     let alpha = brightness.clamp(0.0, 1.0);
     let roll = if celebration { (roll_age / ROLL).clamp(0.0, 1.0) } else { 0.0 };
     let font = egui::FontId::proportional(size);
-    let prefix = "202";
-    let prefix_galley = painter.layout(prefix.to_string(), font.clone(), Color32::WHITE, f32::INFINITY);
-    let last_galley = painter.layout("7".to_string(), font.clone(), Color32::WHITE, f32::INFINITY);
-    let total_w = prefix_galley.size().x + last_galley.size().x;
-    let h = prefix_galley.size().y;
-    let x0 = center.x - total_w * 0.5;
-    let lx = x0 + prefix_galley.size().x;
-    let slide = -roll * h * 0.35;
+    let from = "2026";
+    let to = "2027";
+    let h = painter.layout(from.to_string(), font.clone(), Color32::WHITE, f32::INFINITY).size().y;
+    let rise = roll * h * 0.18;
     let color_for = |a: f32| Color32::from_rgba_unmultiplied(255, 210, 120, (235.0 * a * alpha) as u8);
-    painter.text(Pos2::new(x0, center.y), egui::Align2::LEFT_CENTER, prefix, font.clone(), color_for(1.0));
-    painter.text(Pos2::new(lx, center.y + slide), egui::Align2::LEFT_CENTER, "6", font.clone(), color_for(1.0 - roll));
-    painter.text(Pos2::new(lx, center.y + slide), egui::Align2::LEFT_CENTER, "7", font.clone(), color_for(roll));
+    painter.text(
+        Pos2::new(center.x, center.y - rise),
+        egui::Align2::CENTER_CENTER,
+        from,
+        font.clone(),
+        color_for(1.0 - roll),
+    );
+    painter.text(
+        Pos2::new(center.x, center.y - rise),
+        egui::Align2::CENTER_CENTER,
+        to,
+        font.clone(),
+        color_for(roll),
+    );
 }
 
 /// 單發煙火：依樣式把粒子往四面八方散開，附中心亮光、重力與淡出。

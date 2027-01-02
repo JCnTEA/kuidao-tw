@@ -45,11 +45,11 @@ impl Festival {
         }
     }
 
-    /// 慶祝畫面總時長（秒）：跨年 20 秒，其餘 10 秒。
+    /// 慶祝畫面總時長（秒）：跨年 12 秒，其餘節日 5 秒。
     pub(crate) fn duration_secs(&self) -> f64 {
         match self {
-            Self::NewYear => 20.0,
-            _ => 10.0,
+            Self::NewYear => 12.0,
+            _ => 5.0,
         }
     }
 
