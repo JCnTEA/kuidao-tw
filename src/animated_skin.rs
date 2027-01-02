@@ -15,7 +15,6 @@ pub(crate) fn draw(
     brightness: f32,
     feather: f32,
     countdown: Option<u32>,
-    show_year: bool,
 ) {
     let radius = radius.min(rect.width().min(rect.height()) * 0.5);
     match skin {
@@ -29,7 +28,8 @@ pub(crate) fn draw(
         }
         Skin::Snow | Skin::Rain => crate::weather_skin::draw(painter, rect, radius, notch, skin, time, brightness, feather),
         Skin::Autumn => draw_autumn(painter, rect, radius, notch, feather, time, brightness),
-        Skin::NewYear => draw_new_year(painter, rect, radius, notch, feather, time, brightness, countdown, show_year),
+        Skin::Summer => draw_summer(painter, rect, radius, notch, feather, time, brightness),
+        Skin::NewYear => draw_new_year(painter, rect, radius, notch, feather, time, brightness, countdown),
         _ => {}
     }
 }
@@ -74,6 +74,59 @@ fn draw_autumn(painter: &egui::Painter, rect: Rect, radius: f32, notch: Option<(
     }
     // 落葉在島下沿堆成一層，邊緣起伏、比落雪矮一點，免得蓋到頁碼點。
     crate::weather_skin::settled_leaves(&painter, rect, radius, notch.map(|(dock, ..)| dock), time, brightness);
+}
+
+/// 夏日：暖金與嫩綠底色，微風托起青綠小葉與柔光光斑緩緩飄動，清爽明亮。
+fn draw_summer(painter: &egui::Painter, rect: Rect, radius: f32, notch: Option<(Dock, f32, f32)>, feather: f32, time: f64, brightness: f32) {
+    shade_body(painter, rect, radius, notch, feather, &|_x, y| {
+        let top = [34.0, 92.0, 78.0];
+        let bottom = [196.0, 166.0, 86.0];
+        let t = y.clamp(0.0, 1.0);
+        let ch = |i: usize| (top[i] + (bottom[i] - top[i]) * t) as u8;
+        let tint = |v: u8| (v as f32 * (0.6 + 0.4 * brightness)).clamp(0.0, 255.0) as u8;
+        Color32::from_rgb(tint(ch(0)), tint(ch(1)), tint(ch(2)))
+    });
+    let painter = painter.with_clip_rect(rect);
+
+    // 柔光光斑：緩慢上下浮動，暖白與嫩黃交錯。
+    for i in 0..10u32 {
+        let seed = i.wrapping_mul(0x9E37_79B9);
+        let phase = noise(seed) as f64;
+        let drift = (time * 0.25 + phase * 6.28).sin() as f32;
+        let x = rect.left() + rect.width() * (0.12 + 0.76 * noise(seed.wrapping_add(1)));
+        let y = rect.top() + rect.height() * (0.30 + 0.40 * noise(seed.wrapping_add(2))) + drift * 3.0;
+        let glow = (0.5 + 0.5 * (time * 1.1 + phase * 6.28).sin()) as f32;
+        let a: f32 = 0.16 + 0.20 * glow;
+        let cover = halo_coverage(rect, radius, pos2(x, y), 4.0);
+        if cover > 0.02 {
+            painter.circle_filled(pos2(x, y), 1.6 + 1.2 * glow, Color32::from_rgba_unmultiplied(255, 236, 176, (a * cover * 255.0f32) as u8));
+        }
+    }
+
+    // 青綠小葉：微風斜向緩飄，輪廓跟時間輕微打轉。
+    const LEAVES: [[u8; 3]; 3] = [[120, 196, 120], [168, 214, 120], [90, 176, 110]];
+    for i in 0..12u32 {
+        let seed = i.wrapping_mul(0x85EB_CA6B).wrapping_add(41);
+        let lane = noise(seed) as f64;
+        let speed = 9.0 + noise(seed.wrapping_add(3)) as f64 * 10.0;
+        let phase = noise(seed.wrapping_add(11)) as f64;
+        let fall = (time * speed / rect.height().max(1.0) as f64 + phase).fract() as f32;
+        let sway = ((time * 0.7 + phase * 7.0).sin() as f32) * 0.06;
+        let x = (lane as f32 + sway).rem_euclid(1.0);
+        let center = rect.min + vec2(x * rect.width(), fall * rect.height());
+        let spin = (time * 1.4 + phase * std::f64::consts::TAU).sin() as f32;
+        let half = vec2(3.2 * (0.7 + 0.3 * spin.abs()), 1.8);
+        let ang = (time * 0.9 + phase * 6.0) as f32;
+        let (sn, cs) = (ang.sin(), ang.cos());
+        let corner = |sx: f32, sy: f32| center + vec2(sx * cs - sy * sn, sx * sn + sy * cs);
+        let fade = 0.55 + 0.45 * brightness;
+        let [r, g, bl] = LEAVES[i as usize % LEAVES.len()];
+        painter.add(egui::Shape::convex_polygon(
+            vec![corner(half.x, 0.0), corner(0.0, half.y), corner(-half.x, 0.0), corner(0.0, -half.y)],
+            Color32::from_rgba_unmultiplied(r, g, bl, (fade * 220.0) as u8),
+            egui::Stroke::NONE,
+        ));
+    }
 }
 
 /// 跨年煙火：夜色漸層底、星星微光，一輪內多發錯開綻放，球狀／環狀／雙環／垂柳／星芒交替。
@@ -122,7 +175,6 @@ fn draw_new_year(
     time: f64,
     brightness: f32,
     countdown: Option<u32>,
-    show_year: bool,
 ) {
     shade_body(painter, rect, radius, notch, feather, &|_x, y| {
         let top = [14.0, 17.0, 36.0];
@@ -161,15 +213,6 @@ fn draw_new_year(
         let center = pos2(rect.left() + rect.width() * cx, rect.top() + rect.height() * cy);
         let [r, g, bl] = NY_COLORS[(color as usize) % NY_COLORS.len()];
         ny_burst(painter, rect, radius, center, reach, age_f, kind, [r, g, bl], brightness, b as u32);
-    }
-
-    // 年份數字：倒數段顯示 2026，歸零進慶祝段後末位 6→7 滾動成 2027。
-    if show_year {
-        let celebration = countdown.is_none();
-        let roll_age = time.rem_euclid(NY_LOOP) as f32;
-        let center = pos2(rect.left() + rect.width() * 0.24, rect.center().y);
-        let size = (rect.height() * 0.42).clamp(9.0, 15.0);
-        draw_ny_year(painter, center, size, celebration, roll_age, brightness);
     }
 
     // 倒數計時：右側金色 MM:SS，墊一層暗色襯底讓數字更突顯；僅跨年倒數窗口顯示。

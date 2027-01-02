@@ -137,29 +137,32 @@ pub enum Skin {
     Rain,
     /// 秋風：暖橙底色上吹落楓葉。
     Autumn,
+    /// 夏日：暖金嫩綠底色上微風光斑與青綠小葉輕飄。
+    Summer,
     /// 跨年：夜色島體上不定時綻放金紅與冷色煙火。
     NewYear,
 }
 
 impl Skin {
-        pub const ALL: [Skin; 18] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow, Skin::StarRain, Self::DeepSea, Self::Rain, Self::Autumn, Self::Snow, Self::NewYear];
+        pub const ALL: [Skin; 19] = [Skin::Classic, Skin::Cream, Skin::GlassLight, Skin::GlassDark, Skin::Fluid, Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow, Skin::StarRain, Self::DeepSea, Self::Rain, Self::Summer, Self::Autumn, Self::Snow, Self::NewYear];
     /// 皮膚選單的分組：基本、動態、四季主題、漸層。
     pub const BASIC: &'static [Skin] = &[Skin::Classic, Skin::Fluid, Skin::Cream, Skin::GlassLight, Skin::GlassDark];
     pub const MOTION: &'static [Skin] = &[Skin::StarRain, Skin::DeepSea];
-    pub const SEASONS: &'static [Skin] = &[Skin::Rain, Skin::Autumn, Skin::Snow, Skin::NewYear];
+    /// 四季：春雨、夏日、秋風、落雪；跨年煙火不屬於季節，只在跨年窗口自動出現。
+    pub const SEASONS: &'static [Skin] = &[Skin::Rain, Skin::Summer, Skin::Autumn, Skin::Snow];
     pub const GRADIENTS: &'static [Skin] = &[Skin::GradAurora, Skin::GradAbyss, Skin::GradNeon, Skin::GradSunset, Skin::GradPink, Skin::GradViolet, Skin::GradMeadow];
     /// 選單順序：基本 → 動態 → 四季主題 → 漸層。
     pub fn groups() -> [(&'static str, &'static [Skin]); 4] {
         [("基本", Self::BASIC), ("動態", Self::MOTION), ("四季主題", Self::SEASONS), ("漸層", Self::GRADIENTS)]
     }
     pub fn key(self) -> &'static str {
-        match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::GradAurora => "grad_aurora", Self::GradAbyss => "grad_abyss", Self::GradNeon => "grad_neon", Self::GradSunset => "grad_sunset", Self::GradPink => "grad_pink", Self::GradViolet => "grad_violet", Self::GradMeadow => "grad_meadow", Self::StarRain => "star_rain", Self::DeepSea => "deep_sea", Self::Snow => "snow", Self::Rain => "rain", Self::Autumn => "autumn", Self::NewYear => "new_year" }
+        match self { Self::Classic => "classic", Self::Fluid => "fluid", Self::Cream => "cream", Self::GlassLight => "glass_light", Self::GlassDark => "glass", Self::GradAurora => "grad_aurora", Self::GradAbyss => "grad_abyss", Self::GradNeon => "grad_neon", Self::GradSunset => "grad_sunset", Self::GradPink => "grad_pink", Self::GradViolet => "grad_violet", Self::GradMeadow => "grad_meadow", Self::StarRain => "star_rain", Self::DeepSea => "deep_sea", Self::Snow => "snow", Self::Rain => "rain", Self::Summer => "summer", Self::Autumn => "autumn", Self::NewYear => "new_year" }
     }
     pub fn parse(value: &str) -> Self {
-        match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "grad_aurora" => Self::GradAurora, "grad_abyss" => Self::GradAbyss, "grad_neon" => Self::GradNeon, "grad_sunset" => Self::GradSunset, "grad_pink" => Self::GradPink, "grad_violet" => Self::GradViolet, "grad_meadow" => Self::GradMeadow, "star_rain" => Self::StarRain, "deep_sea" => Self::DeepSea, "snow" | "daylight" => Self::Snow, "rain" => Self::Rain, "autumn" | "fall" => Self::Autumn, "new_year" => Self::NewYear, _ => Self::Classic }
+        match value { "fluid" => Self::Fluid, "cream" => Self::Cream, "glass_light" => Self::GlassLight, "glass" | "glass_dark" => Self::GlassDark, "grad_aurora" => Self::GradAurora, "grad_abyss" => Self::GradAbyss, "grad_neon" => Self::GradNeon, "grad_sunset" => Self::GradSunset, "grad_pink" => Self::GradPink, "grad_violet" => Self::GradViolet, "grad_meadow" => Self::GradMeadow, "star_rain" => Self::StarRain, "deep_sea" => Self::DeepSea, "snow" | "daylight" => Self::Snow, "rain" => Self::Rain, "summer" => Self::Summer, "autumn" | "fall" => Self::Autumn, "new_year" => Self::NewYear, _ => Self::Classic }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Classic => "經典", Self::Fluid => "雲", Self::Cream => "奶油", Self::GlassLight => "毛玻璃·淺", Self::GlassDark => "毛玻璃·深", Self::GradAurora => "紫霞", Self::GradAbyss => "深海", Self::GradNeon => "霓虹", Self::GradSunset => "夕陽", Self::GradPink => "糖粉", Self::GradViolet => "藍紫", Self::GradMeadow => "碧野", Self::StarRain => "星雨", Self::DeepSea => "海霧", Self::Rain => "細雨", Self::Autumn => "秋風", Self::Snow => "落雪", Self::NewYear => "煙花" }
+        match self { Self::Classic => "經典", Self::Fluid => "雲", Self::Cream => "奶油", Self::GlassLight => "毛玻璃·淺", Self::GlassDark => "毛玻璃·深", Self::GradAurora => "紫霞", Self::GradAbyss => "深海", Self::GradNeon => "霓虹", Self::GradSunset => "夕陽", Self::GradPink => "糖粉", Self::GradViolet => "藍紫", Self::GradMeadow => "碧野", Self::StarRain => "星雨", Self::DeepSea => "海霧", Self::Rain => "細雨", Self::Summer => "夏日", Self::Autumn => "秋風", Self::Snow => "落雪", Self::NewYear => "煙花" }
     }
     pub fn description(self) -> &'static str {
         match self {
@@ -178,14 +181,15 @@ impl Skin {
             Self::StarRain => "墨黑底上微光星塵由上往下落，安靜但會動。",
             Self::DeepSea => "藍紫薄霧中，遠處微光與近處氣泡緩慢浮動。",
             Self::Rain => "春天的細雨斜斜落下，滴到島下沿的水面，水面跟著泛起薄霧；停靠哪一邊都一樣。",
+            Self::Summer => "夏日暖金與嫩綠交織的底色，微風托起青綠小葉和柔光光斑緩緩飄動，清爽明亮；停靠哪一邊都一樣。",
             Self::Autumn => "秋風裡楓葉一片片吹落、堆在島的下沿，暖橙底色透著傍晚的陽光；停靠哪一邊都一樣。",
             Self::Snow => "冷白的光從內側照進來，雪片慢慢落下、積在島的下沿；停靠哪一邊都一樣。",
-            Self::NewYear => "夜色島體上空多發煙火交替綻放，倒數段顯示 2026、進慶祝段滾成 2027，跨年倒數氣氛。",
+            Self::NewYear => "夜色島體上空多發煙火交替綻放，跨年倒數氣氛；只在跨年窗口自動出現。",
         }
     }
     pub fn is_glass(self) -> bool { matches!(self, Self::GlassLight | Self::GlassDark) }
     /// 會自己動的皮膚：繪製後要持續排程重繪。
-    pub(crate) fn has_animated_surface(self) -> bool { matches!(self, Self::StarRain | Self::DeepSea | Self::Snow | Self::Rain | Self::Autumn | Self::NewYear) }
+    pub(crate) fn has_animated_surface(self) -> bool { matches!(self, Self::StarRain | Self::DeepSea | Self::Snow | Self::Rain | Self::Summer | Self::Autumn | Self::NewYear) }
     /// 漸層系列：底色由色停鋪滿，文字固定白色。
     pub fn is_gradient(self) -> bool { matches!(self, Self::GradAurora | Self::GradAbyss | Self::GradNeon | Self::GradSunset | Self::GradPink | Self::GradViolet | Self::GradMeadow) }
     /// 純色底（非玻璃、非動態）主題，底色直接取調色盤的紙色。
@@ -439,6 +443,8 @@ pub struct Settings {
     pub weather_view: u8,
     /// 開發版專用的跨年預覽：0 正常跟即時時間，1 倒數預覽，2 煙火慶祝預覽。正式版不讀這個欄位。
     pub holiday_preview: u8,
+    /// 四季自動切換：開啟後依當前月份自動換春雨／夏日／秋風／落雪，關閉時維持手動選的皮膚。
+    pub season_auto: bool,
     /// 開發版專用的節日慶祝覆蓋層預覽：0 正常，1 跨年，2 春節，3 端午，4 中秋。正式版不讀這個欄位。
     pub festival_preview: u8,
     /// 排定時間更新：到這個時刻就自動檢查並重啟（本地時間，格式 `YYYY-MM-DD HH:MM`）。空字串表示沒排。
@@ -460,7 +466,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { display_id: String::new(), language: "auto".into(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, browser_minimal: false, avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,true,true,false,true,true,true,true], page_order: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], show_page_shortcuts: true, show_clock: true, resident_date: ResidentDate::Off, show_battery: true, show_weather: true, show_performance: true, performance_bar: Default::default(), performance_metrics: 7, performance_view: Default::default(), clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, bluetooth_notifications: true, show_bluetooth:true, bluetooth_pinned:Vec::new(), bluetooth_resident_style:0, bluetooth_resident_custom:false, bluetooth_battery_notifications:true, bluetooth_hidden:Vec::new(), bluetooth_show_offline:false, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, qq_only:false, notification_preview:false, notifications: true, system_notify: true, alert_quake_notify: true, alert_other_notify: true, sound: false, timer_sound: true, lyrics_enabled:true, island_lyrics:false, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), weather_view: 0, holiday_preview: 0, festival_preview: 0, update_at: String::new(), render_compat: false, render_compat_reason: String::new(), power_mode: crate::power::PowerMode::Auto, gradient_brightness: 80, gradient_brightness_on: true, listen_id: true, mascot: crate::mascot::Mascot::default(), social_order: crate::social::Social::default_order(), line_channel_id: String::new(), line_redirect_uri: crate::line_login::DEFAULT_REDIRECT.into(), lyrics_translate: false, lyric_gradient: false, lyric_gradient_preset: 0, lyric_gradient_shift: 0.0, lyric_gradient_angle: 0.0, lyric_gradient_outline: true, lyric_gradient_hint: true, lyric_solid: false, lyric_solid_rgb: 0xFFC94A, lyric_karaoke: false, lyric_karaoke_style: crate::lyric_karaoke::BUILTIN.into(), time_island_shortcut: Some(crate::app::FOCUS_PAGE), new_badge_stamp: String::new(), new_badge_since: 0, autostart: false }
+        Self { display_id: String::new(), language: "auto".into(), skin: Skin::Classic, island_shape: IslandShape::Notch, glass_blur: true, island_size: 100, island_offset: 0, oled_shift: false, dock: Dock::Top, settings_theme: Default::default(), pet: true, minimal: false, browser_minimal: false, avoid_browsers: true, avoid_apps: Vec::new(), visible_pages: [true,true,true,true,true,true,true,true,true,true,true,false,true,true,true,true], page_order: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], show_page_shortcuts: true, show_clock: true, resident_date: ResidentDate::Off, show_battery: true, show_weather: true, show_performance: true, performance_bar: Default::default(), performance_metrics: 7, performance_view: Default::default(), clock_12h: false, clock_period: 0, clock_seconds: false, resident_order: Vec::new(), system_hud: true, bluetooth_notifications: true, show_bluetooth:true, bluetooth_pinned:Vec::new(), bluetooth_resident_style:0, bluetooth_resident_custom:false, bluetooth_battery_notifications:true, bluetooth_hidden:Vec::new(), bluetooth_show_offline:false, read_notifications:false, wechat_notifications:false, wecom_notifications:false, feishu_notifications:false, dingtalk_notifications:false, wechat_tray_open:false, qq_only:false, notification_preview:false, notifications: true, system_notify: true, alert_quake_notify: true, alert_other_notify: true, sound: false, timer_sound: true, lyrics_enabled:true, island_lyrics:false, lyric_delay_ms:-350, hide_fullscreen: true, exclude_from_capture: false, avoid_top_bar: true, top_bar_on_top: false, focus_minutes: 25, rest_minutes: 5, water_minutes: 45, serving_ml: 250, water_start: 9, water_end: 22, sit_remind: true, sit_minutes: 60, lunch_rest: true, lunch_start: 720, lunch_end: 810, mail_enabled: true, mail_sync_operations:false, mail_code_only_notifications: false, mail_code: true, mail_code_popup: false, mail_code_hide_seconds:60, mail_interval: 120, mail_ics: 15, ignored_mail_events: Vec::new(), calendar_prompt: true, calendar_auto_sync: true, clipboard_history: true, weather_city: String::new(), weather_position: None, weather_saved: Vec::new(), weather_view: 0, holiday_preview: 0, season_auto: false, festival_preview: 0, update_at: String::new(), render_compat: false, render_compat_reason: String::new(), power_mode: crate::power::PowerMode::Auto, gradient_brightness: 80, gradient_brightness_on: true, listen_id: true, mascot: crate::mascot::Mascot::default(), social_order: crate::social::Social::default_order(), line_channel_id: String::new(), line_redirect_uri: crate::line_login::DEFAULT_REDIRECT.into(), lyrics_translate: false, lyric_gradient: false, lyric_gradient_preset: 0, lyric_gradient_shift: 0.0, lyric_gradient_angle: 0.0, lyric_gradient_outline: true, lyric_gradient_hint: true, lyric_solid: false, lyric_solid_rgb: 0xFFC94A, lyric_karaoke: false, lyric_karaoke_style: crate::lyric_karaoke::BUILTIN.into(), time_island_shortcut: Some(crate::app::FOCUS_PAGE), new_badge_stamp: String::new(), new_badge_since: 0, autostart: false }
     }
 }
 
@@ -625,6 +631,7 @@ impl Settings {
                 "weather_saved" => s.weather_saved=serde_json::from_str::<Vec<crate::weather::Position>>(&v).unwrap_or_default().into_iter().filter(|p|p.valid()).map(|mut p|{p.tidy();p}).collect(),
                 "weather_view" => s.weather_view = u8::from(v.trim()=="1"),
                 "holiday_preview" => s.holiday_preview = v.trim().parse().unwrap_or(0).clamp(0,2),
+                "season_auto" => s.season_auto = v != "0",
                 "festival_preview" => s.festival_preview = v.trim().parse().unwrap_or(0).clamp(0,4),
                 "update_at" => s.update_at = crate::updates::normalize_schedule(v.trim()),
                 "render_compat" => s.render_compat = v == "1",
@@ -776,6 +783,7 @@ impl Settings {
                 ("weather_saved".into(), serde_json::to_string(&self.weather_saved).unwrap()),
                 ("weather_view".into(), self.weather_view.to_string()),
                 ("holiday_preview".into(), self.holiday_preview.to_string()),
+                ("season_auto".into(), (self.season_auto as u8).to_string()),
                 ("festival_preview".into(), self.festival_preview.to_string()),
                 ("update_at".into(), self.update_at.clone()),
                 ("render_compat".into(), (self.render_compat as u8).to_string()),
@@ -1380,7 +1388,7 @@ mod weather_skin_tests {
             assert!(!skin.is_glass() && !skin.is_gradient() && !skin.is_solid());
         }
         assert_eq!(Skin::parse("daylight"), Skin::Snow, "舊名 daylight 也要對到落雪");
-        assert_eq!(Skin::ALL.len(), 18, "皮膚表要含細雨、秋風、落雪與煙花");
+        assert_eq!(Skin::ALL.len(), 19, "皮膚表要含細雨、夏日、秋風、落雪與煙花");
         assert!(Skin::ALL.contains(&Skin::Snow) && Skin::ALL.contains(&Skin::Rain));
     }
 }
@@ -1412,7 +1420,10 @@ mod skin_catalog_tests {
         assert_eq!(Skin::Autumn.key(), "autumn");
         assert!(Skin::Autumn.has_animated_surface(), "秋風落葉要持續重繪");
         assert!(Skin::SEASONS.contains(&Skin::Autumn));
-        assert_eq!(Skin::SEASONS, &[Skin::Rain, Skin::Autumn, Skin::Snow, Skin::NewYear]);
+        assert_eq!(Skin::SEASONS, &[Skin::Rain, Skin::Summer, Skin::Autumn, Skin::Snow]);
+        assert_eq!(Skin::parse("summer"), Skin::Summer);
+        assert!(Skin::Summer.has_animated_surface(), "夏日要持續重繪");
+        assert!(!Skin::SEASONS.contains(&Skin::NewYear), "煙花不屬於四季");
     }
 
     #[test]

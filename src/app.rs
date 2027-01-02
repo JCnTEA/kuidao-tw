@@ -3046,7 +3046,7 @@ impl App {
             let brightness=lerp(if inside {1.0} else {0.78},0.64,pc);
             let countdown = if skin == model::Skin::NewYear { self.holiday_countdown() } else { None };
             crate::animated_skin::draw(&painter, body, radius, (!pill).then_some((dock,flare,flare_h)),
-                skin, if surface_motion {self.t} else {0.0}, brightness, feather, countdown, true);
+                skin, if surface_motion {self.t} else {0.0}, brightness, feather, countdown);
         }
         #[cfg(all(windows, feature = "sdk-material"))]
         let material_layer = env.material_active.then(|| {
@@ -3764,7 +3764,22 @@ impl App {
         #[cfg(feature="sdk-js")]
         if let Some(skin)=self.plugins.active_skin() {return skin.base;}
         if let Some(holiday)=self.holiday_skin() { return holiday; }
+        if let Some(season)=self.season_skin() { return season; }
         self.settings.skin
+    }
+
+    /// 四季自動切換：開啟後依當前月份回覆對應季節皮膚；關閉或手動外掛皮膚時回 None。
+    /// 春 3–5、夏 6–8、秋 9–11、冬 12–2；跨年窗口優先於季節。
+    fn season_skin(&self)->Option<model::Skin> {
+        if !self.settings.season_auto { return None; }
+        let month = chrono::Local::now().naive_local().date().month();
+        let skin = match month {
+            3..=5 => model::Skin::Rain,
+            6..=8 => model::Skin::Summer,
+            9..=11 => model::Skin::Autumn,
+            _ => model::Skin::Snow,
+        };
+        Some(skin)
     }
 
     /// 目前建置是否為開發版（建置時帶 `KUIDAO_CHANNEL=dev`）；正式版與測試皆為 false。
@@ -3879,7 +3894,7 @@ impl App {
     pub(crate) fn skin_palette(&self)->Option<crate::skin_paint::Palette> {
         #[cfg(feature="sdk-js")]
         if let Some(skin)=self.plugins.active_skin() {return Some(skin.palette);}
-        match self.settings.skin {model::Skin::Cream=>Some(crate::skin_paint::CREAM),model::Skin::GlassLight=>Some(crate::skin_paint::GLASS_LIGHT),model::Skin::GlassDark=>Some(crate::skin_paint::GLASS_DARK),model::Skin::Classic|model::Skin::Fluid|model::Skin::GradAurora|model::Skin::GradAbyss|model::Skin::GradNeon|model::Skin::GradSunset|model::Skin::GradPink|model::Skin::GradViolet|model::Skin::GradMeadow|model::Skin::StarRain|model::Skin::DeepSea|model::Skin::Rain|model::Skin::Autumn|model::Skin::Snow|model::Skin::NewYear=>None}
+        match self.settings.skin {model::Skin::Cream=>Some(crate::skin_paint::CREAM),model::Skin::GlassLight=>Some(crate::skin_paint::GLASS_LIGHT),model::Skin::GlassDark=>Some(crate::skin_paint::GLASS_DARK),model::Skin::Classic|model::Skin::Fluid|model::Skin::GradAurora|model::Skin::GradAbyss|model::Skin::GradNeon|model::Skin::GradSunset|model::Skin::GradPink|model::Skin::GradViolet|model::Skin::GradMeadow|model::Skin::StarRain|model::Skin::DeepSea|model::Skin::Rain|model::Skin::Summer|model::Skin::Autumn|model::Skin::Snow|model::Skin::NewYear=>None}
     }
 
     /// 設定頁預覽用的島體底色：沒有真實模糊，毛玻璃按較實的玻璃表現。
@@ -3906,7 +3921,7 @@ impl App {
             model::Skin::Cream=>{let [r,g,b]=crate::skin_paint::CREAM.paper;Color32::from_rgb(r,g,b)}
             model::Skin::GradAurora|model::Skin::GradAbyss|model::Skin::GradNeon|model::Skin::GradSunset|model::Skin::GradPink|model::Skin::GradViolet|model::Skin::GradMeadow=>crate::skin_paint::gradient_with_brightness(self.settings.skin,self.settings.gradient_percent()).map_or(Color32::BLACK,|g|g.mid()),
             model::Skin::Classic=>Color32::BLACK,
-            model::Skin::StarRain|model::Skin::DeepSea|model::Skin::Rain|model::Skin::Autumn|model::Skin::Snow|model::Skin::NewYear=>crate::animated_skin::BASE,
+            model::Skin::StarRain|model::Skin::DeepSea|model::Skin::Rain|model::Skin::Summer|model::Skin::Autumn|model::Skin::Snow|model::Skin::NewYear=>crate::animated_skin::BASE,
             model::Skin::Fluid=>self.fluid.compose(0.5,0.5,1.0,1.0,0.0),
         }
     }
@@ -4826,7 +4841,6 @@ impl App {
                 1.0,
                 feather,
                 None,
-                false,
             );
 
             // 左側台北 101 剪影（已去背），高度貼齊島體、垂直置底。

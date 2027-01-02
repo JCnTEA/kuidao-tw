@@ -4927,6 +4927,9 @@ impl App {
                                         settings_control_row_right(ui,title,|ui|{settings_segmented(ui,&mut self.settings.skin,&options,64.0);});
                                     }
                                     settings_hint(ui,"點上面的皮膚即套用；清單再點一次「皮膚」可收起。");
+                                    let mut season_auto=self.settings.season_auto;
+                                    setting_row(ui,"四季自動切換","依當前月份自動換春雨（3–5）、夏日（6–8）、秋風（9–11）、落雪（12–2）；關閉時維持手動選的皮膚。",&mut season_auto);
+                                    self.settings.season_auto=season_auto;
                                 }
                             }
                             settings_hint(ui,self.effective_skin().description());
