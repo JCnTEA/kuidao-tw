@@ -3878,6 +3878,45 @@ fn settings_language_list_shows_every_language_and_the_system_one(){
     assert!(crate::language::LANGS.len()>=100,"支援語言數量：{}",crate::language::LANGS.len());
 }
 
+/// 選了語言之後，畫面上的字要真的跟著換（不是只記住設定）。
+#[test]
+fn settings_window_text_follows_the_chosen_language(){
+    let _g=ENV_LOCK.lock().unwrap_or_else(|e|e.into_inner());
+    let saved=crate::i18n::code();
+    let mut h=H::new();
+    h.app.open_settings();
+    h.app.settings_tab=0;
+    h.ctx.set_embed_viewports(false);
+    let mut raster=crate::preview_raster::Raster::new(690,1400);
+    fn frame(h:&mut H,raster:&mut crate::preview_raster::Raster){
+        h.t+=1.0/60.0;let time=h.t;
+        let output=std::sync::Arc::new(Mutex::new(None));let capture=output.clone();
+        egui::Context::set_immediate_viewport_renderer(move|ctx,mut viewport|{
+            let id=viewport.ids.this;
+            *capture.lock().unwrap()=Some(ctx.run(egui::RawInput{time:Some(time),viewport_id:id,screen_rect:Some(Rect::from_min_size(Pos2::ZERO,egui::vec2(690.0,1400.0))),viewports:std::iter::once((id,egui::ViewportInfo{native_pixels_per_point:Some(1.0),..Default::default()})).collect(),..Default::default()},|ctx|(viewport.viewport_ui_cb)(ctx)));});
+        let root=h.ctx.run(egui::RawInput{time:Some(time),..Default::default()},|ctx|h.app.settings_ui(ctx,false));let child=output.lock().unwrap().take().unwrap();
+        raster.update_textures(&root.textures_delta);raster.update_textures(&child.textures_delta);h.shapes=child.shapes;
+    }
+    let texts=|h:&H|->Vec<String>{h.shapes.iter().filter_map(|s|match &s.shape{egui::Shape::Text(t)=>Some(t.galley.text().to_owned()),_=>None}).collect()};
+    let shown=|h:&mut H,raster:&mut crate::preview_raster::Raster|{for _ in 0..3{frame(h,raster);}texts(h)};
+
+    crate::i18n::set("zh-CN");
+    let simplified=shown(&mut h,&mut raster);
+    assert!(simplified.iter().any(|t|t=="语言"),"簡體要顯示「语言」：{simplified:?}");
+    assert!(simplified.iter().any(|t|t=="外观"),"側欄分類也要換：{simplified:?}");
+    assert!(!simplified.iter().any(|t|t=="語言"),"簡體不該再出現「語言」");
+    assert!(simplified.iter().any(|t|t=="介面语言"||t=="界面语言"),"介面語言那一列要在：{simplified:?}");
+
+    crate::i18n::set("en");
+    let english=shown(&mut h,&mut raster);
+    assert!(english.iter().any(|t|t=="Language"),"英文要顯示 Language：{english:?}");
+    assert!(!english.iter().any(|t|t=="語言"),"英文不該再出現「語言」");
+
+    crate::i18n::set(&saved);
+    let traditional=shown(&mut h,&mut raster);
+    assert!(traditional.iter().any(|t|t=="語言"),"切回繁體要回到「語言」");
+}
+
 /// 目前時間（Unix 秒）。
 fn now_secs()->f64 {chrono::Utc::now().timestamp() as f64}
 #[test]

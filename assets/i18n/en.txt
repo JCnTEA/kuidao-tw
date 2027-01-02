@@ -1,0 +1,61 @@
+# 介面英文對照表：左邊是繁體中文原文（要跟程式裡的字串完全一樣，含全形標點），右邊是英文。
+# 比不到的句子會原樣顯示中文，代表那句還沒翻。
+設定	Settings
+關閉	Close
+開啟	Open
+打開	Open
+更新	Update
+頁面管理	Pages
+通用	General
+外觀	Appearance
+位置	Position
+功能	Features
+天氣	Weather
+音樂	Music
+行程	Schedule
+待辦與置物	To-dos
+專注與健康	Focus
+訊息提醒	Notifications
+信箱	Mail
+AI 額度	AI quota
+系統性能	Performance
+無線裝置	Wireless
+贊助	Support us
+插件	Plugins
+關於	About
+語言	Language
+介面語言	Interface language
+設定頁外觀	Settings look
+主題	Theme
+淺色	Light
+深色	Dark
+時間日期格式	Date & time
+時間制式	Time format
+顯示秒數	Show seconds
+日期常駐	Keep the date
+啟動	Startup
+開機啟動	Start with Windows
+全屏時隱藏	Hide in fullscreen
+效能與省電	Performance & power
+效能模式	Power mode
+自動避讓	Auto-avoid
+常用瀏覽器	Common browsers
+高階	Advanced
+跟隨系統	Follow the system
+繁體中文	Traditional Chinese
+簡體中文	Simplified Chinese
+英文	English
+資料來源	Sources
+警報	Alerts
+即時警報	Live alerts
+今日	Today
+關機	Shut down
+重新啟動	Restart
+音量	Volume
+歌詞	Lyrics
+播放	Play
+暫停	Pause
+下一首	Next
+上一首	Previous
+白天	Day
+夜晚	Night

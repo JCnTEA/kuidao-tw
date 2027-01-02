@@ -101,7 +101,8 @@ impl<'a> Card<'a> {
     /// 測量、繪製、截斷、折行都經過這裡：維語等從右往左的文字在這裡做連寫和方向轉換（#200）。
     /// 截斷（`fit`）按閱讀順序截、再轉換，省略號自然落在從右往左閱讀的末尾（最左邊）。
     pub fn galley(&self, t: &str, size: f32, w: W, color: Color32) -> std::sync::Arc<egui::Galley> {
-        self.painter.layout_no_wrap(crate::rtl_text::display(t).into_owned(), self.font(size, w), self.ink(color))
+        let t = crate::i18n::tr(t);
+        self.painter.layout_no_wrap(crate::rtl_text::display(t.as_ref()).into_owned(), self.font(size, w), self.ink(color))
     }
     pub fn text_w(&self, t: &str, size: f32, w: W) -> f32 {
         self.galley(t, size, w, Color32::WHITE).size().x / self.s
@@ -130,6 +131,8 @@ impl<'a> Card<'a> {
     }
     /// 超寬時末尾加省略號。
     pub fn fit(&self, t: &str, size: f32, w: W, max_w: f32) -> String {
+        let t = crate::i18n::tr(t);
+        let t = t.as_ref();
         if self.text_w(t, size, w) <= max_w {
             return t.to_owned();
         }
@@ -149,6 +152,8 @@ impl<'a> Card<'a> {
 
     /// 按寬度折行，最多 `max_lines` 行，還有剩餘內容時最後一行加省略號。
     pub fn wrap(&self, t: &str, size: f32, w: W, max_w: f32, max_lines: usize) -> Vec<String> {
+        let t = crate::i18n::tr(t);
+        let t = t.as_ref();
         let mut out: Vec<String> = Vec::new();
         let mut cur = String::new();
         let mut used = 0usize;

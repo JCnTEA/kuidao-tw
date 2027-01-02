@@ -317,7 +317,7 @@ impl App {
             col.painter.galley(col.pos(X+3.0,61.0-galley.size().y/(2.0*c.s)),galley,ink);
             if self.ly.error.is_some() && fresh {
                 col.text(X+3.0,87.0,"點選重試",9.0,W::Regular,theme::GRAY,H::Left);
-                if c.hit(X,28.0,W,74.0,"lyrics-retry").on_hover_text("重新查詢當前歌曲的歌詞").clicked(){self.ly.key.clear();self.ly.manual_retry=true;}
+                if c.hit(X,28.0,W,74.0,"lyrics-retry").on_hover_text(crate::extras::txt("重新查詢當前歌曲的歌詞")).clicked(){self.ly.key.clear();self.ly.manual_retry=true;}
             }
             self.ly.lyrics=lyrics;
             return;
@@ -435,7 +435,7 @@ impl App {
 
     // ================= 專注（番茄鍾） =================
     pub(crate) fn page_focus(&mut self, c: &Card, header: &Card, _env: &Env) {
-        if header.hit(90.0,8.0,42.0,21.0,"focus-settings").on_hover_text("專注設定").clicked(){self.open_settings_category(2);}
+        if header.hit(90.0,8.0,42.0,21.0,"focus-settings").on_hover_text(crate::extras::txt("專注設定")).clicked(){self.open_settings_category(2);}
         header.text(111.0,23.0,"設定",10.5,W::Regular,theme::GRAY,H::Center);
         let (rx, ry, rr) = (79.0, 74.0, 32.0);
         let frac = self.ring_shown.pos.clamp(0.0, 1.0);
@@ -741,7 +741,7 @@ impl App {
         let waiting = self.alert_rx.is_some();
         let (refresh, inner) = capsule(c, 300.0, 36.0, 74.0, 20.0, "alerts-refresh", theme::BTN, theme::BTN_HOVER);
         inner.text(337.0, 46.0, if waiting { "更新中" } else { "更新" }, 9.5, W::Semibold, if waiting { theme::GRAY } else { theme::WHITE }, H::Center);
-        if refresh.on_hover_text("立刻重抓一次災害示警") .clicked() && !waiting {
+        if refresh.on_hover_text(crate::extras::txt("立刻重抓一次災害示警")) .clicked() && !waiting {
             self.alert_last_poll = None;
             self.alert_state.error = None;
             self.alert_state.fetched = 0.0;
@@ -797,7 +797,7 @@ impl App {
                         ui.label(egui::RichText::new(name).size(12.0));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui
-                                .add(egui::Button::new(egui::RichText::new("開啟").size(11.5)).frame(false))
+                                .add(egui::Button::new(egui::RichText::new(crate::extras::txt("開啟")).size(11.5)).frame(false))
                                 .on_hover_text(format!("在瀏覽器打開\n{url}"))
                                 .clicked()
                             {
@@ -807,7 +807,7 @@ impl App {
                     });
                     if open { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
                 };
-                ui.label(egui::RichText::new("政府公開資料，免金鑰；每 60 秒抓一次，CAP 明細由程式自動補規模、深度、震央與最大震度。").size(11.0).color(weak));
+                ui.label(egui::RichText::new(crate::extras::txt("政府公開資料，免金鑰；每 60 秒抓一次，CAP 明細由程式自動補規模、深度、震央與最大震度。")).size(11.0).color(weak));
                 egui::ScrollArea::vertical().id_salt("alert-source-scroll")
                     .max_height((ctx.screen_rect().height() - 170.0).clamp(100.0, 262.0))
                     .show(ui, |ui| {
@@ -823,7 +823,7 @@ impl App {
                         row(ui, "全民防衛動員署・防空演習", "https://adma.mnd.gov.tw/");
                         heading(ui, "怎麼算的");
                         ui.label(
-                            egui::RichText::new("距離取天氣定位（沒定位用台北車站），抵達倒數按 S 波 3.5 km/s 走斜距。")
+                            egui::RichText::new(crate::extras::txt("距離取天氣定位（沒定位用台北車站），抵達倒數按 S 波 3.5 km/s 走斜距。"))
                                 .size(10.5)
                                 .color(weak),
                         );
@@ -831,8 +831,8 @@ impl App {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui
-                        .add_sized([98.0, 26.0], egui::Button::new(egui::RichText::new("頁面管理 ›").size(12.0)))
-                        .on_hover_text("設定裡的頁面管理，可開關警報頁與換位")
+                        .add_sized([98.0, 26.0], egui::Button::new(egui::RichText::new(crate::extras::txt("頁面管理 ›")).size(12.0)))
+                        .on_hover_text(crate::extras::txt("設定裡的頁面管理，可開關警報頁與換位"))
                         .clicked()
                     {
                         pages = true;
@@ -840,7 +840,7 @@ impl App {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
-                            .add_sized([72.0, 26.0], egui::Button::new(egui::RichText::new("關閉").size(12.0)))
+                            .add_sized([72.0, 26.0], egui::Button::new(egui::RichText::new(crate::extras::txt("關閉")).size(12.0)))
                             .clicked()
                         {
                             close = true;
@@ -998,7 +998,7 @@ impl App {
         if d.clicked() { self.drink_water(); }
         if self.last_drink.is_some() {
             c.text(191.0,114.0,"撤銷",10.5,W::Regular,theme::GRAY,H::Center);
-            if c.hit(177.0,98.0,28.0,25.0,"water-undo").on_hover_text("撤銷最近一次飲水記錄").clicked() {
+            if c.hit(177.0,98.0,28.0,25.0,"water-undo").on_hover_text(crate::extras::txt("撤銷最近一次飲水記錄")).clicked() {
                 if let Some((ml,hour))=self.last_drink.take() {
                     self.water.drunk_ml=self.water.drunk_ml.saturating_sub(ml);
                     self.water.hours[hour]=self.water.hours[hour].saturating_sub(ml);
@@ -1084,7 +1084,7 @@ impl App {
         let (b, bc) = capsule(c, 43.0, 98.0, 62.0, 25.0, "sit-stand", Color32::from_rgb(24, 84, 52), Color32::from_rgb(30, 104, 64));
         paint::chair(&bc, 55.5, 110.5, 0.36, Color32::from_rgb(150, 230, 180));
         bc.text(64.0, 114.0, "起身了", size::BODY, W::Semibold, Color32::from_rgb(220, 244, 228), H::Left);
-        if b.on_hover_text("確認已起身，重新計時").clicked() { self.stood_up(); }
+        if b.on_hover_text(crate::extras::txt("確認已起身，重新計時")).clicked() { self.stood_up(); }
 
         // 右側：與喝水同一個環，環心是椅子。
         Self::progress_ring(c, 292.0, 78.0, 33.0, 6.0, frac, Color32::from_rgb(16, 48, 32), if on { fill } else { Color32::from_gray(90) });
@@ -1193,7 +1193,7 @@ impl App {
             return;
         }
         header.text(344.0,23.0,"新增",size::SMALL,W::Regular,theme::GRAY,H::Right);
-        if header.hit(311.0,8.0,38.0,22.0,"shelf-add").on_hover_text("從電腦選擇檔案").clicked(){cmds.push(Cmd::AddFiles);}
+        if header.hit(311.0,8.0,38.0,22.0,"shelf-add").on_hover_text(crate::extras::txt("從電腦選擇檔案")).clicked(){cmds.push(Cmd::AddFiles);}
         if n>5 {c.text(209.5,121.0,&format!("{}–{} / {n} · 滾輪查看",self.shelf_first+1,(self.shelf_first+5).min(n)),10.5,W::Regular,theme::DIM,H::Center);}
 
         if n > 0 {
@@ -1212,7 +1212,7 @@ impl App {
             } else {
                 capsule(&card, x, y, lw, 17.0, "shelf-clear", base, hover)
             };
-            let r = if confirming { r.on_hover_text("再點一次清空置物架（檔案本身不動）") } else { r.on_hover_text("清空置物架") };
+            let r = if confirming { r.on_hover_text(crate::extras::txt("再點一次清空置物架（檔案本身不動）")) } else { r.on_hover_text(crate::extras::txt("清空置物架")) };
             bc.text(x + lw / 2.0, y + 12.0, label, size::SMALL, W::Regular, theme::WHITE, H::Center);
             if r.clicked() {
                 if confirming {
@@ -1299,12 +1299,12 @@ impl App {
             remove_card.circle(x+23.5,39.0,7.5,Color32::from_rgb(55,40,46));
             paint::close(&remove_card,x+23.5,39.0,2.4,theme::WHITE);
             let mut delete=remove.clicked();
-            if show_hint {remove.on_hover_text("從置物架移除，保留原檔案");}
+            if show_hint {remove.on_hover_text(crate::extras::txt("從置物架移除，保留原檔案"));}
             r.context_menu(|ui|{
-                if ui.button("開啟").clicked(){if p.exists(){cmds.push(Cmd::Open(p.clone()));}ui.close_menu();}
-                if ui.button("在資料夾中顯示").clicked(){cmds.push(Cmd::Reveal(p.clone()));ui.close_menu();}
-                if ui.button("複製完整路徑").clicked(){cmds.push(Cmd::Copy(p.display().to_string()));ui.close_menu();}
-                if ui.button("從置物架移除").clicked(){delete=true;ui.close_menu();}
+                if ui.button(crate::extras::txt("開啟")).clicked(){if p.exists(){cmds.push(Cmd::Open(p.clone()));}ui.close_menu();}
+                if ui.button(crate::extras::txt("在資料夾中顯示")).clicked(){cmds.push(Cmd::Reveal(p.clone()));ui.close_menu();}
+                if ui.button(crate::extras::txt("複製完整路徑")).clicked(){cmds.push(Cmd::Copy(p.display().to_string()));ui.close_menu();}
+                if ui.button(crate::extras::txt("從置物架移除")).clicked(){delete=true;ui.close_menu();}
                 self.shelf_menu_rect=Some(egui::Frame::menu(ui.style()).widget_rect(ui.min_rect()));
             });
             if delete { self.shelf.remove(p); self.icons.remove(p); self.shelf_x.remove(p); self.shelf_born.remove(p); self.shelf_first=self.shelf_first.min(self.shelf.items.len().saturating_sub(5)); }
@@ -1393,7 +1393,7 @@ impl App {
             let r = r.on_hover_text(format!("{tip}{}\n點選複製", if clip.text.chars().count() > 400 { "…" } else { "" }));
             let pin = c.hit(323.0, y - 9.0, 18.0, 18.0, ("clip-pin", index)).on_hover_text(if clip.pinned { "取消固定" } else { "固定（清空時保留）" });
             paint::pin(c, 332.0, y, 9.0, if clip.pinned || pin.hovered() { theme::BLUE } else { theme::GRAY });
-            let delete = c.hit(345.0, y - 9.0, 17.0, 18.0, ("clip-delete", index)).on_hover_text("刪除這條記錄");
+            let delete = c.hit(345.0, y - 9.0, 17.0, 18.0, ("clip-delete", index)).on_hover_text(crate::extras::txt("刪除這條記錄"));
             paint::close(c, 353.5, y, 2.4, theme::GRAY);
             if delete.clicked() { action = Some((index, 2)); }
             else if pin.clicked() { action = Some((index, 1)); }
@@ -1539,7 +1539,7 @@ impl App {
                     if r.clicked(){self.todo_choosing=false;self.editing=Some(i);self.adding=false;self.buf=item.text.clone();self.todo_input_focused=false;break;}
                     row+=1;shown+=1;continue;
                 }
-                let delete=c.hit(353.0,y-9.0,17.0,18.0,("todo-delete",i)).on_hover_text("刪除待辦").clicked();
+                let delete=c.hit(353.0,y-9.0,17.0,18.0,("todo-delete",i)).on_hover_text(crate::extras::txt("刪除待辦")).clicked();
                 paint::close(c,361.5,y,2.4,theme::GRAY);
                 let reminder=c.hit(333.0,y-9.0,18.0,18.0,("todo-reminder",i)).on_hover_text(item.reminder_text().map(|due|format!("提醒：{due} · 點選修改")).unwrap_or_else(||"設定提醒與每週重複（可選）".into()));
                 let reminder_clicked=reminder.clicked();
@@ -1549,8 +1549,8 @@ impl App {
                 if reminder_clicked {self.open_task_reminder(i);}
                 let mut edit_this=false;
                 r.context_menu(|ui|{
-                    if ui.button("編輯與提醒…").clicked(){edit_this=true;ui.close_menu();}
-                    if ui.button("取消提醒").clicked(){self.todos.items[i].due=None;self.todos.save();ui.close_menu();}
+                    if ui.button(crate::extras::txt("編輯與提醒…")).clicked(){edit_this=true;ui.close_menu();}
+                    if ui.button(crate::extras::txt("取消提醒")).clicked(){self.todos.items[i].due=None;self.todos.save();ui.close_menu();}
                 });
                 if edit_this {self.open_task_dialog(i);}
                 if delete {
@@ -1675,7 +1675,7 @@ impl App {
             ]{
                 if selected{c.fill(x,33.0,width,19.0,6.0,theme::BTN);}
                 c.text(x+width/2.0,47.0,&label,10.0,W::Semibold,if selected{theme::WHITE}else{theme::GRAY},H::Center);
-                if c.hit(x,33.0,width,19.0,id).on_hover_text("當前載入的最近郵件").clicked(){self.mail.manage.unread_only=id=="mail-unread";}
+                if c.hit(x,33.0,width,19.0,id).on_hover_text(crate::extras::txt("當前載入的最近郵件")).clicked(){self.mail.manage.unread_only=id=="mail-unread";}
             }
             c.text(307.0,46.0,if self.settings.mail_sync_operations{"同步"}else{"僅本機"},8.0,W::Regular,theme::DIM,H::Center);
             let ready=self.mail.manage.pending.is_empty()&&self.mail.accounts.iter().any(|a|a.enabled&&self.mail.manage.data.contains_key(&(crate::mail::key(a),Folder::Inbox))&&self.mail.manage.identities.get(&crate::mail::key(a))==Some(a));
@@ -1685,7 +1685,7 @@ impl App {
             }
         }
         if !trash{
-            let hit=c.hit(359.0,122.0,22.0,17.0,"mail-trash").on_hover_text("回收站");
+            let hit=c.hit(359.0,122.0,22.0,17.0,"mail-trash").on_hover_text(crate::extras::txt("回收站"));
             crate::mail_manage_ui::trash_icon(c,370.0,130.0,if hit.hovered(){theme::WHITE}else{theme::GRAY});
             if hit.clicked(){self.mail_toggle_trash();return;}
         }
@@ -1773,7 +1773,7 @@ impl App {
         }
         let from = c.fit(&item.from, 11.5, W::Semibold, 112.0);
         c.text(46.0, 50.0, &from, 11.5, W::Semibold, theme::WHITE, H::Left);
-        let read=c.hit(266.0,42.0,60.0,14.0,("mail-read",&item.account,item.uid)).on_hover_text("在獨立視窗閱讀完整正文");
+        let read=c.hit(266.0,42.0,60.0,14.0,("mail-read",&item.account,item.uid)).on_hover_text(crate::extras::txt("在獨立視窗閱讀完整正文"));
         c.text(324.0,50.0,"閱讀全文",10.5,W::Regular,if read.hovered(){theme::BLUE}else{theme::GRAY},H::Right);
         if read.clicked(){self.mail_open_reader(raw);}
         let subject = c.fit(&item.subject, 13.5, W::Semibold, 328.0);
@@ -1797,7 +1797,7 @@ impl App {
             if !body.is_empty() {
                 crate::mail_reader::body_ui(ui,body.as_ref(),11.5*c.s);
             }else if item.links.is_empty(){
-                ui.label(egui::RichText::new("（這封郵件沒有正文）").font(c.font(12.0,W::Regular)).color(theme::DIM));
+                ui.label(egui::RichText::new(crate::extras::txt("（這封郵件沒有正文）")).font(c.font(12.0,W::Regular)).color(theme::DIM));
             }
             for link in &item.links {
                 let text=format!("{} ↗",c.fit(&link.label,12.0,W::Regular,295.0));

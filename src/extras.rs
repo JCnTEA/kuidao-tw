@@ -446,7 +446,7 @@ impl App {
                                         ui.label(egui::RichText::new(description).size(11.5).color(settings_color(ctx,Color32::from_gray(160),Color32::from_gray(90))));
                                     });
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                                        if ui.button("設定 ›").clicked(){self.settings_tab=crate::app::PAGE_SETTINGS_TABS[page];}
+                                        if ui.button(txt("設定 ›")).clicked(){self.settings_tab=crate::app::PAGE_SETTINGS_TABS[page];}
                                         settings_state_chip(ui,self.module_on(page));
                                     });
                                 });
@@ -1263,7 +1263,7 @@ impl App {
                 theme::WHITE,
                 H::Center,
             );
-            if dismiss.on_hover_text("關閉本次提醒，行程仍保留").clicked() {
+            if dismiss.on_hover_text(txt("關閉本次提醒，行程仍保留")).clicked() {
                 self.notice = None;
                 return;
             }
@@ -2665,7 +2665,7 @@ impl App {
                 let y = row_y(3);
                 let r = c
                     .hit(40.0, y - 2.0, 334.0, 22.0, "health-time")
-                    .on_hover_text("設定提醒時段和午休免打擾");
+                    .on_hover_text(txt("設定提醒時段和午休免打擾"));
                 let (hv, _) = c.hover_t(&r);
                 if hv > 0.0 {
                     c.fill(
@@ -2912,7 +2912,7 @@ fn solid_color_row(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
             );
         }
         if resp
-            .on_hover_text("打開色輪，挑自己的顏色固定下來")
+            .on_hover_text(txt("打開色輪，挑自己的顏色固定下來"))
             .clicked()
         {
             open = !open;
@@ -2932,10 +2932,10 @@ fn lyric_solid_picker(ui: &mut egui::Ui, settings: &mut crate::model::Settings) 
     egui::Frame::group(ui.style()).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(
-                egui::RichText::new("色輪：拉色相、飽和度、亮度，也可以直接打色碼")
+                egui::RichText::new(txt("色輪：拉色相、飽和度、亮度，也可以直接打色碼"))
                     .small(),
             );
-            if ui.small_button("收起").clicked() {
+            if ui.small_button(txt("收起")).clicked() {
                 close = true;
             }
         });
@@ -3028,7 +3028,7 @@ fn lyric_color_preview(ui: &mut egui::Ui, settings: &crate::model::Settings) {
 /// 歌詞顏色：固定色（四顆常用色＋色輪）與漸層兩種模式，同一時間只會有一種生效。
 pub(crate) fn lyric_gradient_editor(ui: &mut egui::Ui, settings: &mut crate::model::Settings) {
     ui.horizontal(|ui| {
-        ui.label("歌詞固定色");
+        ui.label(txt("歌詞固定色"));
         ui.add_space(4.0);
         solid_color_row(ui, settings);
     });
@@ -3124,7 +3124,7 @@ pub(crate) fn lyric_gradient_editor(ui: &mut egui::Ui, settings: &mut crate::mod
                 }
             }
             ui.add_space(6.0);
-            ui.checkbox(&mut settings.lyric_gradient_outline, "文字描邊");
+            ui.checkbox(&mut settings.lyric_gradient_outline, txt("文字描邊"));
         });
         settings_hint(ui, "描邊讓淺色漸層在亮色封面上也讀得清楚。");
         // 引導：首次使用提示一次，開始拖曳或選色後自動關閉。
@@ -3158,7 +3158,7 @@ pub(crate) fn lyric_karaoke_editor(ui: &mut egui::Ui, settings: &mut crate::mode
         let ctx = &ui.ctx().clone();
         ui.horizontal(|ui| {
             ui.add(egui::Label::new(
-                egui::RichText::new("導唱樣式")
+                egui::RichText::new(txt("導唱樣式"))
                     .size(13.0)
                     .color(settings_color(
                         ctx,
@@ -3231,7 +3231,7 @@ pub(crate) fn setting_row(ui: &mut egui::Ui, title: &str, description: &str, val
             ui.set_width(text_w);
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.add(
-                egui::Label::new(egui::RichText::new(title).size(13.0).color(settings_color(
+                egui::Label::new(egui::RichText::new(txt(title)).size(13.0).color(settings_color(
                     ctx,
                     Color32::WHITE,
                     Color32::from_rgb(30, 34, 41),
@@ -3285,7 +3285,7 @@ pub(crate) fn settings_segmented<T: PartialEq + Copy>(
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (option, label) in options {
                     let selected = *value == *option;
-                    let text = egui::RichText::new(*label).size(12.0).color(if selected {
+                    let text = egui::RichText::new(txt(label)).size(12.0).color(if selected {
                         settings_color(ctx, Color32::WHITE, Color32::from_rgb(30, 34, 41))
                     } else {
                         settings_color(ctx, Color32::from_gray(200), Color32::from_gray(70))
@@ -3381,10 +3381,15 @@ pub(crate) fn channel_label() -> &'static str {
         .map_or("正式版", |_| "開發版")
 }
 
+/// 介面語言轉換：設定視窗裡要顯示的字都先經過這裡，換語言就會立刻跟著換。
+pub(crate) fn txt(text: &str) -> String {
+    crate::i18n::tr(text).into_owned()
+}
+
 pub(crate) fn settings_hint(ui: &mut egui::Ui, text: &str) {
     let ctx = &ui.ctx().clone();
     ui.add(
-        egui::Label::new(egui::RichText::new(text).size(11.5).color(settings_color(
+        egui::Label::new(egui::RichText::new(txt(text)).size(11.5).color(settings_color(
             ctx,
             Color32::from_gray(170),
             Color32::from_gray(92),
@@ -3616,7 +3621,7 @@ pub(crate) fn settings_modal_title(ui: &mut egui::Ui, title: &str) -> bool {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             close = ui
                 .add(egui::Button::new(egui::RichText::new("×").size(18.0)).frame(false))
-                .on_hover_text("關閉")
+                .on_hover_text(txt("關閉"))
                 .clicked();
         });
     });
@@ -3885,7 +3890,7 @@ fn paint_trash_glyph(ui: &egui::Ui, center: egui::Pos2, color: Color32) {
 /// 可點選的標籤：開啟時綠色底，關閉時描邊灰字。
 fn settings_toggle_chip(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response {
     let ctx = &ui.ctx().clone();
-    let label = text.to_string();
+    let label = txt(text);
     let fg = if on {
         settings_color(
             ctx,
@@ -3962,7 +3967,7 @@ pub(crate) fn settings_tab_module(tab: usize) -> Option<usize> {
 pub(crate) fn settings_label(ui: &mut egui::Ui, text: &str) {
     let ctx = &ui.ctx().clone();
     ui.add_space(9.0);
-    ui.label(egui::RichText::new(text).size(11.5).color(settings_color(
+    ui.label(egui::RichText::new(txt(text)).size(11.5).color(settings_color(
         ctx,
         Color32::from_gray(185),
         Color32::from_gray(70),
@@ -4008,7 +4013,7 @@ fn support_author(ui:&mut egui::Ui){
             ui.horizontal(|ui|{
                 ui.allocate_ui_with_layout(egui::vec2(text_width,64.0),egui::Layout::top_down(egui::Align::Min).with_main_align(egui::Align::Center),|ui|{
                     ui.set_max_width(text_width);
-                    ui.label(egui::RichText::new("請作者喝杯咖啡").size(19.0).strong());
+                    ui.label(egui::RichText::new(txt("請作者喝杯咖啡")).size(19.0).strong());
                     ui.add(egui::Label::new("鬼島陪你認真生活，你的支援，讓它慢慢做好。").wrap());
                 });
                 ui.add(egui::Image::new(egui::include_image!("../assets/support/kuidao-coffee.png")).fit_to_exact_size(egui::vec2(image_width,62.5)));
@@ -4047,7 +4052,7 @@ fn support_author(ui:&mut egui::Ui){
         ui.ctx().data_mut(|data|data.insert_temp(id,!open));
     }
     ui.add_space(if open{4.0}else{7.0});
-    ui.label(egui::RichText::new("完全自願 · 感謝每一份支援 · 不影響功能使用").size(11.0).color(ui.visuals().weak_text_color()));
+    ui.label(egui::RichText::new(txt("完全自願 · 感謝每一份支援 · 不影響功能使用")).size(11.0).color(ui.visuals().weak_text_color()));
 }
 
 
@@ -4066,7 +4071,7 @@ pub(crate) fn settings_control_row(
         let content = controls(ui);
         let color = ui.visuals().text_color();
         let font = egui::TextStyle::Body.resolve(ui.style());
-        let galley = ui.painter().layout_no_wrap(title.to_owned(), font, color);
+        let galley = ui.painter().layout_no_wrap(txt(title), font, color);
         let center = egui::pos2(label_rect.left(), content.rect.center().y);
         let text_top = egui::pos2(center.x, center.y - galley.size().y * 0.5);
         ui.painter().galley(text_top, galley.clone(), color);
@@ -4143,7 +4148,7 @@ fn number_stepper<N: egui::emath::Numeric>(
         };
         let decrease = ui
             .add_enabled(*value > min, button("−").min_size(egui::vec2(26.0, 26.0)))
-            .on_hover_text("減少");
+            .on_hover_text(txt("減少"));
         if decrease.clicked() {
             *value = N::from_f64((value.to_f64() - step.to_f64()).max(min.to_f64()));
             changed = true;
@@ -4159,7 +4164,7 @@ fn number_stepper<N: egui::emath::Numeric>(
         changed |= field.changed();
         if ui
             .add_enabled(*value < max, button("+").min_size(egui::vec2(26.0, 26.0)))
-            .on_hover_text("增加")
+            .on_hover_text(txt("增加"))
             .clicked()
         {
             *value = N::from_f64((value.to_f64() + step.to_f64()).min(max.to_f64()));
@@ -4181,12 +4186,12 @@ pub(crate) fn time_stepper(ui:&mut egui::Ui,value:&mut u32,id:&str)->bool{
         ui.spacing_mut().button_padding=egui::vec2(4.0,2.0);
         let button=|text|egui::Button::new(egui::RichText::new(text).size(16.0).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))))
             .fill(settings_color(ctx,Color32::from_rgb(48,48,51),Color32::from_rgb(229,232,238))).stroke(egui::Stroke::NONE).corner_radius(13.0);
-        if ui.add(button("−").min_size(egui::vec2(26.0,26.0))).on_hover_text("提前 15 分鐘").clicked(){*value=(*value+1440-15)%1440;changed=true;}
+        if ui.add(button("−").min_size(egui::vec2(26.0,26.0))).on_hover_text(txt("提前 15 分鐘")).clicked(){*value=(*value+1440-15)%1440;changed=true;}
         let field=ui.add_sized([56.0,28.0],egui::DragValue::new(value).range(0..=1439).speed(1.0)
             .custom_formatter(|v,_|{let m=v as u32;format!("{:02}:{:02}",m/60,m%60)})
             .custom_parser(|t|{let (h,m)=t.trim().split_once([':','：'])?;Some((h.parse::<u32>().ok()?.min(23)*60+m.parse::<u32>().ok()?.min(59)) as f64)}));
         changed|=field.changed();
-        if ui.add(button("+").min_size(egui::vec2(26.0,26.0))).on_hover_text("推後 15 分鐘").clicked(){*value=(*value+15)%1440;changed=true;}
+        if ui.add(button("+").min_size(egui::vec2(26.0,26.0))).on_hover_text(txt("推後 15 分鐘")).clicked(){*value=(*value+15)%1440;changed=true;}
     });
     changed
 }
@@ -4280,7 +4285,7 @@ fn settings_sidebar_row(
         settings_color(&ctx, Color32::from_gray(225), Color32::from_gray(55))
     };
     ui.painter().with_clip_rect(rect.shrink2(egui::vec2(5.0,0.0))).text(
-        egui::pos2(rect.left()+40.0,rect.center().y), egui::Align2::LEFT_CENTER, name,
+        egui::pos2(rect.left()+40.0,rect.center().y), egui::Align2::LEFT_CENTER, &txt(name),
         egui::FontId::proportional(13.0), color,
     );
     // 開發版更新小標，貼在列尾；開設定後一小時自動消失。
@@ -4381,14 +4386,14 @@ impl App {
                             .clicked();
                         extra(self, ui);
                     } else {
-                        enable = ui.button("開啟").clicked();
+                        enable = ui.button(txt("開啟")).clicked();
                     }
                     settings_state_chip(ui, on);
                     // 窄窗時說明文字留在按鈕左側換行，不會被按鈕蓋住。
                     ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
                         ui.label(
-                            egui::RichText::new(PAGE_NAMES[page])
+                            egui::RichText::new(txt(PAGE_NAMES[page]))
                                 .size(15.0)
                                 .strong()
                                 .color(settings_color(
@@ -4510,7 +4515,7 @@ impl App {
                             if section == "功能" && !plugin_pages.is_empty() {
                                 ui.add_space(8.0);
                                 let color = settings_color(ui.ctx(), Color32::from_gray(150), Color32::from_gray(105));
-                                ui.label(egui::RichText::new("插件專區").size(11.0).color(color));
+                                ui.label(egui::RichText::new(txt("插件專區")).size(11.0).color(color));
                                 ui.add_space(3.0);
                                 let mut sorted: Vec<&(String, String)> = plugin_pages.iter().collect();
                                 sorted.sort_by_key(|entry| entry.1.chars().count());
@@ -4520,7 +4525,7 @@ impl App {
                                     let icon = egui::include_image!("../assets/settings-icons/system/pages.svg");
                                     let response = ui.push_id(("plugin-settings-sidebar", id), |ui| {
                                         settings_sidebar_row(
-                                            ui, name, icon, row_h, selected, false, None,
+                                            ui, &name, icon, row_h, selected, false, None,
                                             self.plugins.navigation_icon(id),
                                         ).on_hover_text(name)
                                     }).inner;
@@ -4574,7 +4579,7 @@ impl App {
                             });
                         if can_open {
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.button("打開功能頁").clicked() {
+                                if ui.button(txt("打開功能頁")).clicked() {
                                     self.settings_open = false;
                                     self.show_status_page(id);
                                 }
@@ -4662,7 +4667,7 @@ impl App {
                         });
                     }
                     SETTINGS_TAB_PAGES=>{
-                        ui.label(egui::RichText::new("選擇需要的頁面和狀態組件。").size(12.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
+                        ui.label(egui::RichText::new(txt("選擇需要的頁面和狀態組件。")).size(12.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
                         // 島上顯示：收起時的常駐內容在這裡統一排序和開關；島上歌詞屬於音樂的顯示方式，在音樂頁設定。
                         settings_label(ui,"島上顯示");
                         settings_card(ui,|ui|{
@@ -4692,7 +4697,7 @@ impl App {
                                 ui.separator();
                             }
                             let descriptions=["播放控制與同步歌詞","番茄鐘與休息計時","喝水與久坐提醒","臨時收納檔案位置","任務清單與到期提醒","信箱摘要、驗證碼與同一組 Google 帳號的行程","Agent 剩餘額度和帳號切換","行事曆、郵件邀請與工作行程","當地天氣與七日預報","處理器、顯卡、記憶體、網路與磁碟","藍牙裝置連線狀態與多來源電量","小遊戲與休閒入口","電池與無線裝置電量總覽","碼錶、倒數與指定日期倒數","時間、逐小時天氣與行程待辦","地震速報、氣象水文、停班停課與演習"];
-                            ui.label(egui::RichText::new("拖動左側手柄調整順序；關閉的功能不在後台運行，不同步也不提醒，已有數據保留。").size(11.5).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
+                            ui.label(egui::RichText::new(txt("拖動左側手柄調整順序；關閉的功能不在後台運行，不同步也不提醒，已有數據保留。")).size(11.5).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
                             #[derive(Clone)]
                             struct PageDrag(usize);
                             let mut movement=None;
@@ -4716,7 +4721,7 @@ impl App {
                                     ui.allocate_ui(egui::vec2((ui.available_width()-jump_w-ui.spacing().item_spacing.x).max(160.0),40.0),|ui|{
                                         ui.add_enabled_ui(can_change,|ui|{setting_row(ui,PAGE_NAMES[page],descriptions[page],&mut visible);});
                                     });
-                                    if ui.add_sized([jump_w,26.0],egui::Button::new(egui::RichText::new("設定 ›").size(12.0)).frame(false)).on_hover_text(format!("開啟「{}」設定",PAGE_NAMES[page])).clicked(){jump=Some(crate::app::PAGE_SETTINGS_TABS[page]);}
+                                    if ui.add_sized([jump_w,26.0],egui::Button::new(egui::RichText::new(txt("設定 ›")).size(12.0)).frame(false)).on_hover_text(format!("開啟「{}」設定",PAGE_NAMES[page])).clicked(){jump=Some(crate::app::PAGE_SETTINGS_TABS[page]);}
                                 })).inner.response;
                                 if let Some(payload)=row.dnd_hover_payload::<PageDrag>() {
                                     if payload.0!=page {
@@ -4736,7 +4741,7 @@ impl App {
                             }
                             if self.settings.visible_pages.iter().filter(|enabled|**enabled).count()==1 {
                                 ui.add_space(5.0);
-                                ui.label(egui::RichText::new("至少保留一個頁面。").size(11.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
+                                ui.label(egui::RichText::new(txt("至少保留一個頁面。")).size(11.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
                             }
                         });
                         #[cfg(feature="sdk-js")]
@@ -4797,7 +4802,7 @@ impl App {
                                 }
                             };
                             if ui.available_width()<360.0 {
-                                ui.label("日期常駐");
+                                ui.label(txt("日期常駐"));
                                 date_modes(ui);
                             } else {
                                 settings_control_row_right(ui,"日期常駐",date_modes);
@@ -4869,8 +4874,8 @@ impl App {
                             // 待重啟的提示不折疊，收起「高級」也能看到。
                             if self.settings.render_compat!=self.render_compat_running {
                                 ui.horizontal(|ui|{
-                                    ui.label(egui::RichText::new("相容渲染重啟鬼島後生效").size(12.0).color(Color32::from_rgb(230,150,40)));
-                                    if ui.button("立即重啟").clicked(){self.pending.push(Cmd::RestartApp);}
+                                    ui.label(egui::RichText::new(txt("相容渲染重啟鬼島後生效")).size(12.0).color(Color32::from_rgb(230,150,40)));
+                                    if ui.button(txt("立即重啟")).clicked(){self.pending.push(Cmd::RestartApp);}
                                 });
                             }
                         });
@@ -4916,7 +4921,7 @@ impl App {
                                             ui.spacing_mut().slider_width=(ui.available_width()-96.0).clamp(64.0,180.0);
                                             ui.add(egui::Slider::new(&mut self.settings.gradient_brightness,60..=100).suffix("%").show_value(false));
                                             ui.label(format!("{}%",self.settings.gradient_brightness));
-                                            if ui.add_enabled(self.settings.gradient_brightness!=80,egui::Button::new("恢復預設")).clicked(){self.settings.gradient_brightness=80;}
+                                            if ui.add_enabled(self.settings.gradient_brightness!=80,egui::Button::new(txt("恢復預設"))).clicked(){self.settings.gradient_brightness=80;}
                                         }).response
                                     });
                                 });
@@ -4977,7 +4982,7 @@ impl App {
                                     // 給百分比和恢復按鈕留出空間，寬窗口仍使用原來的軌道長度。
                                     ui.spacing_mut().slider_width=(ui.available_width()-150.0).clamp(64.0,180.0);
                                     island_size_slider(ui,&mut self.settings.island_size);
-                                    if ui.add_enabled(self.settings.island_size!=crate::model::ISLAND_SIZE_DEFAULT,egui::Button::new("恢復預設")).clicked(){self.settings.island_size=crate::model::ISLAND_SIZE_DEFAULT;}
+                                    if ui.add_enabled(self.settings.island_size!=crate::model::ISLAND_SIZE_DEFAULT,egui::Button::new(txt("恢復預設"))).clicked(){self.settings.island_size=crate::model::ISLAND_SIZE_DEFAULT;}
                                 }).response
                             });
                             settings_hint(ui,"隻影響島體，放大後文字和圖示依舊清晰。建議 80%，最大 200%。");
@@ -4995,14 +5000,14 @@ impl App {
                             self.plugins.appearance_picker(ui,crate::sdk_spike::local::appearance_assets::Kind::Pet,None);
                             ui.separator();
                             ui.horizontal(|ui|{
-                                ui.label("吉祥物形象");
-                                ui.label(egui::RichText::new("島虎（石虎）").strong());
+                                ui.label(txt("吉祥物形象"));
+                                ui.label(egui::RichText::new(txt("島虎（石虎）")).strong());
                             });
                             settings_hint(ui,"台灣版只保留島虎。經典、奶油、毛玻璃、雲與漸層都使用同一組台灣石虎影格；漸層只換島體底色，吉祥物不會變形狀。");
                             ui.horizontal(|ui|{
-                                ui.label("吉祥物動畫包");
-                                if ui.button("開啟資料夾").clicked(){crate::mascot_pack::open_folder(self.settings.mascot.key());}
-                                if ui.button("匯入動畫包…").clicked(){
+                                ui.label(txt("吉祥物動畫包"));
+                                if ui.button(txt("開啟資料夾")).clicked(){crate::mascot_pack::open_folder(self.settings.mascot.key());}
+                                if ui.button(txt("匯入動畫包…")).clicked(){
                                     match crate::system::pick_folder_for("選擇吉祥物動畫包資料夾（內含 pack.json）") {
                                         Ok(Some(dir))=>match crate::mascot_pack::import_folder(self.settings.mascot.key(),&dir){
                                             Ok(())=>{self.pet.reload_mascot_pack();self.say("吉祥物動畫包已匯入，重新載入完成");}
@@ -5012,7 +5017,7 @@ impl App {
                                         Err(error)=>self.say(format!("無法開啟資料夾選擇視窗：{error}")),
                                     }
                                 }
-                                if ui.button("重新載入").clicked(){self.pet.reload_mascot_pack();}
+                                if ui.button(txt("重新載入")).clicked(){self.pet.reload_mascot_pack();}
                             });
                             settings_hint(ui,"動畫包不放也可以，會用內建動畫；自行繪製的影格建議 144×90、透明背景。");
                             settings_advanced(ui,"settings-appearance-advanced",|ui|{
@@ -5051,7 +5056,7 @@ impl App {
                                     ui.spacing_mut().slider_width=(ui.available_size_before_wrap().x-134.0).clamp(64.0,150.0);
                                     ui.add(egui::Slider::new(&mut *offset,-limit..=limit).show_value(false));
                                     if ui.add_enabled(*offset<limit,egui::Button::new(more).min_size(egui::vec2(26.0,22.0))).on_hover_text(more_tip).clicked(){*offset=(*offset+5).min(limit);}
-                                    if ui.add_enabled(*offset!=0,egui::Button::new("恢復居中")).clicked(){*offset=0;}
+                                    if ui.add_enabled(*offset!=0,egui::Button::new(txt("恢復居中"))).clicked(){*offset=0;}
                                 }).response
                             });
                             let offset=self.settings.island_offset;
@@ -5240,7 +5245,7 @@ impl App {
                                             // 區域寬度正好等於兩個加減器加「至」，靠右放置後與上面單個加減器的右邊緣對齊。
                                             ui.allocate_ui_with_layout(egui::vec2(TIME_RANGE_HOURS_W,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{
                                                 number_stepper(ui,&mut self.settings.water_start,0,23," 時",1,48.0);
-                                                ui.label("至");
+                                                ui.label(txt("至"));
                                                 number_stepper(ui,&mut self.settings.water_end,0,24," 時",1,48.0);
                                             });
                                         }).response
@@ -5251,7 +5256,7 @@ impl App {
                                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                                                 ui.allocate_ui_with_layout(egui::vec2(TIME_RANGE_CLOCK_W,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{
                                                     time_stepper(ui,&mut self.settings.lunch_start,"lunch-start");
-                                                    ui.label("至");
+                                                    ui.label(txt("至"));
                                                     time_stepper(ui,&mut self.settings.lunch_end,"lunch-end");
                                                 });
                                             }).response
@@ -5274,7 +5279,7 @@ impl App {
                                 ui.separator();
                                 setting_row(ui,"記錄剪貼簿","在置物架的「剪貼簿」裡檢視最近複製的文字，點一下再次複製",&mut self.settings.clipboard_history);
                                 settings_hint(ui,&format!("本機儲存最近 {} 條；密碼管理器標記為敏感的內容不會記錄。",crate::clipboard::MAX_RECENT));
-                                if ui.button("開啟剪貼簿").clicked(){self.settings_open=false;self.shelf_tab=1;self.show_page(3);}
+                                if ui.button(txt("開啟剪貼簿")).clicked(){self.settings_open=false;self.shelf_tab=1;self.show_page(3);}
                             });
                         });
                     }
@@ -5309,10 +5314,10 @@ impl App {
                                 settings_hint(ui,"只影響推播；警報頁與地震卡仍會照常更新。");
                                 ui.separator();
                                 settings_control_row_right(ui,"資料來源",|ui|{
-                                    if ui.button("NCDR 示警平台").on_hover_text("國家災害防救科技中心的公開示警平台").clicked(){
+                                    if ui.button(txt("NCDR 示警平台")).on_hover_text(txt("國家災害防救科技中心的公開示警平台")).clicked(){
                                         ui.ctx().open_url(egui::OpenUrl::new_tab("https://alerts.ncdr.nat.gov.tw/web/"));
                                     }
-                                    if ui.button("中央氣象署").on_hover_text("地震速報與天氣特報的原始發布機關").clicked(){
+                                    if ui.button(txt("中央氣象署")).on_hover_text(txt("地震速報與天氣特報的原始發布機關")).clicked(){
                                         ui.ctx().open_url(egui::OpenUrl::new_tab("https://www.cwa.gov.tw/"));
                                     }
                                 });
@@ -5323,7 +5328,7 @@ impl App {
                         let master=self.settings.notifications;
                         settings_label(ui,"社群與聊天軟體");
                         if !master {
-                            ui.label(egui::RichText::new("提醒總開關已關閉，開啟後下面的提醒才會生效").size(12.0).color(Color32::from_rgb(230,150,40)));
+                            ui.label(egui::RichText::new(txt("提醒總開關已關閉，開啟後下面的提醒才會生效")).size(12.0).color(Color32::from_rgb(230,150,40)));
                         }
                         let sub=|ui:&mut egui::Ui,title:&str,description:&str,value:&mut bool|{
                             ui.horizontal(|ui|{ui.add_space(22.0);ui.vertical(|ui|setting_row(ui,title,description,value));});
@@ -5334,14 +5339,14 @@ impl App {
                                 ui.horizontal(|ui|{
                                     ui.vertical(|ui|{
                                         ui.spacing_mut().item_spacing.y=2.0;
-                                        ui.label(egui::RichText::new("LINE、Instagram、QQ 與其他應用程式").size(13.0).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
+                                        ui.label(egui::RichText::new(txt("LINE、Instagram、QQ 與其他應用程式")).size(13.0).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
                                         ui.label(egui::RichText::new(&self.listener_status).size(11.5).color(settings_color(ctx,Color32::from_gray(175),Color32::from_gray(90))));
                                     });
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                                         if self.settings.read_notifications {
-                                            if ui.button("斷開通知").clicked(){self.pending.push(Cmd::DisconnectNotifications);}
-                                            if ui.button("重新連線").on_hover_text("收不到通知時按這裡，讓 Windows 重新授權").clicked(){self.pending.push(Cmd::RequestNotifications);}
-                                        } else if ui.button("連線…").clicked(){open_connect=true;}
+                                            if ui.button(txt("斷開通知")).clicked(){self.pending.push(Cmd::DisconnectNotifications);}
+                                            if ui.button(txt("重新連線")).on_hover_text(txt("收不到通知時按這裡，讓 Windows 重新授權")).clicked(){self.pending.push(Cmd::RequestNotifications);}
+                                        } else if ui.button(txt("連線…")).clicked(){open_connect=true;}
                                     });
                                 });
                                 sub(ui,"顯示通知正文","適用於 QQ、Windows 通知和本機接入；螢幕共享時建議關閉",&mut self.settings.notification_preview);
@@ -5372,10 +5377,10 @@ impl App {
                             let modal=egui::Modal::new(connect_id.with("modal")).frame(settings_modal_frame(ctx)).backdrop_color(Color32::from_black_alpha(110)).show(ctx,|ui|{
                                 ui.set_width(360.0);
                                 settings_apply_style(ui);if settings_modal_title(ui,"連線系統通知"){close=true;}
-                                if ui.add_sized([ui.available_width(),30.0],egui::Button::new("連線系統通知")).clicked(){self.pending.push(Cmd::RequestNotifications);close=true;}
+                                if ui.add_sized([ui.available_width(),30.0],egui::Button::new(txt("連線系統通知"))).clicked(){self.pending.push(Cmd::RequestNotifications);close=true;}
                                 settings_hint(ui,"只接收 Windows 通知中心可見的內容；應用程式會在收到通知後出現在列表裡。");
                                 ui.add_space(8.0);
-                                if ui.button("取消").clicked(){close=true;}
+                                if ui.button(txt("取消")).clicked(){close=true;}
                             });
                             if close || modal.should_close() {ctx.data_mut(|d|d.remove::<bool>(connect_id));}
                         }
@@ -5403,10 +5408,10 @@ impl App {
                             ui.horizontal(|ui|{
                                 ui.vertical(|ui|{
                                     ui.spacing_mut().item_spacing.y=2.0;
-                                    ui.label(egui::RichText::new("會議提前").size(13.0).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
+                                    ui.label(egui::RichText::new(txt("會議提前")).size(13.0).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
                                     ui.label(egui::RichText::new(format!("{} 分鐘 · 與行程共用",self.settings.mail_ics)).size(11.5).color(settings_color(ctx,Color32::from_gray(175),Color32::from_gray(90))));
                                 });
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{if ui.button("在行程中設定 ›").clicked(){self.settings_tab=8;}});
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{if ui.button(txt("在行程中設定 ›")).clicked(){self.settings_tab=8;}});
                             });
                             settings_advanced(ui,"settings-mail-advanced",|ui|{
                                 setting_choices(ui,"驗證碼隱藏",&mut self.settings.mail_code_hide_seconds,[30,60,300],"秒");
@@ -5417,10 +5422,10 @@ impl App {
                         });
                         ui.horizontal(|ui|{
                             settings_label(ui,"信箱帳號");
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::BOTTOM),|ui|{if ui.button("＋ 新增信箱").clicked(){add_mail=true;}});
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::BOTTOM),|ui|{if ui.button(txt("＋ 新增信箱")).clicked(){add_mail=true;}});
                         });
                         settings_card(ui,|ui|{
-                            if self.mail.accounts.is_empty(){ui.label(egui::RichText::new("還沒有信箱。點「＋ 新增信箱」，儲存後自動連線。").size(12.0).color(settings_color(ctx,Color32::from_gray(195),Color32::from_gray(60))));}
+                            if self.mail.accounts.is_empty(){ui.label(egui::RichText::new(txt("還沒有信箱。點「＋ 新增信箱」，儲存後自動連線。")).size(12.0).color(settings_color(ctx,Color32::from_gray(195),Color32::from_gray(60))));}
                             let total=self.mail.accounts.len();
                             let(mut changed,mut remove,mut test)=(false,None,None);
                             for i in 0..total{
@@ -5445,10 +5450,10 @@ impl App {
                                     });
                                 });
                                 ui.horizontal(|ui|{
-                                    if ui.add_sized([66.0,30.0],egui::Button::new("測試")).clicked(){test=Some(i);}
-                                    if ui.add_sized([66.0,30.0],egui::Button::new("刪除")).clicked(){remove=Some(i);}
+                                    if ui.add_sized([66.0,30.0],egui::Button::new(txt("測試"))).clicked(){test=Some(i);}
+                                    if ui.add_sized([66.0,30.0],egui::Button::new(txt("刪除"))).clicked(){remove=Some(i);}
                                     ui.add_space(8.0);
-                                    ui.label(egui::RichText::new("啟用").size(12.0).color(settings_color(ctx,Color32::from_gray(190),Color32::from_gray(65))));
+                                    ui.label(egui::RichText::new(txt("啟用")).size(12.0).color(settings_color(ctx,Color32::from_gray(190),Color32::from_gray(65))));
                                     if switch(ui,&mut on){self.mail.accounts[i].enabled=on;changed=true;}
                                 });
                             }
@@ -5534,8 +5539,8 @@ impl App {
                                 field
                             });
                             ui.horizontal(|ui|{
-                                let test = ui.button("測試連線").clicked();
-                                let save = ui.button("儲存並開始監控").clicked();
+                                let test = ui.button(txt("測試連線")).clicked();
+                                let save = ui.button(txt("儲存並開始監控")).clicked();
                                 if test || save {
                                     let email = target.email.clone();
                                     if !email.contains('@'){self.mail.note="請先填信箱地址".into();}
@@ -5558,7 +5563,7 @@ impl App {
                                     }
                                 }
                             });
-                            ui.label(egui::RichText::new("授權碼儲存在 Windows 憑據管理器中。").size(12.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
+                            ui.label(egui::RichText::new(txt("授權碼儲存在 Windows 憑據管理器中。")).size(12.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
                             });
                             }
                                                     if !self.mail.note.is_empty(){ui.add_space(3.0);ui.add(egui::Label::new(egui::RichText::new(&self.mail.note).size(12.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75)))).wrap());}
@@ -5604,8 +5609,8 @@ impl App {
                                         ui.label(egui::RichText::new(status).size(11.5).color(if self.calendar.connected{settings_color(ctx,Color32::from_rgb(120,220,160),Color32::from_rgb(24,121,64))}else{settings_color(ctx,Color32::from_rgb(240,180,110),Color32::from_rgb(145,89,12))}));
                                     });
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                                        if ui.add_enabled(!self.calendar.testing,egui::Button::new("斷開")).clicked(){self.pending.push(Cmd::CalendarForget);}
-                                        if ui.button("立即同步").clicked(){self.calendar.note="正在同步…".into();self.calendar.note_error=false;self.pending.push(Cmd::CalendarSync);}
+                                        if ui.add_enabled(!self.calendar.testing,egui::Button::new(txt("斷開"))).clicked(){self.pending.push(Cmd::CalendarForget);}
+                                        if ui.button(txt("立即同步")).clicked(){self.calendar.note="正在同步…".into();self.calendar.note_error=false;self.pending.push(Cmd::CalendarSync);}
                                     });
                                 });
                                 if let Some(feed)=self.calendar.feeds.iter().find(|feed|feed.config==cfg) {
@@ -5622,11 +5627,11 @@ impl App {
                                 }
                                 ui.separator();
                         }else{
-                            ui.label(egui::RichText::new("還沒有連線行事曆。新增行事曆帳號，或匯入 .ics 檔案。").size(12.0).color(settings_color(ctx,Color32::from_gray(195),Color32::from_gray(60))));
+                            ui.label(egui::RichText::new(txt("還沒有連線行事曆。新增行事曆帳號，或匯入 .ics 檔案。")).size(12.0).color(settings_color(ctx,Color32::from_gray(195),Color32::from_gray(60))));
                         }
                         ui.horizontal(|ui|{
                             if ui.button(if self.calendar.config.is_some(){"更換行事曆"}else{"＋ 新增行事曆"}).clicked(){open_add=true;}
-                            if ui.button("匯入 .ics 檔案").clicked(){import=true;}
+                            if ui.button(txt("匯入 .ics 檔案")).clicked(){import=true;}
                         });
                         if !self.calendar.import_note.is_empty(){settings_hint(ui,&self.calendar.import_note);}
                         });
@@ -5656,11 +5661,11 @@ impl App {
                                                 .stroke(egui::Stroke::NONE).corner_radius(6.0);
                                             let button=ui.add_enabled_ui(!self.calendar.testing,|ui|ui.add_sized([width,30.0],button)).inner;
                                             let button=match p{
-                                                crate::calendar::Provider::Google=>button.on_hover_text("Google CalDAV 已停止密碼登入，請改用 iCal 訂閱"),
-                                                crate::calendar::Provider::ICloud=>button.on_hover_text("蘋果行事曆：Apple ID + App 專用密碼"),
-                                                crate::calendar::Provider::Custom=>button.on_hover_text("任意 CalDAV 行事曆：Nextcloud、群暉、Fastmail 等"),
-                                                crate::calendar::Provider::Exchange=>button.on_hover_text("公司自建或第三方 Exchange 行事曆（ActiveSync），只讀同步"),
-                                                crate::calendar::Provider::Ical=>button.on_hover_text("iCal 訂閱：貼上 .ics 網址即可，只讀同步、不需要密碼"),
+                                                crate::calendar::Provider::Google=>button.on_hover_text(txt("Google CalDAV 已停止密碼登入，請改用 iCal 訂閱")),
+                                                crate::calendar::Provider::ICloud=>button.on_hover_text(txt("蘋果行事曆：Apple ID + App 專用密碼")),
+                                                crate::calendar::Provider::Custom=>button.on_hover_text(txt("任意 CalDAV 行事曆：Nextcloud、群暉、Fastmail 等")),
+                                                crate::calendar::Provider::Exchange=>button.on_hover_text(txt("公司自建或第三方 Exchange 行事曆（ActiveSync），只讀同步")),
+                                                crate::calendar::Provider::Ical=>button.on_hover_text(txt("iCal 訂閱：貼上 .ics 網址即可，只讀同步、不需要密碼")),
                                             };
                                             if button.clicked() && !selected{
                                                 self.select_calendar_provider(p);
@@ -5685,9 +5690,9 @@ impl App {
                                 ui.visuals_mut().extreme_bg_color=settings_color(ctx,Color32::from_rgb(25,25,28),Color32::from_rgb(244,246,249));
                             let input_width=(ui.available_width()-50.0-48.0-2.0*ui.spacing().item_spacing.x).max(80.0);
                                 ui.horizontal(|ui|{
-                                    ui.allocate_ui_with_layout(egui::vec2(50.0,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,30.0));ui.label(egui::RichText::new("使用者名稱").size(13.0).color(settings_color(ctx,Color32::from_gray(210),Color32::from_gray(55))));});
+                                    ui.allocate_ui_with_layout(egui::vec2(50.0,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,30.0));ui.label(egui::RichText::new(txt("使用者名稱")).size(13.0).color(settings_color(ctx,Color32::from_gray(210),Color32::from_gray(55))));});
                                     let user=ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.calendar.form.username).vertical_align(egui::Align::Center)
-                                        .hint_text(egui::RichText::new("輸入使用者名稱或貼上帳號資訊").color(settings_color(ctx,Color32::from_gray(155),Color32::from_gray(100)))));
+                                        .hint_text(egui::RichText::new(txt("輸入使用者名稱或貼上帳號資訊")).color(settings_color(ctx,Color32::from_gray(155),Color32::from_gray(100)))));
                                     if user.changed(){
                                         let pasted=self.calendar.form.username.clone();
                                         if let Some((u,p))=crate::calendar::parse_paste(&pasted){
@@ -5700,9 +5705,9 @@ impl App {
                                 });
                                 ui.add_space(5.0);
                                 ui.horizontal(|ui|{
-                                    ui.allocate_ui_with_layout(egui::vec2(50.0,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,30.0));ui.label(egui::RichText::new("密碼").size(13.0).color(settings_color(ctx,Color32::from_gray(210),Color32::from_gray(55))));});
+                                    ui.allocate_ui_with_layout(egui::vec2(50.0,30.0),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_size(egui::vec2(50.0,30.0));ui.label(egui::RichText::new(txt("密碼")).size(13.0).color(settings_color(ctx,Color32::from_gray(210),Color32::from_gray(55))));});
                                     ui.add_sized([input_width,30.0],egui::TextEdit::singleline(&mut self.calendar.form.password).vertical_align(egui::Align::Center)
-                                        .password(!self.calendar.form.show).hint_text(egui::RichText::new("輸入平台生成的密碼").color(settings_color(ctx,Color32::from_gray(155),Color32::from_gray(100)))));
+                                        .password(!self.calendar.form.show).hint_text(egui::RichText::new(txt("輸入平台生成的密碼")).color(settings_color(ctx,Color32::from_gray(155),Color32::from_gray(100)))));
                                     if ui.add_sized([48.0,30.0],egui::Button::new(if self.calendar.form.show{"隱藏"}else{"顯示"})).clicked(){self.calendar.form.show=!self.calendar.form.show;}
                                 });
                             });
@@ -5765,7 +5770,7 @@ impl App {
                                 }
                             }
                             ui.add_space(5.0);
-                            ui.label(egui::RichText::new("連線成功後儲存，密碼儲存在 Windows 憑據管理器中。").size(11.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
+                            ui.label(egui::RichText::new(txt("連線成功後儲存，密碼儲存在 Windows 憑據管理器中。")).size(11.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
                             if !self.calendar.note.is_empty(){
                                 ui.add_space(5.0);
                                 let color=if self.calendar.note_error{settings_color(ctx,Color32::from_rgb(255,125,125),Color32::from_rgb(184,34,34))}else{settings_color(ctx,Color32::from_gray(210),Color32::from_gray(55))};
@@ -5778,9 +5783,9 @@ impl App {
                     SETTINGS_TAB_SUPPORT=>{
                         settings_label(ui,"贊助鬼島");
                         settings_card(ui,|ui|{
-                            ui.label(egui::RichText::new("鬼島沒有訂閱制，也沒有廣告").size(13.0).strong());
+                            ui.label(egui::RichText::new(txt("鬼島沒有訂閱制，也沒有廣告")).size(13.0).strong());
                             ui.add_space(2.0);
-                            ui.add(egui::Label::new(egui::RichText::new("下載、更新與全部功能都免費。如果它真的幫到你，可以用下面的收款碼請作者喝杯咖啡；完全自願，不影響任何功能。").size(11.0).color(settings_color(ctx,Color32::from_gray(175),Color32::from_gray(85)))).wrap());
+                            ui.add(egui::Label::new(egui::RichText::new(txt("下載、更新與全部功能都免費。如果它真的幫到你，可以用下面的收款碼請作者喝杯咖啡；完全自願，不影響任何功能。")).size(11.0).color(settings_color(ctx,Color32::from_gray(175),Color32::from_gray(85)))).wrap());
                         });
                         settings_card(ui,|ui|support_author(ui));
                     }
@@ -5795,7 +5800,7 @@ impl App {
                             // 排定時間更新：指定一個時刻，到點就自己檢查、下載、重啟（一次性）。
                             ui.add_space(3.0);
                             ui.horizontal(|ui|{
-                                ui.label(egui::RichText::new("排定時間更新").size(11.5).color(settings_color(ctx,Color32::from_gray(175),Color32::from_gray(85))));
+                                ui.label(egui::RichText::new(txt("排定時間更新")).size(11.5).color(settings_color(ctx,Color32::from_gray(175),Color32::from_gray(85))));
                                 let response=ui.add(egui::TextEdit::singleline(&mut self.settings.update_at)
                                     .hint_text("23:30 或 2027-01-01 00:10").desired_width(140.0));
                                 if response.lost_focus() {
@@ -5803,20 +5808,20 @@ impl App {
                                     self.settings.save();
                                 }
                                 if !self.settings.update_at.is_empty() {
-                                    if ui.small_button("清除").clicked(){self.settings.update_at.clear();self.settings.save();}
-                                    ui.label(egui::RichText::new("到點自動檢查並重啟").size(10.5).color(settings_color(ctx,Color32::from_gray(145),Color32::from_rgb(105,112,124))));
+                                    if ui.small_button(txt("清除")).clicked(){self.settings.update_at.clear();self.settings.save();}
+                                    ui.label(egui::RichText::new(txt("到點自動檢查並重啟")).size(10.5).color(settings_color(ctx,Color32::from_gray(145),Color32::from_rgb(105,112,124))));
                                 }
                             });
                             ui.add_space(3.0);
-                            ui.add(egui::Label::new(egui::RichText::new("官方更新說明：本程式由官方 Release 管道發布更新，維護流程每日凌晨 0 至 3 時自動檢查與整理。檢查更新只讀取版本與說明，不會上傳任何本機資料；版本與功能仍以官方公告為準。").size(10.5).color(settings_color(ctx,Color32::from_gray(145),Color32::from_rgb(105,112,124)))).wrap());
-                            ui.label(egui::RichText::new("桌面頂部的音樂、專注、提醒與行程小助手。").size(12.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
+                            ui.add(egui::Label::new(egui::RichText::new(txt("官方更新說明：本程式由官方 Release 管道發布更新，維護流程每日凌晨 0 至 3 時自動檢查與整理。檢查更新只讀取版本與說明，不會上傳任何本機資料；版本與功能仍以官方公告為準。")).size(10.5).color(settings_color(ctx,Color32::from_gray(145),Color32::from_rgb(105,112,124)))).wrap());
+                            ui.label(egui::RichText::new(txt("桌面頂部的音樂、專注、提醒與行程小助手。")).size(12.0).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
                             ui.horizontal_wrapped(|ui|{
-                                if ui.button("開啟本機資料目錄").clicked(){self.pending.push(Cmd::Open(crate::model::config_dir()));}
-                                if ui.button("收集診斷").clicked(){
+                                if ui.button(txt("開啟本機資料目錄")).clicked(){self.pending.push(Cmd::Open(crate::model::config_dir()));}
+                                if ui.button(txt("收集診斷")).clicked(){
                                     // 另起 `daozai.exe --collect-diagnostics`：在新窗口裡收集，診斷包儲存到桌面並自動選中。
                                     if crate::diagnostics_tool::launch().is_err(){self.say("無法啟動診斷收集，請從開始選單開啟「收集鬼島診斷」");}
                                 }
-                                ui.label(egui::RichText::new("裝置圖示：Solar Icons · 480 Design").size(11.0).color(settings_color(ctx,Color32::from_gray(150),Color32::from_gray(105))));
+                                ui.label(egui::RichText::new(txt("裝置圖示：Solar Icons · 480 Design")).size(11.0).color(settings_color(ctx,Color32::from_gray(150),Color32::from_gray(105))));
                                 ui.hyperlink_to("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/");
                             });
                         });
@@ -5831,7 +5836,7 @@ impl App {
                                 Some(record)=>{
                                     ui.horizontal(|ui|{
                                         egui::Frame::new().fill(settings_color(ctx,Color32::from_rgb(32,53,41),Color32::from_rgb(230,245,236))).corner_radius(999.0).inner_margin(egui::Margin::symmetric(8,2)).show(ui,|ui|{
-                                            ui.label(egui::RichText::new("最新一筆").size(10.0).color(accent));
+                                            ui.label(egui::RichText::new(txt("最新一筆")).size(10.0).color(accent));
                                         });
                                         ui.label(egui::RichText::new(&record.version).size(12.0).strong().color(accent));
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
@@ -5868,8 +5873,8 @@ impl App {
                                     ui.add_space(2.0);
                                 }
                                 None=>{
-                                    ui.label(egui::RichText::new("還沒有更新內容紀錄").size(11.5).color(body_color));
-                                    ui.label(egui::RichText::new("按一次「檢查更新」就會把最新一版的說明存進來，只保留一筆。").size(10.5).color(sub_color));
+                                    ui.label(egui::RichText::new(txt("還沒有更新內容紀錄")).size(11.5).color(body_color));
+                                    ui.label(egui::RichText::new(txt("按一次「檢查更新」就會把最新一版的說明存進來，只保留一筆。")).size(10.5).color(sub_color));
                                 }
                             }
                         });
@@ -5971,6 +5976,7 @@ fn support_codes_are_cropped_small_and_released_when_hidden() {
 /// 引導步驟中的網址自動變成可點連結，點了用系統瀏覽器開啟。
 fn guide_line(ui:&mut egui::Ui,index:usize,text:&str){
     let link=regex::Regex::new(r"https?://[^\s，。；、）)]+").unwrap();
+    let text=&txt(text);
     ui.horizontal_wrapped(|ui|{
         ui.spacing_mut().item_spacing.x=0.0;
         let color=settings_color(ui.ctx(),Color32::from_gray(200),Color32::from_gray(55));
