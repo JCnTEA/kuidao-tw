@@ -57,9 +57,9 @@ impl Festival {
     pub(crate) fn title(&self) -> &'static str {
         match self {
             Self::NewYear => "新年快樂",
-            Self::Spring => "春節快樂",
-            Self::Dragon => "端午佳節",
-            Self::Moon => "中秋團圓",
+            Self::Spring => "羊年納福",
+            Self::Dragon => "濃情端午",
+            Self::Moon => "月滿中秋",
         }
     }
 
@@ -67,9 +67,9 @@ impl Festival {
     pub(crate) fn wish(&self) -> &'static str {
         match self {
             Self::NewYear => "Happy New Year",
-            Self::Spring => "恭喜發財 萬事如意",
-            Self::Dragon => "平安健康 端午安康",
-            Self::Moon => "月圓人團圓",
+            Self::Spring => "新歲大吉 恭喜發財",
+            Self::Dragon => "粽葉飄香 端午安康",
+            Self::Moon => "共此一輪月 人間團圓",
         }
     }
 
@@ -79,7 +79,7 @@ impl Festival {
             Self::NewYear => Color32::from_rgb(255, 210, 90),
             Self::Spring => Color32::from_rgb(235, 86, 86),
             Self::Dragon => Color32::from_rgb(80, 205, 150),
-            Self::Moon => Color32::from_rgb(186, 158, 255),
+            Self::Moon => Color32::from_rgb(255, 214, 140),
         }
     }
 

@@ -1082,6 +1082,10 @@ pub struct App {
     fluid_title:String,
     /// 跨年覆蓋層專用的台北 101 剪影紋理，首次需要時才解碼。
     ny_tower:Option<egui::TextureHandle>,
+    /// 其餘節日覆蓋層主視覺海報（中秋／端午／春節）：紋理 handle 與原圖寬高，首次需要時才解碼。
+    art_moon:Option<(egui::TextureHandle, f32, f32)>,
+    art_dragon:Option<(egui::TextureHandle, f32, f32)>,
+    art_spring:Option<(egui::TextureHandle, f32, f32)>,
     /// 節日慶祝覆蓋層；None 表示不在覆蓋中。
     festival_overlay:Option<FestivalOverlay>,
     /// 今天已播過的節日日期，避免同一天重播；開發版手動預覽不記。
@@ -1342,7 +1346,7 @@ impl App {
             music_artwork: None,
             #[cfg(feature="sdk-js")]
             settings_plugin:None,
-            forced_open_until:0.0, settings_open:false, settings_window:std::sync::Arc::new(std::sync::Mutex::new(crate::settings_window::State::load())), displays:Vec::new(), browser_at_top:false, browser_minimal_active:false, glass_tint:0.0, fluid:Default::default(), fluid_origin:Pos2::ZERO, fluid_art:None, fluid_title:String::new(), ny_tower:None, festival_overlay:None, festival_fired_day:None, screen:None, horizontal_width:WIN_W, settings_focus_requested:false, settings_tab:0, settings_category:0, messenger_statuses:Default::default(), notification_apps:model::NotificationApps::load(), subpage:None, task_dialog:None,
+            forced_open_until:0.0, settings_open:false, settings_window:std::sync::Arc::new(std::sync::Mutex::new(crate::settings_window::State::load())), displays:Vec::new(), browser_at_top:false, browser_minimal_active:false, glass_tint:0.0, fluid:Default::default(), fluid_origin:Pos2::ZERO, fluid_art:None, fluid_title:String::new(), ny_tower:None, art_moon:None, art_dragon:None, art_spring:None, festival_overlay:None, festival_fired_day:None, screen:None, horizontal_width:WIN_W, settings_focus_requested:false, settings_tab:0, settings_category:0, messenger_statuses:Default::default(), notification_apps:model::NotificationApps::load(), subpage:None, task_dialog:None,
             listener_status: "尚未連線".into(),
             notification_bell_until: 0.0, notification_bell_at: -10.0, notice: None, hud_notice: None, hud_alpha: 0.0, notice_width:Spring::new(0.0,CLOSE.0,CLOSE.1), notice_details:false, pending_messengers:Vec::new(), messenger_scroll:0.0, alerts: Default::default(), history: Default::default(), pending: vec![],
             #[cfg(windows)]
@@ -3818,6 +3822,26 @@ impl App {
         self.ny_tower.as_ref().map(|t| t.id())
     }
 
+    /// 其餘節日覆蓋層主視覺海報；依節日解碼對應 PNG 並快取紋理與原圖尺寸，失敗或跨年回傳 None。
+    fn festival_art_texture(&mut self, painter: &egui::Painter, festival: crate::festival::Festival) -> Option<(egui::TextureId, f32, f32)> {
+        let (key, bytes, slot): (&str, &[u8], &mut Option<(egui::TextureHandle, f32, f32)>) = match festival {
+            crate::festival::Festival::Moon => ("art-moon", include_bytes!("../assets/festival/festival-moon.png"), &mut self.art_moon),
+            crate::festival::Festival::Dragon => ("art-dragon", include_bytes!("../assets/festival/festival-dragon.png"), &mut self.art_dragon),
+            crate::festival::Festival::Spring => ("art-spring", include_bytes!("../assets/festival/festival-spring.png"), &mut self.art_spring),
+            crate::festival::Festival::NewYear => return None,
+        };
+        if let Some((handle, w, h)) = slot {
+            return Some((handle.id(), *w, *h));
+        }
+        let dyn_img = image::load_from_memory(bytes).ok()?;
+        let rgba = dyn_img.to_rgba8();
+        let (w, h) = (rgba.width() as f32, rgba.height() as f32);
+        let color = egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw());
+        let handle = painter.ctx().load_texture(key, color, egui::TextureOptions::LINEAR);
+        *slot = Some((handle, w, h));
+        slot.as_ref().map(|(t, w, h)| (t.id(), *w, *h))
+    }
+
     /// 倒數到 1/1 00:00 的剩餘秒數；僅在 12/31 23:30→00:00 之間回傳，其餘時間為 None。
     /// 開發版倒數預覽：前 30 秒倒數 2026，歸零後自動進 10 秒慶祝段 2027，再循環；慶祝預覽不顯示倒數。
     fn holiday_countdown(&self)->Option<u32> {
@@ -4879,6 +4903,25 @@ impl App {
         } else {
             let (top, bottom) = festival.background();
             c.vgrad(0.0, 0.0, PW, h, 16.0, top, bottom);
+            // 節日主視覺海報鋪滿面板（cover 裁切、不拉伸變形）；圖片解碼失敗時保留上方漸層底色。
+            if let Some((art, iw, ih)) = self.festival_art_texture(&c.painter, festival) {
+                let target_aspect = rect.width() / rect.height();
+                let img_aspect = iw / ih;
+                let uv = if img_aspect > target_aspect {
+                    // 圖較寬：裁左右，保留完整高度。
+                    let crop = target_aspect / img_aspect;
+                    let pad = (1.0 - crop) / 2.0;
+                    Rect::from_min_max(Pos2::new(pad, 0.0), Pos2::new(1.0 - pad, 1.0))
+                } else {
+                    // 圖較窄：裁上下，保留完整寬度。
+                    let crop = img_aspect / target_aspect;
+                    let pad = (1.0 - crop) / 2.0;
+                    Rect::from_min_max(Pos2::new(0.0, pad), Pos2::new(1.0, 1.0 - pad))
+                };
+                c.painter.image(art, rect, uv, Color32::WHITE);
+                // 壓一層半透明暗罩，讓置中賀詞在亮色海報上仍清晰可讀。
+                c.painter.rect_filled(rect, 16.0, Color32::from_rgba_unmultiplied(8, 10, 18, 96));
+            }
 
             let phase = self.t as f32;
             // 環繞中心的旋轉發光點，模擬慶祝綻放的氣氛。
