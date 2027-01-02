@@ -443,7 +443,7 @@ impl App {
                                         ui.set_width(text_width);
                                         ui.spacing_mut().item_spacing.y=2.0;
                                         ui.label(egui::RichText::new(self.navigation_page_name(page)).size(13.0).color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
-                                        ui.label(egui::RichText::new(description).size(11.5).color(settings_color(ctx,Color32::from_gray(160),Color32::from_gray(90))));
+                                        ui.label(egui::RichText::new(txt(description)).size(11.5).color(settings_color(ctx,Color32::from_gray(160),Color32::from_gray(90))));
                                     });
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                                         if ui.button(txt("設定 ›")).clicked(){self.settings_tab=crate::app::PAGE_SETTINGS_TABS[page];}
@@ -3240,7 +3240,7 @@ pub(crate) fn setting_row(ui: &mut egui::Ui, title: &str, description: &str, val
             );
             if !description.is_empty() {
                 ui.add(
-                    egui::Label::new(egui::RichText::new(description).size(11.5).color(
+                    egui::Label::new(egui::RichText::new(txt(description)).size(11.5).color(
                         settings_color(ctx, Color32::from_gray(185), Color32::from_gray(82)),
                     ))
                     .wrap(),
@@ -4403,7 +4403,7 @@ impl App {
                                 )),
                         );
                         if let Some(kind) = new_page { change_chip(ui, kind); }
-                        ui.add(egui::Label::new(egui::RichText::new(description).size(11.5).color(
+                        ui.add(egui::Label::new(egui::RichText::new(txt(description)).size(11.5).color(
                             settings_color(ctx, Color32::from_gray(175), Color32::from_gray(90)),
                         ))
                         .wrap());
