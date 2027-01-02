@@ -48,11 +48,39 @@ const CMD_SETTINGS:u32=6;
 const TIMER_MENU: usize = 12;
 
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+/// 正式版的登入排程名稱（沿用舊名，讓已裝的機器不用重勾）。
 const TASK_NAME: &str = "KuidaoLogon";
+/// 開發版自己的登入排程：跟正式版分開，兩邊互相重裝都不會蓋掉對方。
+const DEV_TASK_NAME: &str = "KuidaoDevLogon";
+
+/// 目前這支程式屬於哪一軌。開發版另外用自己的排程與登錄值，
+/// 否則正式版一重裝就會把開發版的開機啟動改寫成啟動器，勾選看起來就像被取消了。
+fn is_dev_channel() -> bool {
+    crate::app::App::is_dev_channel()
+        || std::env::current_exe().ok().is_some_and(|exe| {
+            exe.file_name().is_some_and(|name| name.to_string_lossy().contains("開發版"))
+                || exe.parent().is_some_and(|dir| dir.join("dev-version.txt").is_file())
+        })
+}
+
+fn task_name() -> &'static str {
+    if is_dev_channel() { DEV_TASK_NAME } else { TASK_NAME }
+}
+
+/// 其他軌的排程名稱：只讀不刪，避免把另一套的設定弄掉。
+fn other_task_names() -> [&'static str; 1] {
+    if is_dev_channel() { [TASK_NAME] } else { [DEV_TASK_NAME] }
+}
+
+fn run_value() -> &'static str { "Kuidao" }
+
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// 舊版把啟動命令寫在 HKCU\Run；這個值只用來遷移到登入排程，之後不再使用。
-fn run_value() -> &'static str { "Kuidao" }
+fn dev_run_value() -> &'static str { "KuidaoDev" }
+
+fn current_run_value() -> &'static str {
+    if is_dev_channel() { dev_run_value() } else { run_value() }
+}
 const MUTEX_NAME: PCWSTR = w!("Local\\Kuidao.SingleInstance");
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -629,25 +657,41 @@ fn xml_unescape(text: &str) -> String {
         .replace("&apos;", "'")
 }
 
-fn task_xml() -> Option<String> {
-    run_schtasks(&["/Query", "/TN", TASK_NAME, "/XML"]).ok()
+fn task_xml(name: &str) -> Option<String> {
+    run_schtasks(&["/Query", "/TN", name, "/XML"]).ok()
 }
 
+/// 排程指到的程式是不是「這支」；路徑被系統轉成短檔名或大小寫不同時，退回比檔名。
+fn same_program(command: &str, current: &std::path::Path) -> bool {
+    let path = command_path(&xml_unescape(command));
+    if !path.is_file() {
+        return false;
+    }
+    if std::fs::canonicalize(&path).ok() == std::fs::canonicalize(current).ok() {
+        return true;
+    }
+    match (path.file_name(), current.file_name()) {
+        (Some(a), Some(b)) => a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy()),
+        _ => false,
+    }
+}
+
+/// 排程是不是正常可用（指到本程式、啟用中）。
 fn task_matches(xml: &str, current: &std::path::Path) -> bool {
     let Some(command) = xml_value(xml, "Command") else { return false; };
-    let path = command_path(&xml_unescape(command));
-    if !path.is_file() ||
-        std::fs::canonicalize(&path).ok() != std::fs::canonicalize(current).ok() {
+    if !same_program(command, current) {
         return false;
     }
-    if xml_value(xml, "Enabled").is_some_and(|value| value.eq_ignore_ascii_case("false")) {
-        return false;
-    }
-    xml_value(xml, "RunLevel").is_some_and(|value| value.eq_ignore_ascii_case("HighestAvailable"))
+    !xml_value(xml, "Enabled").is_some_and(|value| value.eq_ignore_ascii_case("false"))
 }
 
-fn delete_task() {
-    let _ = run_schtasks(&["/Delete", "/TN", TASK_NAME, "/F"]);
+/// 排程目前指到的程式路徑；排程不存在或讀不到時是 `None`。
+fn task_command_path(xml: &str) -> Option<std::path::PathBuf> {
+    xml_value(xml, "Command").map(|command| command_path(&xml_unescape(command)))
+}
+
+fn delete_task(name: &str) {
+    let _ = run_schtasks(&["/Delete", "/TN", name, "/F"]);
 }
 
 fn xml_escape(text: &str) -> String {
@@ -683,7 +727,7 @@ fn create_task() -> Result<(), String> {
     }
     std::fs::write(&task_file, bytes).map_err(|error| format!("無法寫入登入排程：{error}"))?;
     let task_path = task_file.to_string_lossy().into_owned();
-    let result = run_schtasks(&["/Create", "/TN", TASK_NAME, "/XML", task_path.as_str(), "/F"]);
+    let result = run_schtasks(&["/Create", "/TN", task_name(), "/XML", task_path.as_str(), "/F"]);
     let _ = std::fs::remove_file(&task_file);
     result.map(|_| ())
 }
@@ -698,36 +742,66 @@ fn delete_run_value(name: &str) {
     }
 }
 
-pub fn autostart_enabled() -> bool {
-    let Ok(current) = std::env::current_exe() else { return false; };
-    if let Some(xml) = task_xml() {
-        if task_matches(&xml, &current) {
-            return true;
+/// 舊版只寫 HKCU\Run（或舊開發版把排程存在正式版的名字下）；
+/// 只要它還指到這支程式，就接手轉成自己這一軌的排程。
+fn adopt_legacy(current: &std::path::Path) -> bool {
+    for name in [current_run_value(), run_value(), dev_run_value()] {
+        if let Some(value) = read_run_value(name) {
+            if points_to_current(&value) && create_task().is_ok() {
+                delete_run_value(name);
+                return true;
+            }
         }
-        // 排程存在但指向舊路徑或不是最高權限：刪掉，避免登入時拉起錯誤的程式。
-        delete_task();
     }
-    // 舊版只寫 HKCU\Run；如果它還指向目前程式，遷移成登入排程後再清掉。
-    let name = run_value();
-    if let Some(value) = read_run_value(name) {
-        if points_to_current(&value) && create_task().is_ok() {
-            delete_run_value(name);
+    // 舊開發版註冊在正式版的名字下；接手後把舊的刪掉，避免登入時開兩次。
+    for name in other_task_names() {
+        if task_xml(name).is_some_and(|xml| task_matches(&xml, current)) && create_task().is_ok() {
+            delete_task(name);
             return true;
         }
-        delete_run_value(name);
     }
     false
+}
+
+pub fn autostart_enabled() -> bool {
+    let Ok(current) = std::env::current_exe() else { return false; };
+    let Some(xml) = task_xml(task_name()) else { return adopt_legacy(&current); };
+    if task_matches(&xml, &current) {
+        return true;
+    }
+    // 排程指到舊路徑或不是這支程式：重寫成這支程式，保留使用者的勾選。
+    // 以前這裡是直接刪掉，重裝後排程一旦對不上，勾選就像被自動取消。
+    create_task().is_ok() && task_xml(task_name()).is_some_and(|xml| task_matches(&xml, &current))
 }
 
 pub fn set_autostart(on: bool) -> Result<(), String> {
     if on {
         create_task()?;
     } else {
-        delete_task();
+        // 只關自己這一軌，不去刪另一軌的排程。
+        delete_task(task_name());
     }
     // 不論開或關，都清掉舊版的 HKCU\Run，避免兩套啟動方式同時存在。
+    delete_run_value(current_run_value());
     delete_run_value(run_value());
     Ok(())
+}
+
+/// 啟動時把使用者的勾選意圖落實一次：勾著就確保排程在（路徑被換掉也能修回來），
+/// 取消就確保不在。回傳實際狀態。
+pub fn ensure_autostart(wanted: bool) -> bool {
+    if wanted {
+        if autostart_enabled() {
+            return true;
+        }
+        return create_task().is_ok() && autostart_enabled();
+    }
+    if let Ok(current) = std::env::current_exe() {
+        if task_xml(task_name()).is_some_and(|xml| task_matches(&xml, &current)) {
+            delete_task(task_name());
+        }
+    }
+    false
 }
 
 #[cfg(test)]

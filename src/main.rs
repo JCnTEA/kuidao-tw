@@ -330,7 +330,17 @@ impl Shell {
         let media_enabled=smtc::spawn_poller(media.clone(),cc.egui_ctx.clone());
         media_enabled.store(app.settings.visible_pages[0],std::sync::atomic::Ordering::Relaxed);
         #[cfg(windows)]
-        let autostart = daozai::tray::autostart_enabled();
+        let autostart = {
+            // 開機啟動的勾選存在設定裡，重裝後照著意圖把排程修回來；
+            // 第一次升上來時，若排程本來就在，就把意圖補成「開」。
+            let mut wanted = app.settings.autostart;
+            if !wanted && daozai::tray::autostart_enabled() {
+                wanted = true;
+                app.settings.autostart = true;
+                app.settings.save();
+            }
+            daozai::tray::ensure_autostart(wanted)
+        };
         #[cfg(windows)]
         let tray = if profiling_island(){None}else{app.start_tray(daozai::tray::State {
             pet: app.settings.pet,
@@ -500,6 +510,9 @@ impl Shell {
                     match tray::set_autostart(want) {
                         Ok(()) => {
                             self.autostart = want;
+                            // 勾選本身存進設定，重裝或換版後照著它把排程修回來。
+                            self.app.settings.autostart = want;
+                            self.app.settings.save();
                             self.app.say(if want { "已設為開機啟動" } else { "已取消開機啟動" });
                         }
                         Err(e) => self.app.say(e),
@@ -1219,7 +1232,7 @@ impl eframe::App for Shell {
                 },
                 Cmd::QuotaConnected=>{self.quota_sig=None;},
                 Cmd::ToggleAutostart=>{
-                    #[cfg(windows)] {let want=!self.autostart;match daozai::tray::set_autostart(want){Ok(())=>self.autostart=want,Err(e)=>self.app.say(e)}}
+                    #[cfg(windows)] {let want=!self.autostart;match daozai::tray::set_autostart(want){Ok(())=>{self.autostart=want;self.app.settings.autostart=want;self.app.settings.save();},Err(e)=>self.app.say(e)}}
                 },
                 Cmd::SetVolume(v)=>{
                     #[cfg(windows)] daozai::system::set_volume(v);

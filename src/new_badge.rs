@@ -10,9 +10,30 @@ use eframe::egui;
 /// 標記從第一次打開設定起算，只活一小時。
 pub(crate) const WINDOW_SECS: i64 = 60 * 60;
 
-/// 開發版建置（`KUIDAO_CHANNEL=dev`）才標；正式版一律不標。
+/// 開發版才標；正式版一律不標。
+///
+/// 除了建置時帶 `KUIDAO_CHANNEL=dev`，再加一層執行時判斷：主程式檔名是
+/// 「鬼島 Kuidao 開發版.exe」或旁邊有 `dev-version.txt`，也算開發版。
+/// 這樣即使某次建置漏了環境變數，標記也不會整批消失。
 pub(crate) fn dev_channel() -> bool {
-    matches!(option_env!("KUIDAO_CHANNEL"), Some("dev"))
+    if cfg!(test) {
+        return false;
+    }
+    matches!(option_env!("KUIDAO_CHANNEL"), Some("dev")) || runtime_dev_marker()
+}
+
+#[cfg(not(test))]
+fn runtime_dev_marker() -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false; };
+    if exe.file_name().is_some_and(|name| name.to_string_lossy().contains("開發版")) {
+        return true;
+    }
+    exe.parent().is_some_and(|dir| dir.join("dev-version.txt").is_file())
+}
+
+#[cfg(test)]
+fn runtime_dev_marker() -> bool {
+    false
 }
 
 /// 更新分類：顏色與顯示名稱。
@@ -56,10 +77,13 @@ pub(crate) struct Change {
 }
 
 /// 這一版的異動清單。發版時改這裡就好；圖示與顏色由分類決定。
+/// 清單一改，指紋就變，設定頁會重新起算一小時。
 pub(crate) const CHANGES: &[Change] = &[
-    // 島體外觀：皮膚改成一個框再選，多了四季主題與秋風。
+    // 一般 › 啟動：重新安裝後開機啟動不再被自動取消。
+    Change { kind: ChangeKind::Changed, tab: Some(0), page: None, section: Some("啟動"), row: Some("開機啟動") },
+    // 島體外觀：皮膚框裡多了四季主題與秋風，名稱也去掉「懸浮」。
     Change { kind: ChangeKind::Added, tab: Some(13), page: None, section: None, row: Some("皮膚") },
-    // 島體外觀：懸浮漸層改名為漸層，亮度設定跟著改。
+    // 島體外觀 › 漸層：懸浮漸層改名為漸層，亮度設定跟著改。
     Change { kind: ChangeKind::Changed, tab: None, page: None, section: None, row: Some("亮度") },
     // 天氣：基本版與時光版切換後翻頁不再卡死。
     Change { kind: ChangeKind::Improved, tab: None, page: Some(12), section: None, row: None },
@@ -72,18 +96,44 @@ pub(crate) fn within_window(since: i64, now: i64) -> bool {
     since > 0 && now >= since && now - since < WINDOW_SECS
 }
 
-/// 這一輪要不要在設定頁標記。
-pub(crate) fn active(settings: &Settings) -> bool {
-    dev_channel() && within_window(settings.new_badge_since, chrono::Local::now().timestamp())
+/// 這份異動清單的指紋：清單一改（也就是換了一版），標記就重新起算一小時。
+pub(crate) fn changes_fingerprint() -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut feed = |text: &str| {
+        for byte in text.as_bytes() {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x1000_0000_01b3);
+        }
+    };
+    for change in CHANGES {
+        feed(change.kind.label());
+        feed(&change.tab.unwrap_or(usize::MAX).to_string());
+        feed(&change.page.unwrap_or(usize::MAX).to_string());
+        feed(change.section.unwrap_or(""));
+        feed(change.row.unwrap_or(""));
+        feed("|");
+    }
+    format!("h{hash:016x}")
 }
 
-/// 第一次打開設定時起算；起算過就不再重設，換版也不會重開。
+/// 這一輪要不要在設定頁標記。
+pub(crate) fn active(settings: &Settings) -> bool {
+    dev_channel() && !CHANGES.is_empty() && within_window(settings.new_badge_since, chrono::Local::now().timestamp())
+}
+
+/// 第一次打開設定（或換了異動清單）時起算一小時；起算過就不再重設。
+///
+/// 回傳 true 表示這次剛起算，呼叫端要把設定存回去。
 pub(crate) fn arm_on_settings_open(settings: &mut Settings) -> bool {
-    if !dev_channel() || settings.new_badge_since > 0 {
+    if !dev_channel() || CHANGES.is_empty() {
+        return false;
+    }
+    let fingerprint = changes_fingerprint();
+    if settings.new_badge_since > 0 && settings.new_badge_stamp == fingerprint {
         return false;
     }
     settings.new_badge_since = chrono::Local::now().timestamp();
-    settings.new_badge_stamp = crate::APP_VERSION.trim().to_string();
+    settings.new_badge_stamp = fingerprint;
     true
 }
 
@@ -132,22 +182,31 @@ mod tests {
     }
 
     #[test]
-    fn arming_happens_once_and_never_again() {
+    fn arming_happens_once_per_change_list() {
         let mut s = Settings::default();
-        s.new_badge_since = 0;
         if dev_channel() {
             assert!(arm_on_settings_open(&mut s), "第一次開設定要起算");
             let first = s.new_badge_since;
             assert!(first > 0);
-            assert!(!arm_on_settings_open(&mut s), "已起算就不再重設");
+            assert!(!arm_on_settings_open(&mut s), "清單沒變就不再重設");
             assert_eq!(s.new_badge_since, first);
-            s.new_badge_stamp = "9.9.9".into();
-            assert!(!arm_on_settings_open(&mut s), "換版也不重開");
-            assert_eq!(s.new_badge_since, first);
+            // 換了一版（異動清單變了）就重新起算一小時，否則新內容永遠看不到。
+            s.new_badge_stamp = "h舊的".into();
+            assert!(arm_on_settings_open(&mut s), "清單換了就重新起算");
+            assert_eq!(s.new_badge_stamp, changes_fingerprint());
         } else {
             assert!(!arm_on_settings_open(&mut s), "正式版不標");
             assert_eq!(s.new_badge_since, 0);
         }
+    }
+
+    #[test]
+    fn every_release_gets_a_fresh_fingerprint() {
+        let fingerprint = changes_fingerprint();
+        assert!(fingerprint.starts_with('h'));
+        assert_eq!(fingerprint, changes_fingerprint(), "同一份清單指紋要固定");
+        assert_ne!(fingerprint, "h0000000000000000");
+        assert!(!CHANGES.is_empty(), "發版時要列異動，否則畫不出任何標記");
     }
 
     #[test]

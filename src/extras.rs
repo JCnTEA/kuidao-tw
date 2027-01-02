@@ -3230,14 +3230,29 @@ pub(crate) fn setting_row(ui: &mut egui::Ui, title: &str, description: &str, val
         ui.vertical(|ui| {
             ui.set_width(text_w);
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.add(
-                egui::Label::new(egui::RichText::new(txt(title)).size(13.0).color(settings_color(
-                    ctx,
-                    Color32::WHITE,
-                    Color32::from_rgb(30, 34, 41),
-                )))
-                .wrap(),
-            );
+            // 更新標記貼在標題右邊，跟其他設定列一致；空間不夠就自動換行，不會被裁掉。
+            let badge = ui.data(|d| d.get_temp::<bool>(egui::Id::new("settings-new-badge")).unwrap_or(false))
+                .then(|| crate::new_badge::row_change(title))
+                .flatten();
+            let title_label = |ui: &mut egui::Ui| {
+                ui.add(
+                    egui::Label::new(egui::RichText::new(txt(title)).size(13.0).color(settings_color(
+                        ctx,
+                        Color32::WHITE,
+                        Color32::from_rgb(30, 34, 41),
+                    )))
+                    .wrap(),
+                );
+            };
+            if let Some(kind) = badge {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    title_label(ui);
+                    change_chip(ui, kind);
+                });
+            } else {
+                title_label(ui);
+            }
             if !description.is_empty() {
                 ui.add(
                     egui::Label::new(egui::RichText::new(txt(description)).size(11.5).color(
@@ -4443,6 +4458,10 @@ impl App {
     }
     pub fn settings_ui(&mut self,ctx:&egui::Context,autostart:bool){
         // 只有打開設定才會走到這裡，NEW 標記也只在這裡出現；開設定起一小時後就不再標。
+        // 起算放寬到「畫出來的這一刻」，不只靠開設定的入口，免得某些入口進來時整個不標。
+        if self.settings_open && crate::new_badge::arm_on_settings_open(&mut self.settings) {
+            self.settings.save();
+        }
         let badge_on = crate::new_badge::active(&self.settings);
         ctx.data_mut(|data| data.insert_temp(egui::Id::new("settings-new-badge"), badge_on));
         // 設定彈窗獨立於頁面的灰顯區域。模塊關掉後撤下彈窗，避免繼續操作。
