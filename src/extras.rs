@@ -4520,7 +4520,7 @@ impl App {
                                     let icon = egui::include_image!("../assets/settings-icons/system/pages.svg");
                                     let response = ui.push_id(("plugin-settings-sidebar", id), |ui| {
                                         settings_sidebar_row(
-                                            ui, name, icon, row_h, selected, false, false,
+                                            ui, name, icon, row_h, selected, false, None,
                                             self.plugins.navigation_icon(id),
                                         ).on_hover_text(name)
                                     }).inner;
